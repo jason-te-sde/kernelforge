@@ -4,6 +4,7 @@
 #include <arm_neon.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <type_traits>
 #include <utility>
@@ -49,7 +50,7 @@ inline void micro_kernel(int64_t kc, const float* a, int64_t lda, const float* b
   constexpr bool kPrefetchA = (static_cast<unsigned>(PF) & 1U) != 0U;
   constexpr bool kPrefetchB = (static_cast<unsigned>(PF) & 2U) != 0U;
 
-  float32x4_t acc[MR][kVecs];
+  float32x4_t acc[static_cast<std::size_t>(MR)][static_cast<std::size_t>(kVecs)];
   detail::static_for<MR>([&](auto i) {
     detail::static_for<kVecs>(
         [&](auto j) { acc[decltype(i)::value][decltype(j)::value] = vdupq_n_f32(0.0F); });
@@ -57,7 +58,7 @@ inline void micro_kernel(int64_t kc, const float* a, int64_t lda, const float* b
 
   auto step = [&](int64_t k) {
     const float* bp = PackedB ? b + k * NR : b + k * ldb;
-    float32x4_t bv[kVecs];
+    float32x4_t bv[static_cast<std::size_t>(kVecs)];
     detail::static_for<kVecs>([&](auto j) {
       constexpr int64_t kJ = decltype(j)::value;
       bv[kJ] = vld1q_f32(bp + 4 * kJ);
@@ -107,13 +108,7 @@ inline void micro_kernel(int64_t kc, const float* a, int64_t lda, const float* b
   for (; k < unrolled_end; k += KU) {
     detail::static_for<KU>([&](auto u) { step(k + decltype(u)::value); });
   }
-  int64_t tail_end = kc;
-#if defined(KF_FLAW_GEMM_DROP_K_TAIL)
-  if (kc % KU != 0) {
-    --tail_end;  // flaw: the last step of the remainder is skipped
-  }
-#endif
-  for (; k < tail_end; ++k) {
+  for (; k < kc; ++k) {
     step(k);
   }
 

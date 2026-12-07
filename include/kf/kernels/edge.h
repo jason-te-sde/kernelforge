@@ -1,6 +1,7 @@
 #ifndef KF_KERNELS_EDGE_H
 #define KF_KERNELS_EDGE_H
 
+#include <cstddef>
 #include <cstdint>
 
 #include "kf/kernels/flaws.h"
@@ -38,7 +39,7 @@ inline void micro_kernel_partial(int64_t m, int64_t n, int64_t kc, const float* 
                                  const float* b, int64_t ldb, float* c, int64_t ldc,
                                  bool accumulate, int64_t pf_distance) noexcept {
   static_assert(PackedA && PackedB, "a partial tile of unpacked operands goes through edge_tile");
-  float tile[MR * NR];
+  float tile[static_cast<std::size_t>(MR) * static_cast<std::size_t>(NR)];
   micro_kernel<MR, NR, KU, PackedA, PackedB, PF>(kc, a, lda, b, ldb, tile, NR, false, pf_distance);
   for (int64_t i = 0; i < m; ++i) {
     for (int64_t j = 0; j < n; ++j) {

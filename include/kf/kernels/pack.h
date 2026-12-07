@@ -34,8 +34,9 @@ inline void pack_b(int64_t kc, int64_t nc, const float* b, int64_t ldb, float* d
     for (int64_t k = 0; k < kc; ++k) {
       int64_t row = k;
 #if defined(KF_FLAW_PACK_B_STRIDE_SLIP)
-      if (k == kc - 1) {
-        row = k + 1;  // flaw: the last k of the panel reads the next row
+      // Flaw: the last k of the panel reads the previous row (in bounds, wrong data).
+      if (k == kc - 1 && k > 0) {
+        row = k - 1;
       }
 #endif
       const float* src = b + row * ldb + col0;

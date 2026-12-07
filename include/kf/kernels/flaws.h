@@ -6,9 +6,11 @@
 // as `#if defined(KF_FLAW_<NAME>)` in the block it breaks. A normal build compiles none of them.
 // The flaw matrix (scripts/run-flaws.sh) proves that the validation notices each one.
 //
-//   GEMM_DROP_K_TAIL          micro_kernel skips the final k step of its unroll remainder
+//   GEMM_DROP_K_TAIL          the last partial kc block skips its final k step (emitted by the
+//                             generated driver, not by a header branch: a block cannot know it is
+//                             the tail)
 //   GEMM_EDGE_TILE_SKIP       edge_tile returns without writing a partial tile
-//   PACK_B_STRIDE_SLIP        pack_b reads row k+1 for the last k of each panel
+//   PACK_B_STRIDE_SLIP        pack_b reads row k-1 for the last k of each panel
 //   PARTITION_OVERLAP         adjacent row tasks overlap by one mr panel
 //   GELU_WRONG_CONSTANT       the GELU cubic constant 0.044715 becomes 0.44715
 //   SOFTMAX_NO_RESCALE        the running output and sum are not rescaled when the row max grows
