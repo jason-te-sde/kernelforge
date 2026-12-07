@@ -69,17 +69,18 @@ jobs:
           | xargs -0 -r clang-tidy-18 -p build/lint --quiet -warnings-as-errors='*'
 
   build-test:
-    name: build-test (${{ matrix.name }}, ${{ matrix.build_type }})
+    name: build-test (${{ matrix.compiler }}, ${{ matrix.build_type }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
+        compiler: [apple-clang, gcc-14, clang-18]
         build_type: [Debug, Release]
         include:
-          - { name: apple-clang, os: macos-14, cc: clang, cxx: clang++ }
-          - { name: gcc-14, os: ubuntu-24.04-arm, cc: gcc-14, cxx: g++-14, apt: g++-14 }
-          - { name: clang-18, os: ubuntu-24.04-arm, cc: clang-18, cxx: clang++-18, apt: clang-18 }
+          - { compiler: apple-clang, os: macos-14, cc: clang, cxx: clang++ }
+          - { compiler: gcc-14, os: ubuntu-24.04-arm, cc: gcc-14, cxx: g++-14, apt: g++-14 }
+          - { compiler: clang-18, os: ubuntu-24.04-arm, cc: clang-18, cxx: clang++-18, apt: clang-18 }
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
