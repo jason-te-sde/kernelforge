@@ -12,3 +12,20 @@ kf_add_library(kf_runtime
     runtime/npy.cc)
 find_package(Threads REQUIRED)
 target_link_libraries(kf_runtime PUBLIC Threads::Threads)
+
+# Microbenchmarks that measure the machine itself.
+add_executable(kf-peak tools/kf_peak_main.cc)
+target_link_libraries(kf-peak PRIVATE kf_runtime)
+kf_set_warnings(kf-peak)
+
+add_executable(kf-stream tools/kf_stream_main.cc)
+target_link_libraries(kf-stream PRIVATE kf_runtime)
+kf_set_warnings(kf-stream)
+
+# Hardware counters go through macOS's private kperf frameworks, so they exist on macOS only.
+if(APPLE)
+  kf_add_library(kf_counters SOURCES tools/counters_kperf.cc LIBS kf_runtime ${CMAKE_DL_LIBS})
+  add_executable(kf-counters-probe tools/kf_counters_probe_main.cc)
+  target_link_libraries(kf-counters-probe PRIVATE kf_counters)
+  kf_set_warnings(kf-counters-probe)
+endif()

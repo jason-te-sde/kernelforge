@@ -112,7 +112,7 @@ jobs:
         run: cmake --build build/ci
 
       - name: Check the binaries for vendor libraries
-        run: bash scripts/check-objects.sh build/ci/tests/ThreadPool_test build/ci/tests/Timer_test build/ci/tests/Inputs_test
+        run: bash scripts/check-objects.sh build/ci/tests/ThreadPool_test build/ci/tests/Timer_test build/ci/tests/Inputs_test build/ci/src/kf-peak build/ci/src/kf-stream
 
       - name: Test
         run: ctest --test-dir build/ci --output-on-failure --no-tests=error

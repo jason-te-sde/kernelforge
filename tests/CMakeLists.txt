@@ -23,6 +23,17 @@ kf_add_test(ThreadPool SOURCES cpp/thread_pool_test.cc LIBS kf_runtime)
 kf_add_test(Timer SOURCES cpp/timer_test.cc LIBS kf_runtime)
 kf_add_test(Inputs SOURCES cpp/inputs_test.cc LIBS kf_runtime)
 
+# The smoke test runs the built tools, so it depends on them and learns their paths from the
+# environment.
+kf_add_test(ToolsSmoke SOURCES cpp/tools_smoke_test.cc LIBS kf_runtime)
+add_dependencies(ToolsSmoke_test kf-peak kf-stream)
+set(KF_SMOKE_ENV "KF_PEAK_BIN=$<TARGET_FILE:kf-peak>" "KF_STREAM_BIN=$<TARGET_FILE:kf-stream>")
+if(APPLE)
+  add_dependencies(ToolsSmoke_test kf-counters-probe)
+  list(APPEND KF_SMOKE_ENV "KF_COUNTERS_PROBE_BIN=$<TARGET_FILE:kf-counters-probe>")
+endif()
+set_tests_properties(ToolsSmoke_test PROPERTIES ENVIRONMENT "${KF_SMOKE_ENV}")
+
 foreach(script hygiene layering objects)
   add_test(NAME ${script}_script
     COMMAND ${KF_BASH} "${PROJECT_SOURCE_DIR}/tests/scripts/${script}_test.sh"
