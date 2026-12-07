@@ -1,0 +1,47 @@
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from kernelforge import __version__, paths
+from kernelforge.cli import main
+
+
+def test_version():
+    result = subprocess.run(["kf", "--version"], capture_output=True, text=True, check=True)
+    assert result.stdout.strip() == "kernelforge 0.1.0.dev0"
+    assert __version__ == "0.1.0.dev0"
+
+
+def test_version_flag_exits_zero_in_process(capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--version"])
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out.strip() == "kernelforge 0.1.0.dev0"
+
+
+def test_unknown_flag_is_a_usage_error():
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--no-such-flag"])
+    assert exit_info.value.code == 2
+
+
+def test_repo_root_holds_the_cmake_project():
+    assert (paths.repo_root() / "CMakeLists.txt").is_file()
+
+
+def test_relative_to_repo_is_posix_and_relative():
+    recorded = paths.relative_to_repo(paths.repo_root() / "include" / "kf" / "abi.h")
+    assert recorded == "include/kf/abi.h"
+
+
+def test_relative_to_repo_rejects_outside_paths(tmp_path: Path):
+    with pytest.raises(ValueError, match="outside the repository"):
+        paths.relative_to_repo(tmp_path / "x")
+
+
+def test_cache_dir_honours_the_environment(monkeypatch, tmp_path: Path):
+    monkeypatch.setenv("KF_CACHE_DIR", str(tmp_path))
+    assert paths.cache_dir() == tmp_path
+    monkeypatch.delenv("KF_CACHE_DIR")
+    assert paths.cache_dir() == Path.home() / ".cache" / "kernelforge"

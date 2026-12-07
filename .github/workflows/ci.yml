@@ -1,0 +1,162 @@
+name: ci
+
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      # The whole history, so that check-hygiene.sh scans every commit message.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build clang-18 clang-tidy-18
+
+      - name: Install the Python tools
+        run: uv sync --locked
+
+      # abi.h is the fixed C ABI text and keeps its own layout.
+      - name: clang-format
+        run: >
+          git ls-files -z -- '*.h' '*.cc' ':!include/kf/abi.h'
+          | xargs -0 -r uv run --locked clang-format --dry-run --Werror
+
+      - name: ruff
+        run: |
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+
+      - name: Layering
+        run: bash scripts/check-layering.sh
+
+      - name: Hygiene
+        run: bash scripts/check-hygiene.sh
+
+      - name: Script tests
+        run: |
+          bash tests/scripts/hygiene_test.sh
+          bash tests/scripts/layering_test.sh
+
+      - name: Configure
+        env:
+          CC: clang-18
+          CXX: clang++-18
+        run: >
+          cmake -S . -B build/lint -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DKF_BUILD_TESTS=OFF
+
+      - name: clang-tidy
+        run: >
+          git ls-files -z -- 'src/*.cc'
+          | xargs -0 -r clang-tidy-18 -p build/lint --quiet -warnings-as-errors='*'
+
+  build-test:
+    name: build-test (${{ matrix.name }}, ${{ matrix.build_type }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+        include:
+          - { name: apple-clang, os: macos-14, cc: clang, cxx: clang++ }
+          - { name: gcc-14, os: ubuntu-24.04-arm, cc: gcc-14, cxx: g++-14, apt: g++-14 }
+          - { name: clang-18, os: ubuntu-24.04-arm, cc: clang-18, cxx: clang++-18, apt: clang-18 }
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build ${{ matrix.apt }}
+
+      - name: Install the toolchain (macOS)
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: brew install ninja
+
+      - name: Show the toolchain
+        run: |
+          cmake --version
+          "$CXX" --version
+
+      - name: Configure
+        run: cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+
+      - name: Build
+        run: cmake --build build/ci
+
+      - name: Check the binaries for vendor libraries
+        run: bash scripts/check-objects.sh build/ci/tests/ThreadPool_test build/ci/tests/Timer_test build/ci/tests/Inputs_test
+
+      - name: Test
+        run: ctest --test-dir build/ci --output-on-failure --no-tests=error
+
+      - name: Python tests
+        run: uv run --locked pytest -q
+
+  # The C++ tests under AddressSanitizer and UBSan, and the thread pool under ThreadSanitizer.
+  # Any report fails the test that caused it, because the build uses -fno-sanitize-recover=all.
+  sanitize:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    env:
+      CC: clang-18
+      CXX: clang++-18
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build clang-18 libclang-rt-18-dev
+
+      - name: Configure (asan)
+        run: cmake --preset asan
+
+      - name: Build (asan)
+        run: cmake --build --preset asan
+
+      - name: Test (asan)
+        env:
+          ASAN_OPTIONS: detect_leaks=1:strict_string_checks=1
+          UBSAN_OPTIONS: print_stacktrace=1
+        run: ctest --preset asan --exclude-regex '_script$'
+
+      # ThreadSanitizer maps memory at fixed addresses, which a high-entropy ASLR layout breaks.
+      - name: Lower the address-space randomisation
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Configure (tsan)
+        run: cmake --preset tsan
+
+      - name: Build (tsan)
+        run: cmake --build --preset tsan --target ThreadPool_test
+
+      - name: Test (tsan)
+        run: ctest --preset tsan --tests-regex '^ThreadPool_test$'

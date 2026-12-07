@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # The actions that the workflows use, in one monthly pull request. The Python dependencies are
+  # not listed on purpose: uv.lock pins the versions that every recorded measurement was made with,
+  # so a new version of one of them is a decision, not an automatic update.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

@@ -1,0 +1,55 @@
+[project]
+name = "kernelforge"
+version = "0.1.0.dev0"
+description = "A NEON kernel generator and autotuner for Apple M2, with Python tooling"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+dependencies = [
+  "numpy",
+  "pydantic>=2",
+  "httpx",
+  "psutil",
+  "scipy",
+  "matplotlib",
+]
+
+[project.scripts]
+kf = "kernelforge.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest",
+  "hypothesis",
+  "ruff",
+  "clang-format",
+  "torch",
+  "pybind11",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["python/kernelforge"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/py"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["python", "tests/py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
