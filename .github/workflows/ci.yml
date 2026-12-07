@@ -78,7 +78,7 @@ jobs:
         compiler: [apple-clang, gcc-14, clang-18]
         build_type: [Debug, Release]
         include:
-          - { compiler: apple-clang, os: macos-14, cc: clang, cxx: clang++ }
+          - { compiler: apple-clang, os: macos-15, cc: clang, cxx: clang++ }
           - { compiler: gcc-14, os: ubuntu-24.04-arm, cc: gcc-14, cxx: g++-14, apt: g++-14 }
           - { compiler: clang-18, os: ubuntu-24.04-arm, cc: clang-18, cxx: clang++-18, apt: clang-18 }
     env:
