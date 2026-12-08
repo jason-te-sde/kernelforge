@@ -364,3 +364,33 @@ def test_a_flaw_the_moe_kernel_does_not_contain_is_refused(flaw):
     # Otherwise the kernel would be correct and still carry a DELIBERATE FLAW banner.
     with pytest.raises(ValueError, match=flaw):
         generate(validated(MOE), flaw=flaw)
+
+
+def test_the_tolerances_file_holds_both_moe_keys():
+    tolerances = json.loads(TOLERANCES.read_text())
+    assert tolerances["moe_tau"] > 0 and tolerances["moe_w_tau"] > 0
+
+
+def test_a_bench_without_the_weight_tolerance_names_the_missing_key(
+    bench_exe, build_kernel, tmp_path
+):
+    only_tau = tmp_path / "tolerances.json"
+    only_tau.write_text(json.dumps({"moe_tau": 1e-3}))
+    outcome = run_bench(
+        bench_exe,
+        build_kernel(MOE, TARGET),
+        TARGET,
+        seed=3,
+        mode="validate",
+        timing={},
+        workers=1,
+        reference_cache=tmp_path / "reference",
+        tolerances=only_tau,
+    )
+    assert isinstance(outcome, BenchCrash) and "moe_w_tau" in outcome.stderr_tail
+
+
+def test_the_verdict_reports_the_weight_error(bench_exe, build_kernel, tmp_path):
+    result = bench(bench_exe, build_kernel(MOE, TARGET), TARGET, tmp_path)
+    expect_ok(result)
+    assert 0.0 <= result.verdict["max_w_err"] <= json.loads(TOLERANCES.read_text())["moe_w_tau"]

@@ -178,4 +178,34 @@ TEST(MoeHelpersTest, GateLogitsAddTheBiasToTheProduct) {
   }
 }
 
+// The gating accumulates in fp32, like every other path: the result is the sequential fused
+// multiply-add loop, element for element. A double accumulator would differ in the last bit.
+TEST(MoeHelpersTest, GateLogitsAccumulateInSinglePrecision) {
+  constexpr int64_t kD = 1024;
+  constexpr int64_t kE = 10;  // two vector groups and a scalar tail
+  std::vector<float> x(kD), wg(kD * kE), bias(kE);
+  uint32_t state = 12345;
+  const auto next = [&state] {
+    state = state * 1664525U + 1013904223U;
+    return static_cast<float>(state >> 8) / 8388608.0F - 1.0F;
+  };
+  for (float& v : x) v = next();
+  for (float& v : wg) v = next() / 32.0F;
+  for (float& v : bias) v = next();
+  std::vector<float> got(kE);
+  kf::k::gate_logits(x.data(), wg.data(), bias.data(), kD, kE, got.data());
+  int64_t differs_from_double = 0;
+  for (int64_t e = 0; e < kE; ++e) {
+    float acc = bias[size_t(e)];
+    double exact = double(bias[size_t(e)]);
+    for (int64_t k = 0; k < kD; ++k) {
+      acc = std::fmaf(x[size_t(k)], wg[size_t(k * kE + e)], acc);
+      exact += double(x[size_t(k)]) * double(wg[size_t(k * kE + e)]);
+    }
+    EXPECT_EQ(got[size_t(e)], acc) << "expert " << e;
+    differs_from_double += static_cast<float>(exact) != acc ? 1 : 0;
+  }
+  EXPECT_GT(differs_from_double, 0) << "the data must tell an fp32 sum from a double one";
+}
+
 }  // namespace

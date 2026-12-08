@@ -160,7 +160,8 @@ def test_the_moe_calibration_problems_are_the_validation_shapes_and_the_primary_
     assert all(p.experts == 8 and p.top_k == 2 for p in problems)
 
 
-def moe_rows(*errors):
+def moe_rows(*errors, w_errors=None):
+    w_errors = w_errors or [1e-7] * len(errors)
     return [
         {
             "mr": 8,
@@ -171,6 +172,7 @@ def moe_rows(*errors):
             "problem": f"p{i}",
             "seed": 1,
             "max_abs_err": e,
+            "max_w_err": w_errors[i],
         }
         for i, e in enumerate(errors)
     ]
@@ -190,24 +192,40 @@ def test_a_moe_error_of_exactly_zero_is_refused():
         calibrate.derive_moe_tau(moe_rows(0.0, 0.0))
 
 
+def test_moe_w_tau_is_four_times_the_largest_weight_error():
+    rows = moe_rows(1e-7, 2e-7, 3e-7, w_errors=[1e-7, 5e-7, 2e-7])
+    assert calibrate.derive_moe_w_tau(rows) == pytest.approx(2e-6)
+
+
+def test_a_weight_error_over_the_gross_check_stops_the_derivation():
+    rows = moe_rows(1e-7, 1e-7, w_errors=[1e-7, 2e-3])
+    with pytest.raises(calibrate.GrossCheckFailed, match="p1"):
+        calibrate.derive_moe_w_tau(rows)
+    with pytest.raises(ValueError, match="zero"):
+        calibrate.derive_moe_w_tau(moe_rows(1e-7, w_errors=[0.0]))
+
+
 def test_the_moe_report_names_every_case():
     problem = calibrate.moe_calibration_problems()[2]
     calls = []
 
     def fake_validate(raw, problem, seed):
         calls.append((raw["mr"], seed))
-        return 2e-7
+        return 2e-7, 3e-8
 
     schedules = calibrate.moe_calibration_schedules()[:2]
     rows = calibrate.run_moe_cases(schedules, (problem,), (1, 2), fake_validate)
     assert len(rows) == 4 and json.dumps(rows)
     assert rows[0]["problem"] == "moe-t7-d24-f40-e8-k2-none"
     assert {"mr", "nr", "partition", "threads", "fusion", "seed", "max_abs_err"} <= set(rows[0])
+    assert rows[0]["max_w_err"] == 3e-8
 
 
 def test_a_non_ok_moe_outcome_fails_the_gross_check(monkeypatch, tmp_path):
     cache = fake_bench(monkeypatch, "incorrect", 0.0)
-    validate = calibrate._validate_with_bench(Path("bench"), cache, tmp_path, tmp_path)
+    validate = calibrate._validate_with_bench(
+        Path("bench"), cache, tmp_path, tmp_path, weights=True
+    )
     raw = calibrate.moe_calibration_schedules()[0]
     with pytest.raises(calibrate.GrossCheckFailed, match="incorrect"):
         validate(raw, calibrate.moe_calibration_problems()[1], 1)
@@ -217,3 +235,16 @@ def test_the_moe_calibration_subcommand_is_registered():
     args = cli.build_parser().parse_args(["calibrate", "moe", "--out", "m.json"])
     assert args.command == "calibrate" and args.calibrate_command == "moe"
     assert args.out == Path("m.json")
+
+
+def test_a_weighted_validation_returns_both_errors(monkeypatch, tmp_path):
+    result = calibrate.BenchResult(
+        "ok", {"max_abs_err": 3e-7, "max_w_err": 4e-8}, None, None, 0, None, {}, 0, 1
+    )
+    monkeypatch.setattr(calibrate, "run_bench", lambda *args, **kwargs: result)
+    cache = type("Cache", (), {"build": lambda self, source, flags: Path("lib.so")})()
+    validate = calibrate._validate_with_bench(
+        Path("bench"), cache, tmp_path, tmp_path, weights=True
+    )
+    problem = calibrate.moe_calibration_problems()[2]
+    assert validate(calibrate.moe_calibration_schedules()[0], problem, 1) == (3e-7, 4e-8)
