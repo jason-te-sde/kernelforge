@@ -113,9 +113,34 @@ def test_analyze_remeasure_reports_the_queue(root, monkeypatch, capsys):
     cli.main(["search", "--method", "random", "--problem", "gemm", "--seed", "0", "--budget", "3"])
     capsys.readouterr()
     assert cli.main(["analyze", "--problem", "gemm", "--remeasure"]) == 0
-    assert json.loads(capsys.readouterr().out) == {"remeasure": {"queued": 0, "remaining": 0}}
+    assert json.loads(capsys.readouterr().out) == {
+        "remeasure": {"queued": 0, "remaining": 0, "passes": 0}
+    }
 
 
 def test_analyze_without_logs_is_an_error(root):
     with pytest.raises(SystemExit, match="no search logs"):
         cli.main(["analyze", "--problem", "gemm"])
+
+
+def test_analyze_refuses_an_incomplete_summary(root, monkeypatch, capsys):
+    import numpy as np
+
+    from kernelforge.evaluator.store import MeasurementStore
+    from kernelforge.schedule.space import sample_raw
+    from kernelforge.schedule.validate import validate_schedule
+    from search_fakes import record
+
+    use_evaluator(monkeypatch, FakeEvaluator)
+    cli.main(["search", "--method", "random", "--problem", "gemm", "--seed", "0", "--budget", "4"])
+    store = MeasurementStore(root)
+    best = min(r.median_ns for r in store.effective_records(PID))
+    vs = validate_schedule(sample_raw("gemm", np.random.default_rng(5)), PRIMARY["gemm"])
+    store.append(record(PID, vs.hash, best + 3, False, schedule=vs.schedule.model_dump()))
+    capsys.readouterr()
+    with pytest.raises(SystemExit, match=r"1 noisy records.*--remeasure"):
+        cli.main(["analyze", "--problem", "gemm"])
+    assert not (root / "results" / "search" / PID / "summary.json").exists()
+    assert cli.main(["analyze", "--problem", "gemm", "--allow-incomplete"]) == 0
+    summary = json.loads((root / "results" / "search" / PID / "summary.json").read_text())
+    assert summary["complete"] is False

@@ -50,6 +50,7 @@ def test_header_and_trials_are_written(tmp_path):
         "run_id",
         "method",
         "problem_id",
+        "kind",
         "seed",
         "model",
         "budget",
@@ -61,6 +62,7 @@ def test_header_and_trials_are_written(tmp_path):
     }
     assert log.header["space_hash"] == space_hash("gemm")
     assert log.header["problem_id"] == "gemm-2048x2048x2048-none"
+    assert log.header["kind"] == "gemm"
     assert [t.index for t in log.trials] == [0, 1, 2, 3, 4]
     assert all(t.status == "ok" and t.median_ns for t in log.trials)
 
@@ -156,3 +158,10 @@ def test_cost_runs_are_reproducible(tmp_path):
     metas = [t["meta"]["source"] for t in first]
     assert "model" in metas
     json.dumps(first)
+
+
+def test_runner_refuses_a_method_of_another_kind(tmp_path):
+    method = RandomSearch("gemm")
+    method.kind = "attention"
+    with pytest.raises(ValueError, match="kind"):
+        run_search(spec(budget=2), method, FakeEvaluator(), tmp_path)

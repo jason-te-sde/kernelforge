@@ -82,7 +82,13 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument(
         "--remeasure",
         action="store_true",
-        help="measure again the noisy records within 2x of the best known (no summary)",
+        help="measure the noisy records within 2x of the best known again, until none is left "
+        "or the window closes (no summary)",
+    )
+    analyze.add_argument(
+        "--allow-incomplete",
+        action="store_true",
+        help="write the summary even while noisy records within 2x of the best are unresolved",
     )
     analyze.add_argument("--no-quiet-gate", action="store_true", help="CI only: do not gate")
 
@@ -274,10 +280,13 @@ def _analyze_command(args: argparse.Namespace) -> int:
         if args.remeasure:
             evaluator, sampler = _make_evaluator(store, quiet_gate=not args.no_quiet_gate)
             try:
+                from kernelforge.evaluator import window
+
                 report = analysis.remeasure(
                     store,
                     args.problem,
                     lambda vs: evaluator.evaluate(vs, truncate=False, force_remeasure=True),
+                    keep_going=lambda: window.current_window() is not None,
                 )
             except PausedOutsideWindow as error:
                 print(f"kf analyze: paused: {error}", file=sys.stderr)
@@ -288,6 +297,13 @@ def _analyze_command(args: argparse.Namespace) -> int:
             return 0
         hw, eff = _model_inputs(root)
         summary = analysis.summarize(store, args.problem, hw, eff)
+        if not summary["complete"] and not args.allow_incomplete:
+            raise SystemExit(
+                f"kf analyze: {summary['unresolved_noisy_within_2x']} noisy records within 2x of "
+                f"the best known time are not measured again: run "
+                f"`kf analyze --problem {args.problem} --remeasure` in a measurement window "
+                "(or pass --allow-incomplete for a summary marked incomplete)"
+            )
     except ValueError as error:
         raise SystemExit(f"kf analyze: {error}") from None
     out = analysis.write_summary(store, args.problem, summary)

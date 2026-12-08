@@ -32,6 +32,7 @@ IDENTITY_FIELDS = (
     "run_id",
     "method",
     "problem_id",
+    "kind",
     "seed",
     "model",
     "budget",
@@ -130,16 +131,17 @@ def _trim_partial_line(path: Path) -> None:
             handle.truncate(end)
 
 
-def _header(spec: RunSpec, method: Method, pid: str, space: str) -> dict[str, Any]:
+def _header(spec: RunSpec, method: Method, pid: str, kind: str) -> dict[str, Any]:
     return {
         "run_id": spec.run_id,
         "method": spec.method_name,
         "problem_id": pid,
+        "kind": kind,
         "seed": spec.seed,
         "model": spec.model,
         "budget": spec.budget,
         "fixed": spec.fixed or {},
-        "space_hash": space,
+        "space_hash": space_hash(kind),
         "prompt_hash": getattr(method, "prompt_hash", None),
         "repo_commit": _repo_commit(),
         "started_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -199,7 +201,14 @@ def run_search(
         raise ValueError(f"unknown problem {spec.problem_key!r}: one of {sorted(PRIMARY)}")
     problem = PRIMARY[spec.problem_key]
     pid = problem_id(problem)
-    header = _header(spec, method, pid, space_hash(kind_of(problem)))
+    kind = kind_of(problem)
+    method_kind = getattr(method, "kind", kind)
+    if method_kind != kind:
+        raise ValueError(
+            f"{spec.run_id}: the method searches kind {method_kind!r} but problem "
+            f"{spec.problem_key!r} is tuned by kind {kind!r}"
+        )
+    header = _header(spec, method, pid, kind)
     log_path = Path(log_dir) / f"{spec.run_id}.jsonl"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     state = SearchState(problem)

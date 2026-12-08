@@ -21,6 +21,7 @@ def make_log(tmp_path, times, space=None, run_id="random-gemm-s0") -> RunLog:
         "run_id": run_id,
         "method": "random",
         "problem_id": PID,
+        "kind": "gemm",
         "seed": 0,
         "model": None,
         "budget": 100,
@@ -192,6 +193,114 @@ def test_remeasure_measures_noisy_records_within_twice_the_best(store):
 
     report = analysis.remeasure(store, "gemm", measure)
     assert measured == [near.hash]
-    assert report == {"queued": 1, "remaining": 0}
+    assert report == {"queued": 1, "remaining": 0, "passes": 1}
     assert analysis.effective_ns(store, PID, near.hash) == best + 7
     assert analysis.effective_ns(store, PID, far.hash) is None
+
+
+def test_noisy_beyond_twice_the_best_is_used_and_flagged(tmp_path, store):
+    times = [100, 250, 150, 400]
+    store.append(record(PID, "h0", 100, True))
+    store.append(record(PID, "h1", 250, False))  # more than 2x the best: usable as it is
+    store.append(record(PID, "h2", 150, False))  # within 2x: must be measured again first
+    store.append(record(PID, "h3", 90, False))  # within 2x of the best: not usable
+    log = make_log(tmp_path, times)
+    assert analysis.trial_value(store, PID, "h1", 100) == (250, True)
+    assert analysis.trial_value(store, PID, "h2", 100) is None
+    assert analysis.trial_value(store, PID, "h0", 100) == (100, False)
+    assert analysis.curve(log, store, 100) == [100, 100, 100, 100]
+    # With no quiet best the noisy timings cannot be judged and none is used.
+    empty = MeasurementStore(store.root / "other")
+    assert analysis.trial_value(empty, PID, "h1", None) is None
+
+
+def test_a_noisy_point_beyond_twice_the_best_enters_the_curve_before_the_best(tmp_path, store):
+    store.append(record(PID, "h0", 900, False))  # beyond 2x of 300: counts
+    store.append(record(PID, "h1", 300, True))
+    log = make_log(tmp_path, [900, 300])
+    assert analysis.curve(log, store, 300) == [900, 300]
+    assert analysis.curve(log, store) == [900, 300]  # default best: the store's quiet best
+
+
+def test_summary_counts_noisy_points_and_marks_incompleteness(store):
+    import numpy as np
+
+    from kernelforge.schedule.space import sample_raw
+    from kernelforge.schedule.validate import validate_schedule
+
+    run_pair(store, budget=4)
+    best = analysis.best_known(store, PID, analysis.load_logs(store.root, PID))[1]
+    clean = analysis.summarize(store, "gemm", HW, efficiency())
+    assert clean["complete"] is True and clean["unresolved_noisy_within_2x"] == 0
+    near = validate_schedule(sample_raw("gemm", np.random.default_rng(7)), PRIMARY["gemm"])
+    store.append(record(PID, near.hash, best + 5, False, schedule=near.schedule.model_dump()))
+    summary = analysis.summarize(store, "gemm", HW, efficiency())
+    assert summary["complete"] is False
+    assert summary["unresolved_noisy_within_2x"] == 1
+
+
+def test_remeasure_loops_until_the_queue_is_empty(store):
+    import numpy as np
+
+    from kernelforge.schedule.space import sample_raw
+    from kernelforge.schedule.validate import validate_schedule
+
+    run_pair(store, budget=4)
+    best = analysis.best_known(store, PID, analysis.load_logs(store.root, PID))[1]
+    vs = validate_schedule(sample_raw("gemm", np.random.default_rng(8)), PRIMARY["gemm"])
+    store.append(record(PID, vs.hash, best + 5, False, schedule=vs.schedule.model_dump()))
+    attempts = []
+
+    def measure(v):  # noisy twice, then quiet
+        attempts.append(v.hash)
+        store.append(
+            record(PID, v.hash, best + 6, len(attempts) >= 3, schedule=v.schedule.model_dump())
+        )
+
+    report = analysis.remeasure(store, "gemm", measure)
+    assert len(attempts) == 3
+    assert report == {"queued": 3, "remaining": 0, "passes": 3}
+
+
+def test_remeasure_stops_when_the_window_closes(store):
+    import numpy as np
+
+    from kernelforge.schedule.space import sample_raw
+    from kernelforge.schedule.validate import validate_schedule
+
+    run_pair(store, budget=4)
+    best = analysis.best_known(store, PID, analysis.load_logs(store.root, PID))[1]
+    vs = validate_schedule(sample_raw("gemm", np.random.default_rng(9)), PRIMARY["gemm"])
+    store.append(record(PID, vs.hash, best + 5, False, schedule=vs.schedule.model_dump()))
+    passes = []
+
+    def measure(v):
+        passes.append(1)
+        store.append(record(PID, v.hash, best + 6, False, schedule=v.schedule.model_dump()))
+
+    report = analysis.remeasure(store, "gemm", measure, keep_going=lambda: len(passes) < 2)
+    assert len(passes) == 2
+    assert report["remaining"] == 1
+
+
+def test_kind_comes_from_the_header_not_the_problem_id_prefix(tmp_path, store):
+    # An unfused-attention log has a problem id that starts with "attention" and kind
+    # "attention_unfused", whose frozen file is a different one.
+    frozen = store.root / "results" / "space" / "attention_unfused.json"
+    frozen.write_text(json.dumps({"space_hash": "abc"}))
+    log = make_log(tmp_path, [100], space="abc")
+    header = {
+        **log.header,
+        "kind": "attention_unfused",
+        "problem_id": "attention-h8-l2048-d64-noncausal",
+    }
+    unfused = RunLog(log.path, header, log.trials)
+    analysis.check_space(unfused, store)  # reads attention_unfused.json
+    with pytest.raises(ValueError, match="attention.json"):
+        analysis.check_space(RunLog(log.path, {**header, "kind": "attention"}, log.trials), store)
+
+
+def test_a_header_without_kind_falls_back_to_the_problems_kind(tmp_path, store):
+    log = make_log(tmp_path, [100])
+    header = {k: v for k, v in log.header.items() if k != "kind"}
+    analysis.check_space(RunLog(log.path, header, log.trials), store)
