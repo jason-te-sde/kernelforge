@@ -29,6 +29,21 @@ kf_add_test(Exp SOURCES cpp/exp_test.cc LIBS kf_kernels)
 kf_add_test(Reference SOURCES cpp/reference_test.cc LIBS kf_runtime)
 kf_add_test(Validate SOURCES cpp/validate_test.cc LIBS kf_runtime kf_kernels)
 
+# Stand-in generated libraries for the loader tests.
+foreach(variant IN ITEMS ok abi99 no_kernel)
+  add_library(fake_kernel_${variant} MODULE cpp/fake_kernel.cc)
+  target_include_directories(fake_kernel_${variant} PRIVATE "${PROJECT_SOURCE_DIR}/include")
+  set_target_properties(fake_kernel_${variant} PROPERTIES
+    LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/tests")
+  kf_set_warnings(fake_kernel_${variant})
+endforeach()
+target_compile_definitions(fake_kernel_abi99 PRIVATE KF_FAKE_ABI=99u)
+target_compile_definitions(fake_kernel_no_kernel PRIVATE KF_FAKE_NO_KERNEL=1)
+kf_add_test(Loader SOURCES cpp/loader_test.cc LIBS kf_runtime)
+add_dependencies(Loader_test fake_kernel_ok fake_kernel_abi99 fake_kernel_no_kernel)
+set_tests_properties(Loader_test PROPERTIES ENVIRONMENT
+  "KF_FAKE_OK_LIB=$<TARGET_FILE:fake_kernel_ok>;KF_FAKE_ABI99_LIB=$<TARGET_FILE:fake_kernel_abi99>;KF_FAKE_NO_KERNEL_LIB=$<TARGET_FILE:fake_kernel_no_kernel>")
+
 # The smoke test runs the built tools, so it depends on them and learns their paths from the
 # environment.
 kf_add_test(ToolsSmoke SOURCES cpp/tools_smoke_test.cc LIBS kf_runtime)

@@ -1,9 +1,11 @@
 #ifndef KF_TOOLS_TOOL_ARGS_H
 #define KF_TOOLS_TOOL_ARGS_H
 
+#include <algorithm>
 #include <cerrno>
 #include <cstdint>
 #include <cstdlib>
+#include <initializer_list>
 #include <string>
 #include <utility>
 #include <vector>
@@ -12,17 +14,43 @@
 
 namespace kf::tools {
 
-// `--name value` pairs, in the order given. Anything else is an error that names the argument.
+// `--name value` pairs, in the order given, and the valueless switches named in `switches`.
+// Anything else is an error that names the argument.
 class Args {
  public:
-  Args(int argc, char** argv) {
-    for (int i = 1; i < argc; i += 2) {
+  Args(int argc, char** argv, std::initializer_list<std::string> switches = {}) {
+    for (int i = 1; i < argc;) {
       const std::string name = argv[i];
-      if (name.rfind("--", 0) != 0 || i + 1 >= argc) {
+      if (name.rfind("--", 0) != 0) {
         throw Error("expected `--name value` pairs, got: " + name);
       }
-      pairs_.emplace_back(name.substr(2), argv[i + 1]);
+      const std::string bare = name.substr(2);
+      if (std::find(switches.begin(), switches.end(), bare) != switches.end()) {
+        pairs_.emplace_back(bare, "");
+        ++i;
+        continue;
+      }
+      if (i + 1 >= argc) {
+        throw Error("expected `--name value` pairs, got: " + name);
+      }
+      pairs_.emplace_back(bare, argv[i + 1]);
+      i += 2;
     }
+  }
+
+  bool has(const std::string& name) const {
+    for (const auto& pair : pairs_) {
+      if (pair.first == name) return true;
+    }
+    return false;
+  }
+
+  int64_t integer_or(const std::string& name, int64_t fallback) const {
+    return has(name) ? integer(name) : fallback;
+  }
+
+  double number_or(const std::string& name, double fallback) const {
+    return has(name) ? number(name) : fallback;
   }
 
   std::string text(const std::string& name) const {

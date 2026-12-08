@@ -1,0 +1,154 @@
+// kf-bench --kernel LIB --problem JSON --seed N --mode validate|validate-time
+//          --reference-cache DIR --out FILE
+//          [--tolerances FILE] [--min-repeats N] [--min-seconds S] [--max-repeats N]
+//          [--truncate-above-ns N] [--workers N] [--counters]
+//
+// Loads a generated kernel library, checks it against the fp64 reference on the target shape and
+// on the three validation shapes, and in validate-time mode times it. The result is a JSON object
+// in FILE (see bench_json.h); a kernel that fails validation is a result ("incorrect"), not an
+// error. Exit status: 0 the run completed, 1 the harness failed (the library did not load, a
+// tolerance is missing, ...), 2 bad usage, 3 the kernel returned a non-zero status.
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <exception>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <thread>
+#include <variant>
+
+#include "runtime/error.h"
+#include "runtime/loader.h"
+#include "runtime/problem_json.h"
+#include "runtime/thread_pool.h"
+#include "runtime/validation_run.h"
+#include "tools/bench_json.h"
+#include "tools/tool_args.h"
+
+#if defined(KF_HAVE_COUNTERS)
+#include "tools/counters_kperf.h"
+#endif
+
+namespace {
+
+struct UsageError : std::runtime_error {
+  using std::runtime_error::runtime_error;
+};
+
+// The tolerance an operator other than GEMM is judged by lives in the tolerances file under
+// "<op>_max_ratio". GEMM's bound is derived from K and needs no file.
+kf::Tolerances tolerances_for(const std::string& problem, const kf::tools::Args& args) {
+  const auto fields = kf::parse_flat_object(problem);
+  const auto op = fields.find("op");
+  if (op == fields.end() || op->second == "gemm") return {};
+  if (!args.has("tolerances")) {
+    throw kf::Error("--tolerances FILE is required for op " + op->second + ": it holds the key \"" +
+                    op->second + "_max_ratio\"");
+  }
+  kf::Tolerances tolerances = kf::Tolerances::load(args.text("tolerances"));
+  tolerances.get(op->second + "_max_ratio");
+  return tolerances;
+}
+
+std::optional<std::map<std::string, uint64_t>> count_one_run(
+    [[maybe_unused]] const kf::ValidatedKernel& validated, [[maybe_unused]] kf::ThreadPool& pool) {
+#if defined(KF_HAVE_COUNTERS)
+  std::string reason;
+  auto counters = kf::Counters::open({"FIXED_CYCLES", "FIXED_INSTRUCTIONS"}, &reason);
+  if (!counters) {
+    std::fprintf(stderr, "kf-bench: counters unavailable: %s\n", reason.c_str());
+    return std::nullopt;
+  }
+  counters->start();
+  kf::run_validated(validated, pool);
+  return counters->stop();
+#else
+  std::fprintf(stderr, "kf-bench: counters are available on macOS only\n");
+  return std::nullopt;
+#endif
+}
+
+int run(int argc, char** argv) {
+  const kf::tools::Args args(argc, argv, {"counters"});
+  const std::string mode = args.text("mode");
+  if (mode != "validate" && mode != "validate-time") {
+    throw UsageError("--mode must be validate or validate-time, got: " + mode);
+  }
+  const std::string problem = args.text("problem");
+  const uint64_t seed = static_cast<uint64_t>(args.integer("seed"));
+  const std::filesystem::path out = args.text("out");
+  const std::filesystem::path cache = args.text("reference-cache");
+
+  const kf::Tolerances tolerances = tolerances_for(problem, args);
+  const kf::ProblemSpec spec = kf::parse_problem(problem);
+  kf::TimingOptions timing;
+  timing.min_repeats = static_cast<int>(args.integer_or("min-repeats", timing.min_repeats));
+  timing.min_seconds = args.number_or("min-seconds", timing.min_seconds);
+  timing.max_repeats = static_cast<int>(args.integer_or("max-repeats", timing.max_repeats));
+  if (args.has("truncate-above-ns")) timing.truncate_above_ns = args.integer("truncate-above-ns");
+  const int workers = static_cast<int>(args.integer_or(
+      "workers", std::max<int64_t>(1, static_cast<int64_t>(std::thread::hardware_concurrency()))));
+
+  kf::ThreadPool pool(workers);
+  kf::LoadedKernel kernel = kf::LoadedKernel::open(args.text("kernel"));
+  const std::string schedule_hash = kernel.info().schedule_hash;
+  const std::string generator_version = kernel.info().generator_version;
+
+  kf::tools::BenchOutput result;
+  result.schedule_hash = schedule_hash;
+  result.generator_version = generator_version;
+  auto outcome = kf::validate_kernel(std::move(kernel), pool, spec, seed, cache, tolerances);
+  if (auto* rejected = std::get_if<kf::Rejected>(&outcome)) {
+    result.ok = false;
+    result.verdict = rejected->verdict;
+    result.shape = kf::problem_id(kf::parse_problem(rejected->problem_json));
+  } else {
+    const auto& validated = std::get<kf::ValidatedKernel>(outcome);
+    result.ok = true;
+    result.verdict = validated.verdict();
+    result.shape = kf::problem_id(spec);
+    result.workspace_bytes = validated.workspace_bytes();
+    result.threads = validated.kernel().observed_tasks();
+    if (mode == "validate-time") {
+      const kf::TimingStats stats = kf::time_kernel(validated, pool, timing);
+      result.timing = stats;
+      const double flops = 2.0 * static_cast<double>(spec.gemm.m) *
+                           static_cast<double>(spec.gemm.n) * static_cast<double>(spec.gemm.k);
+      result.gflops = flops / static_cast<double>(stats.median_ns);  // flops per ns = GFLOP/s
+      if (args.has("counters")) result.counters = count_one_run(validated, pool);
+    }
+  }
+
+  std::ofstream file(out);
+  file << kf::tools::to_json(result);
+  file.close();
+  if (!file) throw kf::Error("cannot write " + out.string());
+  return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  try {
+    return run(argc, argv);
+  } catch (const kf::KernelFailed& error) {
+    std::fprintf(stderr, "kf-bench: %s\n", error.what());
+    return 3;
+  } catch (const UsageError& error) {
+    std::fprintf(stderr, "kf-bench: %s\n", error.what());
+    return 2;
+  } catch (const kf::Error& error) {
+    // tool_args.h reports bad arguments as kf::Error too; those start with "--" or "expected".
+    const char* message = error.what();
+    std::fprintf(stderr, "kf-bench: %s\n", message);
+    const bool usage = std::strncmp(message, "missing required argument", 25) == 0 ||
+                       std::strncmp(message, "expected `--name", 16) == 0 ||
+                       std::strncmp(message, "--", 2) == 0;
+    return usage ? 2 : 1;
+  } catch (const std::exception& error) {
+    std::fprintf(stderr, "kf-bench: %s\n", error.what());
+    return 1;
+  }
+}

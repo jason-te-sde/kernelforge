@@ -113,7 +113,7 @@ jobs:
         run: cmake --build build/ci
 
       - name: Check the binaries for vendor libraries
-        run: bash scripts/check-objects.sh build/ci/tests/ThreadPool_test build/ci/tests/Timer_test build/ci/tests/Inputs_test build/ci/src/kf-peak build/ci/src/kf-stream build/ci/src/kf-ref-dump
+        run: bash scripts/check-objects.sh build/ci/tests/ThreadPool_test build/ci/tests/Timer_test build/ci/tests/Inputs_test build/ci/src/kf-peak build/ci/src/kf-stream build/ci/src/kf-ref-dump build/ci/src/kf-bench
 
       - name: Test
         run: ctest --test-dir build/ci --output-on-failure --no-tests=error
@@ -161,3 +161,43 @@ jobs:
 
       - name: Test (tsan)
         run: ctest --preset tsan --tests-regex '^ThreadPool_test$'
+
+  # Random GEMM schedules, generated, compiled and validated by kf-bench on both operating
+  # systems. The seed comes from the run number and is printed, so a failure can be replayed.
+  generated-kernels:
+    name: generated-kernels (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04-arm]
+    env:
+      KF_SEED: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++-14
+          echo "CXX=g++-14" >> "$GITHUB_ENV"
+
+      - name: Install the toolchain (macOS)
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: brew install ninja
+
+      - name: Build kf-bench
+        run: |
+          cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/ci --target kf-bench
+
+      - name: Validate random schedules
+        run: >
+          uv run --locked pytest -s -q
+          tests/py/test_bench.py::test_random_gemm_schedules_validate
