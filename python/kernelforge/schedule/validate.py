@@ -13,10 +13,11 @@ from dataclasses import InitVar, dataclass
 
 from pydantic import ValidationError
 
-from kernelforge.problems import AttentionProblem, GemmProblem, Problem
+from kernelforge.problems import AttentionProblem, GemmProblem, MoeProblem, Problem
 from kernelforge.schedule.types import (
     AttentionSchedule,
     GemmSchedule,
+    MoeSchedule,
     Schedule,
     UnfusedAttentionSchedule,
 )
@@ -26,6 +27,7 @@ KINDS: dict[str, tuple[type[Schedule], type]] = {
     "gemm": (GemmSchedule, GemmProblem),
     "attention": (AttentionSchedule, AttentionProblem),
     "attention_unfused": (UnfusedAttentionSchedule, AttentionProblem),
+    "moe": (MoeSchedule, MoeProblem),
 }
 
 _TOKEN = object()
@@ -71,6 +73,9 @@ def canonicalize(s: Schedule, problem: Problem) -> Schedule:
     """Maps schedules that compile to the same kernel onto one representative."""
     if isinstance(s, AttentionSchedule):
         return s.model_copy(update={"partition": "heads"}) if s.threads == 1 else s
+    if isinstance(s, MoeSchedule):
+        # One task has one list of items: both partitions enumerate it in the same order.
+        return s.model_copy(update={"partition": "by_expert"}) if s.threads == 1 else s
     if isinstance(s, UnfusedAttentionSchedule):
         # The products have no epilogue, so the flag is pinned to one value.
         inner = _canonical_gemm(s.gemm).model_copy(update={"fuse_epilogue": True})

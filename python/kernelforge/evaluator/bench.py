@@ -78,12 +78,15 @@ def run_bench(
     reference_cache: Path,
     tolerances: Path,
     counters: bool = False,
+    dump_outputs: Path | None = None,
 ) -> BenchResult | BenchCrash:
     """Validates `lib` on `problem` and, in mode "validate-time", times it.
 
     `timing` may hold min_repeats, min_seconds, max_repeats and truncate_above_ns. `workers` is the
     pool size and must be at least the kernel's thread count (the evaluator passes the schedule's
-    `threads`); in mode "validate-time" kf-bench refuses a kernel that needs more.
+    `threads`); in mode "validate-time" kf-bench refuses a kernel that needs more. With
+    `dump_outputs` (an existing directory) the validated kernel's output on the target shape is
+    written there as .npy files.
     """
     unknown = set(timing) - set(_TIMING_FLAGS)
     if unknown:
@@ -113,6 +116,8 @@ def run_bench(
             command += [_TIMING_FLAGS[name], str(value)]
         if counters:
             command.append("--counters")
+        if dump_outputs is not None:
+            command += ["--dump-outputs", str(dump_outputs)]
         done = subprocess.run(command, capture_output=True, text=True)
         if done.returncode != 0:
             tail = scrub_paths(

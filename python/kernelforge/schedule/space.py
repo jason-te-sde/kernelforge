@@ -48,6 +48,14 @@ VALUE_SETS: dict[str, dict[str, tuple]] = {
         "partition": ("heads", "q_blocks", "heads_x_q_blocks"),
     },
 }
+VALUE_SETS["moe"] = {
+    **{name: VALUE_SETS["gemm"][name] for name in ("mr", "nr", "kc", "mc", "nc", "k_unroll")},
+    "threads": (1, 2, 4, 6, 8),
+    "partition": ("by_expert", "by_tiles"),
+    "fuse_gating": (True, False),
+    "fuse_gelu": (True, False),
+    "fuse_combine": (True, False),
+}
 # The unfused baseline searches the GEMM parameters (its products have no epilogue, so the flag is
 # not one of them); a raw schedule nests them under "gemm".
 VALUE_SETS["attention_unfused"] = {
@@ -55,7 +63,12 @@ VALUE_SETS["attention_unfused"] = {
 }
 
 # Bumped only when the rules that interpret a kind's value sets change; never for a frozen kind.
-SPACE_RULES_VERSIONS: dict[str, str] = {"gemm": "1", "attention": "1", "attention_unfused": "1"}
+SPACE_RULES_VERSIONS: dict[str, str] = {
+    "gemm": "1",
+    "attention": "1",
+    "attention_unfused": "1",
+    "moe": "1",
+}
 
 _MAX_DRAWS = 1000
 
@@ -120,6 +133,9 @@ def sample_raw(
         elif kind == "attention":
             if raw["threads"] == 1:
                 raw["partition"] = "heads"
+        elif kind == "moe":
+            if raw["threads"] == 1:
+                raw["partition"] = "by_expert"
         else:
             raw.pop("kind")
             if raw["prefetch"] == "off":

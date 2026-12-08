@@ -13,6 +13,7 @@ from kernelforge.problems import (
     SUPPLEMENTARY,
     AttentionProblem,
     GemmProblem,
+    MoeProblem,
     Problem,
     problem_id,
 )
@@ -75,6 +76,8 @@ def kinds_of(problem: Problem) -> tuple[str, ...]:
         return ("gemm",)
     if isinstance(problem, AttentionProblem):
         return ("attention", "attention_unfused")
+    if isinstance(problem, MoeProblem):
+        return ("moe",)
     raise ValueError(f"no search is defined for {type(problem).__name__} yet")
 
 

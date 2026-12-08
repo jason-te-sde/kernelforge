@@ -191,7 +191,7 @@ def test_a_moe_error_of_exactly_zero_is_refused():
 
 
 def test_the_moe_report_names_every_case():
-    problem = calibrate.moe_calibration_problems()[1]
+    problem = calibrate.moe_calibration_problems()[2]
     calls = []
 
     def fake_validate(raw, problem, seed):

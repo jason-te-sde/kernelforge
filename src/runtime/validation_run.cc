@@ -6,9 +6,11 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <limits>
 
 #include "runtime/inputs.h"
+#include "runtime/npy.h"
 #include "runtime/reference.h"
 
 namespace kf {
@@ -19,6 +21,8 @@ constexpr int64_t kAlign = 128;
 // reference alone. The magic tells them apart.
 constexpr char kReferenceMagic[8] = {'K', 'F', 'R', 'E', 'F', '0', '0', '1'};
 constexpr char kAttentionReferenceMagic[8] = {'K', 'F', 'R', 'E', 'F', 'A', 'T', '1'};
+// A MoE one holds the output, the routing and the weights.
+constexpr char kMoeReferenceMagic[8] = {'K', 'F', 'R', 'E', 'F', 'M', 'O', '1'};
 
 std::unique_ptr<float, AlignedFree> aligned_floats(int64_t bytes) {
   if (bytes <= 0) return nullptr;
@@ -140,6 +144,75 @@ Verdict run_and_check_attention(const LoadedKernel& kernel, ThreadPool& pool,
   return check_attention(desc, run.o, reference.ref, tau);
 }
 
+bool load_moe_reference(const std::filesystem::path& file, const MoeDesc& desc, MoeReference& out) {
+  std::ifstream in(file, std::ios::binary);
+  if (!in) return false;
+  const uint64_t y_count = static_cast<uint64_t>(desc.tokens) * static_cast<uint64_t>(desc.d_model);
+  const uint64_t k_count = static_cast<uint64_t>(desc.tokens) * static_cast<uint64_t>(desc.top_k);
+  char magic[8];
+  uint64_t stored_y = 0;
+  uint64_t stored_k = 0;
+  in.read(magic, sizeof magic);
+  in.read(reinterpret_cast<char*>(&stored_y), sizeof stored_y);
+  in.read(reinterpret_cast<char*>(&stored_k), sizeof stored_k);
+  if (!in || std::memcmp(magic, kMoeReferenceMagic, sizeof magic) != 0 || stored_y != y_count ||
+      stored_k != k_count) {
+    return false;
+  }
+  out.y.resize(y_count);
+  out.topk_idx.resize(k_count);
+  out.topk_w.resize(k_count);
+  in.read(reinterpret_cast<char*>(out.y.data()),
+          static_cast<std::streamsize>(y_count * sizeof(double)));
+  in.read(reinterpret_cast<char*>(out.topk_idx.data()),
+          static_cast<std::streamsize>(k_count * sizeof(int32_t)));
+  in.read(reinterpret_cast<char*>(out.topk_w.data()),
+          static_cast<std::streamsize>(k_count * sizeof(double)));
+  return static_cast<bool>(in);
+}
+
+void store_moe_reference(const std::filesystem::path& file, const MoeReference& reference) {
+  std::filesystem::create_directories(file.parent_path());
+  const std::filesystem::path temporary = file.string() + ".tmp." + std::to_string(now_ns());
+  {
+    std::ofstream out(temporary, std::ios::binary);
+    const uint64_t y_count = reference.y.size();
+    const uint64_t k_count = reference.topk_idx.size();
+    out.write(kMoeReferenceMagic, sizeof kMoeReferenceMagic);
+    out.write(reinterpret_cast<const char*>(&y_count), sizeof y_count);
+    out.write(reinterpret_cast<const char*>(&k_count), sizeof k_count);
+    out.write(reinterpret_cast<const char*>(reference.y.data()),
+              static_cast<std::streamsize>(y_count * sizeof(double)));
+    out.write(reinterpret_cast<const char*>(reference.topk_idx.data()),
+              static_cast<std::streamsize>(k_count * sizeof(int32_t)));
+    out.write(reinterpret_cast<const char*>(reference.topk_w.data()),
+              static_cast<std::streamsize>(k_count * sizeof(double)));
+    if (!out) throw Error("cannot write reference cache file " + temporary.string());
+  }
+  std::filesystem::rename(temporary, file);
+}
+
+Verdict run_and_check_moe(const LoadedKernel& kernel, ThreadPool& pool, const ProblemSpec& spec,
+                          uint64_t seed, const std::filesystem::path& cache_dir, bool use_cache,
+                          double tau, MoeRun& run) {
+  const MoeDesc& desc = spec.moe;
+  run.inputs = make_moe_inputs(desc, seed);
+  run.y.assign(static_cast<size_t>(desc.tokens) * static_cast<size_t>(desc.d_model), 0.0F);
+  run.topk_idx.assign(static_cast<size_t>(desc.tokens) * static_cast<size_t>(desc.top_k), 0);
+  run.topk_w.assign(run.topk_idx.size(), 0.0F);
+  run_kernel(kernel, pool, spec, desc, run);
+  const std::filesystem::path file =
+      cache_dir / (problem_id(spec) + "-seed" + std::to_string(seed) + ".ref");
+  MoeReference reference;
+  if (!(use_cache && load_moe_reference(file, desc, reference))) {
+    const MoeInputs& in = run.inputs;
+    reference = moe_reference(desc, in.x.data(), in.w_gate.data(), in.gate_bias.data(),
+                              in.w1.data(), in.w2.data());
+    if (use_cache) store_moe_reference(file, reference);
+  }
+  return check_moe(desc, run.y, run.topk_idx, run.topk_w, reference, tau);
+}
+
 }  // namespace
 
 GemmInputs make_gemm_inputs(const GemmDesc& desc, uint64_t seed) {
@@ -172,6 +245,76 @@ AttentionInputs make_attention_inputs(const AttentionDesc& desc, uint64_t seed) 
   fill_normal(in.q, seed, 1, 1.0);
   fill_normal(in.k, seed, 2, 1.0);
   fill_normal(in.v, seed, 3, 1.0);
+  return in;
+}
+
+namespace {
+
+// The fp64 logits of row `x` against w_gate and the bias, sorted: the gap between the k-th and the
+// (k+1)-th largest.
+double logit_gap(const MoeDesc& desc, const std::vector<float>& w_gate,
+                 const std::vector<float>& gate_bias, const float* x, std::vector<double>& logits) {
+  const size_t d = static_cast<size_t>(desc.d_model);
+  const size_t experts = static_cast<size_t>(desc.experts);
+  for (size_t e = 0; e < experts; ++e) logits[e] = static_cast<double>(gate_bias[e]);
+  for (size_t k = 0; k < d; ++k) {
+    const double xk = static_cast<double>(x[k]);
+    for (size_t e = 0; e < experts; ++e)
+      logits[e] += xk * static_cast<double>(w_gate[k * experts + e]);
+  }
+  std::sort(logits.begin(), logits.end(), std::greater<double>());
+  const size_t top_k = static_cast<size_t>(desc.top_k);
+  return logits[top_k - 1] - logits[top_k];
+}
+
+}  // namespace
+
+MoeInputs make_moe_inputs(const MoeDesc& desc, uint64_t seed, double margin) {
+  if (desc.tokens <= 0 || desc.d_model <= 0 || desc.d_ff <= 0 || desc.experts <= 0 ||
+      desc.top_k <= 0) {
+    throw Error("moe shape must be positive, got tokens=" + std::to_string(desc.tokens) +
+                " d_model=" + std::to_string(desc.d_model) + " d_ff=" + std::to_string(desc.d_ff) +
+                " experts=" + std::to_string(desc.experts) +
+                " top_k=" + std::to_string(desc.top_k));
+  }
+  if (desc.top_k > desc.experts) {
+    throw Error("moe top_k=" + std::to_string(desc.top_k) +
+                " is above experts=" + std::to_string(desc.experts));
+  }
+  const size_t tokens = static_cast<size_t>(desc.tokens);
+  const size_t d = static_cast<size_t>(desc.d_model);
+  const size_t f = static_cast<size_t>(desc.d_ff);
+  const size_t experts = static_cast<size_t>(desc.experts);
+  MoeInputs in;
+  in.x.resize(tokens * d);
+  in.w_gate.resize(d * experts);
+  in.gate_bias.assign(experts, 0.0F);
+  in.w1.resize(experts * d * f);
+  in.w2.resize(experts * f * d);
+  fill_normal(in.x, seed, 1, 1.0);
+  fill_normal(in.w_gate, seed, 2, 1.0 / std::sqrt(static_cast<double>(d)));
+  fill_normal(in.w1, seed, 3, 1.0 / std::sqrt(static_cast<double>(d)));
+  fill_normal(in.w2, seed, 4, 1.0 / std::sqrt(static_cast<double>(f)));
+  if (desc.skew == MoeSkew::kHalfToOne) in.gate_bias[0] = kMoeSkewBias;
+  if (desc.top_k == desc.experts) return in;
+
+  std::vector<double> logits(experts);
+  uint64_t redraw_stream = 16;
+  for (size_t t = 0; t < tokens; ++t) {
+    float* row = in.x.data() + t * d;
+    if (logit_gap(desc, in.w_gate, in.gate_bias, row, logits) >= margin) continue;
+    bool settled = false;
+    for (int attempt = 0; attempt < kMoeMaxRedraws && !settled; ++attempt) {
+      fill_normal(std::span<float>(row, d), seed, redraw_stream++, 1.0);
+      settled = logit_gap(desc, in.w_gate, in.gate_bias, row, logits) >= margin;
+    }
+    if (!settled) {
+      throw Error("moe inputs: token " + std::to_string(t) +
+                  " has no x row whose k-th and (k+1)-th " + "logits differ by at least " +
+                  std::to_string(margin) + " after " + std::to_string(kMoeMaxRedraws) + " draws");
+    }
+    ++in.redrawn_rows;
+  }
   return in;
 }
 
@@ -237,15 +380,60 @@ kf_args AttentionRun::args(const AttentionDesc& desc) {
   return args;
 }
 
+void MoeRun::reset_outputs() {
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  std::fill(y.begin(), y.end(), nan);
+  std::fill(topk_idx.begin(), topk_idx.end(), -1);
+  std::fill(topk_w.begin(), topk_w.end(), nan);
+  std::fill_n(workspace.get(), static_cast<size_t>(workspace_bytes) / sizeof(float), nan);
+}
+
+kf_args MoeRun::args(const MoeDesc& desc) {
+  kf_args args{KF_OP_MOE, {}, nullptr, 0};
+  args.u.moe = {desc.tokens,
+                desc.d_model,
+                desc.d_ff,
+                desc.experts,
+                desc.top_k,
+                inputs.x.data(),
+                inputs.w_gate.data(),
+                inputs.gate_bias.data(),
+                inputs.w1.data(),
+                inputs.w2.data(),
+                y.data(),
+                topk_idx.data(),
+                topk_w.data()};
+  args.workspace = workspace.get();
+  args.workspace_bytes = workspace_bytes;
+  return args;
+}
+
 namespace {
 
 // The arguments of whichever run a ValidatedKernel holds.
-kf_args args_of(std::variant<GemmRun, AttentionRun>& run, const ProblemSpec& spec) {
+kf_args args_of(Run& run, const ProblemSpec& spec) {
   if (auto* gemm = std::get_if<GemmRun>(&run)) return gemm->args(spec.gemm);
+  if (auto* moe = std::get_if<MoeRun>(&run)) return moe->args(spec.moe);
   return std::get<AttentionRun>(run).args(spec.attention);
 }
 
 }  // namespace
+
+void ValidatedKernel::write_outputs(const std::filesystem::path& dir) const {
+  std::filesystem::create_directories(dir);
+  if (const auto* gemm = std::get_if<GemmRun>(&run_)) {
+    write_npy(dir / "c.npy", gemm->c, {spec_.gemm.m, spec_.gemm.n});
+  } else if (const auto* attention = std::get_if<AttentionRun>(&run_)) {
+    const AttentionDesc& a = spec_.attention;
+    write_npy(dir / "o.npy", attention->o, {a.heads, a.seq_len, a.head_dim});
+  } else {
+    const auto& moe = std::get<MoeRun>(run_);
+    const MoeDesc& m = spec_.moe;
+    write_npy(dir / "y.npy", moe.y, {m.tokens, m.d_model});
+    write_npy(dir / "topk_idx.npy", moe.topk_idx, {m.tokens, m.top_k});
+    write_npy(dir / "topk_w.npy", moe.topk_w, {m.tokens, m.top_k});
+  }
+}
 
 int64_t ValidatedKernel::workspace_bytes() const {
   return std::visit([](const auto& run) { return run.workspace_bytes; }, run_);
@@ -254,8 +442,11 @@ int64_t ValidatedKernel::workspace_bytes() const {
 std::variant<ValidatedKernel, Rejected> validate_kernel(
     LoadedKernel kernel, ThreadPool& pool, const ProblemSpec& spec, uint64_t seed,
     const std::filesystem::path& reference_cache, const Tolerances& tolerances) {
-  const auto check = [&](const ProblemSpec& shape, bool use_cache,
-                         std::variant<GemmRun, AttentionRun>& run) {
+  const auto check = [&](const ProblemSpec& shape, bool use_cache, Run& run) {
+    if (shape.op == KF_OP_MOE) {
+      return run_and_check_moe(kernel, pool, shape, seed, reference_cache, use_cache,
+                               tolerances.get("moe_tau"), run.emplace<MoeRun>());
+    }
     if (shape.op == KF_OP_ATTENTION) {
       return run_and_check_attention(kernel, pool, shape, seed, reference_cache, use_cache,
                                      tolerances.get("attention_tau"), run.emplace<AttentionRun>());
@@ -263,11 +454,11 @@ std::variant<ValidatedKernel, Rejected> validate_kernel(
     return run_and_check_gemm(kernel, pool, shape, seed, reference_cache, use_cache,
                               run.emplace<GemmRun>());
   };
-  std::variant<GemmRun, AttentionRun> target;
+  Run target;
   const Verdict verdict = check(spec, true, target);
   if (!verdict.ok) return Rejected{verdict, problem_json(spec)};
   for (const ProblemSpec& shape : validation_shapes(spec)) {
-    std::variant<GemmRun, AttentionRun> small;
+    Run small;
     const Verdict small_verdict = check(shape, false, small);
     if (!small_verdict.ok) return Rejected{small_verdict, problem_json(shape)};
   }

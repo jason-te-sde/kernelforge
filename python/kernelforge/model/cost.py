@@ -19,8 +19,14 @@ from scipy.optimize import minimize
 from kernelforge.model.hardware import Hardware, MicroEfficiency
 from kernelforge.model.traffic_attention import traffic_attention
 from kernelforge.model.traffic_gemm import Traffic, gemm_traffic
-from kernelforge.problems import AttentionProblem, GemmProblem
-from kernelforge.schedule.types import AttentionSchedule, GemmSchedule, UnfusedAttentionSchedule
+from kernelforge.model.traffic_moe import traffic_moe
+from kernelforge.problems import AttentionProblem, GemmProblem, MoeProblem
+from kernelforge.schedule.types import (
+    AttentionSchedule,
+    GemmSchedule,
+    MoeSchedule,
+    UnfusedAttentionSchedule,
+)
 from kernelforge.schedule.validate import ValidatedSchedule
 
 COEFF_BOUNDS = (0.1, 10.0)
@@ -67,6 +73,16 @@ def terms(
         efficiency = eff.lookup(g.mr, g.nr, g.k_unroll, g.pack_a, g.pack_b)
         threads = s.threads
         exp_ns = eff.exp_ns("libm")
+    elif isinstance(s, MoeSchedule) and isinstance(p, MoeProblem):
+        if expert_counts is None:
+            raise ValueError(
+                "a MoE schedule needs expert_counts: the tokens each expert receives, from "
+                "kernelforge.evaluator.routing.moe_expert_counts"
+            )
+        traffic = traffic_moe(s, p, hw, expert_counts)
+        efficiency = eff.lookup(s.mr, s.nr, s.k_unroll, True, True)
+        threads = s.threads
+        exp_ns = 0.0
     else:
         raise ValueError(f"no cost model for a {s.kind!r} schedule yet")
     t_compute = traffic.flops / (hw.peak_at(threads) * 1e9 * efficiency)
@@ -98,6 +114,7 @@ def refit(
     observations: Sequence[tuple[ValidatedSchedule, float]],
     hw: Hardware,
     eff: MicroEfficiency,
+    expert_counts: Sequence[int] | None = None,
 ) -> Coeffs:
     """Coefficients minimising the squared log error against measured seconds.
 
@@ -110,7 +127,7 @@ def refit(
     for vs, seconds in observations:
         if not seconds > 0.0:
             raise ValueError(f"measured time must be positive, got {seconds}")
-        t_compute, t_dram, t_l2, traffic = terms(vs, hw, eff)
+        t_compute, t_dram, t_l2, traffic = terms(vs, hw, eff, expert_counts)
         rows.append((math.log(seconds), t_compute, t_dram, t_l2, traffic.imbalance))
     log_meas = np.array([r[0] for r in rows])
     tc = np.array([r[1] for r in rows])

@@ -52,6 +52,10 @@ def build_parser() -> argparse.ArgumentParser:
         "attention", help="tau_att: four times the largest libm error (spec 8.2)"
     )
     attention.add_argument("--out", type=Path, default=None, help="also write the report here")
+    moe = calibrate_commands.add_parser(
+        "moe", help="tau_moe: four times the largest error over the MoE calibration set"
+    )
+    moe.add_argument("--out", type=Path, default=None, help="also write the report here")
 
     load = commands.add_parser("load", help="machine load tools")
     load_commands = load.add_subparsers(dest="load_command", required=True)
@@ -135,7 +139,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.command == "calibrate":
         from kernelforge.evaluator import calibrate
 
-        report = calibrate.calibrate_attention(args.out)
+        if args.calibrate_command == "moe":
+            report = calibrate.calibrate_moe(args.out)
+        else:
+            report = calibrate.calibrate_attention(args.out)
         print(json.dumps({k: v for k, v in report.items() if k != "rows"}))
     elif args.command == "exp-throughput":
         from kernelforge.evaluator import hwchar
@@ -203,6 +210,21 @@ def _make_evaluator(store, quiet_gate: bool):  # noqa: ANN001, ANN202
         thresholds=hwchar.load_thresholds(root / QUIET_JSON),
     )
     return evaluator, sampler
+
+
+def _expert_counts(problem) -> list[int] | None:  # noqa: ANN001
+    """The tokens each expert receives under the reference routing of the search inputs, for a MoE
+    problem; None for any other. The fp64 reference is computed once and cached."""
+    from kernelforge.evaluator.bench import bench_binary
+    from kernelforge.evaluator.evaluator import INPUT_SEED
+    from kernelforge.evaluator.routing import moe_expert_counts
+    from kernelforge.problems import MoeProblem
+
+    if not isinstance(problem, MoeProblem):
+        return None
+    return moe_expert_counts(
+        problem, INPUT_SEED, bench_binary().parent / "kf-ref-dump", paths.cache_dir() / "reference"
+    )
 
 
 def _eval_command(args: argparse.Namespace) -> int:
@@ -338,7 +360,7 @@ def _search_command(args: argparse.Namespace) -> int:
     root = paths.repo_root()
     if args.method == "cost":
         hw, eff = _model_inputs(root)
-        method = CostModelSearch(hw, eff, kind, fixed=fixed)
+        method = CostModelSearch(hw, eff, kind, fixed=fixed, expert_counts=_expert_counts(problem))
     else:
         method = RandomSearch(kind, fixed=fixed)
     spec = RunSpec(
@@ -407,7 +429,8 @@ def _analyze_command(args: argparse.Namespace) -> int:
             print(json.dumps({"remeasure": report}))
             return 0
         hw, eff = _model_inputs(root)
-        summary = analysis.summarize(store, args.problem, hw, eff)
+        counts = _expert_counts(PRIMARY[args.problem])
+        summary = analysis.summarize(store, args.problem, hw, eff, counts)
         if not summary["complete"] and not args.allow_incomplete:
             raise SystemExit(
                 f"kf analyze: {summary['unresolved_noisy_within_2x']} noisy records within 2x of "

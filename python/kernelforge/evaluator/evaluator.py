@@ -40,6 +40,8 @@ DEFAULT_TIMING: dict[str, Any] = {"min_repeats": 10, "min_seconds": 0.2, "max_re
 LOAD_WINDOW_S = 10.0
 # Kernels slower than this multiple of the best quiet time are cut short: they cannot win.
 TRUNCATE_FACTOR = 2
+# The seed of the inputs every search validates and times with.
+INPUT_SEED = 1
 TOLERANCES_FILE = Path("results") / "tolerances.json"
 # Inputs to the protocol: a headline run with these uncommitted is not reproducible.
 PROTOCOL_FILES = ("results/tolerances.json", "results/hardware/quiet.json")
@@ -119,7 +121,7 @@ class Evaluator:
         thresholds: QuietThresholds,
         blocked_poll_s: float = 30.0,
         timing: dict[str, Any] | None = None,
-        seed: int = 1,
+        seed: int = INPUT_SEED,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self.store = store

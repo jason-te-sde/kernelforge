@@ -8,10 +8,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
-from test_reference_vs_torch import ref_dump_binary
 
 from kernelforge.baseline.torch_moe import moe_forward, route
 from kernelforge.problems import PRIMARY, MoeProblem, to_json, validation_shapes
+from test_reference_vs_torch import ref_dump_binary
 
 MOE_SHAPES = validation_shapes(PRIMARY["moe"])
 SKEWS = ["none", "half_to_one"]
@@ -166,21 +166,20 @@ def test_the_torch_baseline_loops_over_experts_with_index_select_and_index_add()
 
 def test_the_torch_baseline_on_a_hand_computed_case():
     x = torch.tensor([[2.0], [-1.0]], dtype=torch.float64)
-    w_gate = torch.tensor([[1.0, -1.0]], dtype=torch.float64)  # token 0 picks expert 0, token 1 picks 1
+    w_gate = torch.tensor(
+        [[1.0, -1.0]], dtype=torch.float64
+    )  # token 0 picks expert 0, token 1 picks 1
     w1 = torch.tensor([[[1.0]], [[0.5]]], dtype=torch.float64)
     w2 = torch.tensor([[[3.0]], [[4.0]]], dtype=torch.float64)
     y = moe_forward(x, w_gate, torch.zeros(2, dtype=torch.float64), w1, w2, 1)
     gelu = torch.nn.functional.gelu
-    expected = torch.tensor(
-        [[3.0 * gelu(torch.tensor(2.0), approximate="tanh")],
-         [4.0 * gelu(torch.tensor(-0.5), approximate="tanh")]],
-        dtype=torch.float64,
-    )  # fmt: skip
+    hidden = gelu(torch.tensor([2.0, -0.5], dtype=torch.float64), approximate="tanh")
+    expected = (hidden * torch.tensor([3.0, 4.0], dtype=torch.float64)).reshape(2, 1)
     assert torch.allclose(y, expected, rtol=0, atol=1e-12)
 
 
 def test_expert_counts_come_from_the_reference_routing(tmp_path: Path):
-    from kernelforge.model.routing import moe_expert_counts
+    from kernelforge.evaluator.routing import moe_expert_counts
 
     problem = MoeProblem(200, 16, 8, 8, 2, "half_to_one")
     out, _ = dump(tmp_path, problem, seed=1)

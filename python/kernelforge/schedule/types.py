@@ -12,6 +12,7 @@ Prefetch = Literal["off", "a", "b", "ab"]
 GemmPartition = Literal["rows", "cols", "tiles2d"]
 AttentionPartition = Literal["heads", "q_blocks", "heads_x_q_blocks"]
 ExpImpl = Literal["libm", "neon_poly"]
+MoePartition = Literal["by_expert", "by_tiles"]
 
 
 class _Schedule(BaseModel):
@@ -77,4 +78,31 @@ class UnfusedAttentionSchedule(_Schedule):
         return self.gemm.threads
 
 
-Schedule = GemmSchedule | AttentionSchedule | UnfusedAttentionSchedule
+class MoeSchedule(_Schedule):
+    """A mixture-of-experts layer: gating with top-k, a counting-sort routing, two grouped GEMMs
+    (X_e W1_e, GELU, H_e W2_e) and a combine that sums each token's k slots in slot order.
+
+    `mr`, `nr`, `kc`, `mc`, `nc` and `k_unroll` are the GEMM parameters of both products; both
+    operands are always packed, and an item is an mc x nc block of one expert's output with the K
+    loop inside it. `partition` assigns work to the `threads` tasks: whole experts (expert e to
+    task e mod threads) or the flat list of every (expert, m block, n block) item split into
+    contiguous runs. Each fusion flag moves one step into the epilogue of the product before it, or
+    leaves it as a pass of its own: gating with the top-k softmax, the GELU into the first
+    product, the scaled scatter to the slot rows into the second.
+    """
+
+    kind: Literal["moe"] = "moe"
+    mr: Literal[4, 8, 12, 16]
+    nr: Literal[4, 8, 12, 16]
+    kc: Literal[64, 128, 192, 256, 384, 512]
+    mc: Literal[32, 64, 96, 128, 192, 256]
+    nc: Literal[256, 512, 1024, 2048, 4096]
+    k_unroll: Literal[1, 2, 4, 8]
+    threads: Literal[1, 2, 4, 6, 8]
+    partition: MoePartition
+    fuse_gating: bool
+    fuse_gelu: bool
+    fuse_combine: bool
+
+
+Schedule = GemmSchedule | AttentionSchedule | UnfusedAttentionSchedule | MoeSchedule

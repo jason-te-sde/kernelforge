@@ -131,7 +131,10 @@ TEST(MoeReferenceTest, TiesGoToTheLowerIndexAndWeightsAreASoftmax) {
   const kf::MoeReference ref = kf::moe_reference(desc, x, w_gate, nullptr, w1, w2);
   EXPECT_EQ(ref.topk_idx, (std::vector<int32_t>{1, 2}));
   EXPECT_NEAR(ref.topk_w[0], 0.5, 1e-15);
-  EXPECT_NEAR(ref.y[0], 0.5 * (10.0 + 100.0) * (0.5 * 1.0 * (1.0 + std::tanh(0.7978845608028654 * (1.0 + 0.044715)))), 1e-12);
+  EXPECT_NEAR(
+      ref.y[0],
+      0.5 * (10.0 + 100.0) * (0.5 * 1.0 * (1.0 + std::tanh(0.7978845608028654 * (1.0 + 0.044715)))),
+      1e-12);
 }
 
 TEST(MoeReferenceTest, GateBiasShiftsTheRouting) {
@@ -183,8 +186,8 @@ TEST(MoeInputsTest, MarginGuardRedrawsRowsThatAreTooClose) {
     std::vector<double> logits(8, 0.0);
     for (int64_t e = 0; e < 8; ++e) {
       for (int64_t k = 0; k < desc.d_model; ++k) {
-        logits[size_t(e)] += double(in.x[size_t(t * desc.d_model + k)]) *
-                             double(in.w_gate[size_t(k * 8 + e)]);
+        logits[size_t(e)] +=
+            double(in.x[size_t(t * desc.d_model + k)]) * double(in.w_gate[size_t(k * 8 + e)]);
       }
     }
     std::sort(logits.begin(), logits.end(), std::greater<double>());

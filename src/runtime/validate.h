@@ -39,6 +39,18 @@ Verdict check_gemm(const GemmDesc& desc, std::span<const float> got, std::span<c
 Verdict check_attention(const AttentionDesc& desc, std::span<const float> got,
                         std::span<const double> ref, double tau);
 
+// The MoE check (ADR 0003). In this order:
+//   any non-finite output or weight fails ("non-finite ...");
+//   topk_idx must equal the reference exactly; the reason names the first token that differs;
+//   |topk_w - ref_w| <= 1e-6 for every weight;
+//   the largest |y - ref_y| must not exceed `tau` (results/tolerances.json, key moe_tau).
+// max_ratio is max_abs_err / tau and worst_index the element of y with the largest error (the
+// first offending token's first entry for a routing or weight failure, whose max_abs_err is 0).
+// Throws kf::Error when a size does not match the shape or tau is not positive.
+Verdict check_moe(const MoeDesc& desc, std::span<const float> got_y,
+                  std::span<const int32_t> got_idx, std::span<const float> got_w,
+                  const MoeReference& ref, double tau);
+
 }  // namespace kf
 
 #endif  // KF_RUNTIME_VALIDATE_H

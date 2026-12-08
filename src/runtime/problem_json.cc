@@ -49,6 +49,14 @@ bool to_bool(const std::map<std::string, std::string>& fields, const std::string
   throw Error("problem field \"" + key + "\" must be true or false, got: " + it->second);
 }
 
+const char* skew_name(MoeSkew skew) { return skew == MoeSkew::kHalfToOne ? "half_to_one" : "none"; }
+
+MoeSkew parse_skew(const std::string& name) {
+  if (name == "none") return MoeSkew::kNone;
+  if (name == "half_to_one") return MoeSkew::kHalfToOne;
+  throw Error("unknown skew \"" + name + "\": expected none or half_to_one");
+}
+
 }  // namespace
 
 std::map<std::string, std::string> parse_flat_object(const std::string& text) {
@@ -123,8 +131,27 @@ ProblemSpec parse_problem(const std::string& json) {
     }
     return spec;
   }
+  if (op->second == "moe") {
+    ProblemSpec spec{};
+    spec.op = KF_OP_MOE;
+    const auto skew = fields.find("skew");
+    if (skew == fields.end()) throw Error("problem has no field \"skew\": " + json);
+    spec.moe = {to_int(fields, "tokens", json), to_int(fields, "d_model", json),
+                to_int(fields, "d_ff", json),   to_int(fields, "experts", json),
+                to_int(fields, "top_k", json),  parse_skew(skew->second)};
+    const MoeDesc& m = spec.moe;
+    if (m.tokens <= 0 || m.d_model <= 0 || m.d_ff <= 0 || m.experts <= 0 || m.top_k <= 0) {
+      throw Error("moe shape must be positive: " + json);
+    }
+    if (m.top_k > m.experts) {
+      throw Error("moe top_k=" + std::to_string(m.top_k) +
+                  " is above experts=" + std::to_string(m.experts) + ": " + json);
+    }
+    return spec;
+  }
   if (op->second != "gemm") {
-    throw Error("unsupported op \"" + op->second + "\": this build handles gemm and attention");
+    throw Error("unsupported op \"" + op->second +
+                "\": this build handles gemm, attention and moe");
   }
   const auto epilogue = fields.find("epilogue");
   if (epilogue == fields.end()) throw Error("problem has no field \"epilogue\": " + json);
@@ -139,6 +166,13 @@ ProblemSpec parse_problem(const std::string& json) {
 }
 
 std::string problem_json(const ProblemSpec& spec) {
+  if (spec.op == KF_OP_MOE) {
+    const MoeDesc& m = spec.moe;
+    return "{\"op\":\"moe\",\"tokens\":" + std::to_string(m.tokens) +
+           ",\"d_model\":" + std::to_string(m.d_model) + ",\"d_ff\":" + std::to_string(m.d_ff) +
+           ",\"experts\":" + std::to_string(m.experts) + ",\"top_k\":" + std::to_string(m.top_k) +
+           ",\"skew\":\"" + skew_name(m.skew) + "\"}";
+  }
   if (spec.op == KF_OP_ATTENTION) {
     const AttentionDesc& a = spec.attention;
     return "{\"op\":\"attention\",\"heads\":" + std::to_string(a.heads) +
@@ -152,6 +186,12 @@ std::string problem_json(const ProblemSpec& spec) {
 }
 
 std::string problem_id(const ProblemSpec& spec) {
+  if (spec.op == KF_OP_MOE) {
+    const MoeDesc& m = spec.moe;
+    return "moe-t" + std::to_string(m.tokens) + "-d" + std::to_string(m.d_model) + "-f" +
+           std::to_string(m.d_ff) + "-e" + std::to_string(m.experts) + "-k" +
+           std::to_string(m.top_k) + "-" + skew_name(m.skew);
+  }
   if (spec.op == KF_OP_ATTENTION) {
     const AttentionDesc& a = spec.attention;
     return "attention-h" + std::to_string(a.heads) + "-l" + std::to_string(a.seq_len) + "-d" +
@@ -163,6 +203,17 @@ std::string problem_id(const ProblemSpec& spec) {
 
 std::vector<ProblemSpec> validation_shapes(const ProblemSpec& spec) {
   std::vector<ProblemSpec> out;
+  if (spec.op == KF_OP_MOE) {
+    const int64_t shapes[3][3] = {{1, 16, 32}, {7, 24, 40}, {129, 64, 96}};
+    for (const auto& shape : shapes) {
+      ProblemSpec small = spec;
+      small.moe.tokens = shape[0];
+      small.moe.d_model = shape[1];
+      small.moe.d_ff = shape[2];
+      out.push_back(small);
+    }
+    return out;
+  }
   if (spec.op == KF_OP_ATTENTION) {
     const int64_t shapes[3][2] = {{1, 1}, {2, 17}, {3, 130}};
     for (const auto& shape : shapes) {

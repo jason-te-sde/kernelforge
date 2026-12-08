@@ -136,8 +136,8 @@ TEST(MoeHelpersTest, DroppedRowsAreCleared) {
 
 TEST(MoeHelpersTest, SlotsAreSummedInSlotOrder) {
   // (1e8 + 1) - 1e8 is 0 in fp32, 1e8 - 1e8 + 1 is 1: the order is observable.
-  const float slots[3 * 5] = {1e8F,  1e8F,  1e8F,  1e8F,  1e8F,  1.0F,  1.0F, 1.0F,
-                              1.0F,  1.0F,  -1e8F, -1e8F, -1e8F, -1e8F, -1e8F};
+  const float slots[3 * 5] = {1e8F, 1e8F, 1e8F,  1e8F,  1e8F,  1.0F,  1.0F, 1.0F,
+                              1.0F, 1.0F, -1e8F, -1e8F, -1e8F, -1e8F, -1e8F};
   float y[5];
   kf::k::sum_slots(y, slots, 3, 5);
   for (const float v : y) EXPECT_EQ(v, 0.0F);

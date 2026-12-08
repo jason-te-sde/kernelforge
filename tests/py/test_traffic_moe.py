@@ -64,7 +64,7 @@ def test_the_flops_are_the_two_ffn_products_gating_and_gelu():
 
 
 def test_per_expert_gemm_traffic_comes_from_gemm_traffic_with_m_equal_to_the_count():
-    counts = [100, 0, 300, 50, 200, 120, 40, 238]
+    counts = [400, 0, 500, 200, 300, 250, 148, 250]
     t = traffic(counts=counts)
     g = GemmSchedule(
         kind="gemm", mr=8, nr=8, kc=256, mc=64, nc=512, outer_order="ic_jc_pc",
@@ -120,8 +120,8 @@ def test_balanced_routing_has_imbalance_one_for_both_partitions():
 
 def test_a_skewed_routing_is_imbalanced_by_expert_and_not_by_tiles():
     counts = [1024, 146, 146, 146, 146, 146, 147, 147]
-    by_expert = traffic(counts=counts, threads=8, partition="by_expert")
-    by_tiles = traffic(counts=counts, threads=8, partition="by_tiles")
+    by_expert = traffic(counts=counts, threads=8, partition="by_expert", mc=32, nc=256)
+    by_tiles = traffic(counts=counts, threads=8, partition="by_tiles", mc=32, nc=256)
     # One task holds half of all the work: 1024 / 2048 of it against a fair share of 1/8.
     assert by_expert.imbalance == pytest.approx(0.5 / (1 / 8), rel=0.02)
     assert by_tiles.imbalance < 1.1
@@ -132,7 +132,12 @@ def test_by_expert_maps_expert_e_to_task_e_mod_t():
     # Experts 0 and 4 share task 0 on four threads.
     counts = [500, 100, 100, 100, 500, 100, 100, 548]
     t = traffic(counts=counts, threads=4, partition="by_expert")
-    work = [counts[0] + counts[4], counts[1] + counts[5], counts[2] + counts[6], counts[3] + counts[7]]
+    work = [
+        counts[0] + counts[4],
+        counts[1] + counts[5],
+        counts[2] + counts[6],
+        counts[3] + counts[7],
+    ]
     assert t.imbalance == pytest.approx(max(work) / (sum(work) / 4), rel=0.01)
 
 

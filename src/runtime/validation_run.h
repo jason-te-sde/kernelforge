@@ -35,9 +35,25 @@ struct AttentionInputs {
 };
 AttentionInputs make_attention_inputs(const AttentionDesc& desc, uint64_t seed);
 
+// The seeded inputs of a MoE layer (rule R4): x ~ N(0,1) on stream 1, w_gate ~ N(0,1/sqrt(d)) on
+// stream 2, w1 ~ N(0,1/sqrt(d)) on stream 3 and w2 ~ N(0,1/sqrt(d_ff)) on stream 4. gate_bias is
+// zero for skew none and [0.75, 0, ..., 0] for half_to_one.
+//
+// Logit-margin guard: a token whose k-th and (k+1)-th fp64 logits differ by less than `margin`
+// could be routed differently by fp32 and fp64 rounding, so its row of x is redrawn (stream 16 + n
+// for the n-th redraw of the run), up to kMoeMaxRedraws times, after which kf::Error names the
+// token. Nothing is checked when top_k equals the experts: every expert is chosen.
+inline constexpr double kMoeLogitMargin = 1e-3;
+inline constexpr int kMoeMaxRedraws = 100;
+inline constexpr float kMoeSkewBias = 0.75F;
+struct MoeInputs {
+  std::vector<float> x, w_gate, gate_bias, w1, w2;
+  int64_t redrawn_rows = 0;  // rows of x the guard replaced
+};
+MoeInputs make_moe_inputs(const MoeDesc& desc, uint64_t seed, double margin = kMoeLogitMargin);
+
 // Per-operator tolerances, read from a flat JSON object of numbers. GEMM does not use them (its
-// bound is derived in validate.h); attention reads "attention_tau" and MoE will look its key up
-// here.
+// bound is derived in validate.h); attention reads "attention_tau" and MoE "moe_tau".
 class Tolerances {
  public:
   Tolerances() = default;
@@ -89,6 +105,21 @@ struct AttentionRun {
   kf_args args(const AttentionDesc& desc);
 };
 
+// The same for MoE: the inputs, y, the routing the kernel reports and the workspace.
+struct MoeRun {
+  MoeInputs inputs;
+  std::vector<float> y;
+  std::vector<int32_t> topk_idx;
+  std::vector<float> topk_w;
+  std::unique_ptr<float, AlignedFree> workspace;
+  int64_t workspace_bytes = 0;
+
+  void reset_outputs();
+  kf_args args(const MoeDesc& desc);
+};
+
+using Run = std::variant<GemmRun, AttentionRun, MoeRun>;
+
 struct Rejected {
   Verdict verdict;
   std::string problem_json;  // the shape that failed
@@ -117,6 +148,9 @@ class ValidatedKernel {
   const ProblemSpec& problem() const { return spec_; }
   const Verdict& verdict() const { return verdict_; }  // of the target shape
   int64_t workspace_bytes() const;
+  // Writes what the kernel produced for the target shape as .npy files in `dir`: c.npy for a
+  // GEMM, o.npy for attention, y.npy, topk_idx.npy and topk_w.npy for MoE.
+  void write_outputs(const std::filesystem::path& dir) const;
 
  private:
   friend std::variant<ValidatedKernel, Rejected> validate_kernel(
@@ -124,8 +158,7 @@ class ValidatedKernel {
       const std::filesystem::path& reference_cache, const Tolerances& tolerances);
   friend void run_validated(const ValidatedKernel& validated, ThreadPool& pool);
 
-  ValidatedKernel(LoadedKernel kernel, const ProblemSpec& spec,
-                  std::variant<GemmRun, AttentionRun> run, Verdict verdict)
+  ValidatedKernel(LoadedKernel kernel, const ProblemSpec& spec, Run run, Verdict verdict)
       : kernel_(std::move(kernel)),
         spec_(spec),
         run_(std::move(run)),
@@ -134,7 +167,7 @@ class ValidatedKernel {
   LoadedKernel kernel_;
   ProblemSpec spec_;
   // Running the kernel overwrites its output buffer.
-  mutable std::variant<GemmRun, AttentionRun> run_;
+  mutable Run run_;
   Verdict verdict_;
 };
 

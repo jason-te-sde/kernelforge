@@ -1,7 +1,7 @@
 // kf-bench --kernel LIB --problem JSON --seed N --mode validate|validate-time
 //          --reference-cache DIR --out FILE
 //          [--tolerances FILE] [--min-repeats N] [--min-seconds S] [--max-repeats N]
-//          [--truncate-above-ns N] [--workers N] [--counters]
+//          [--truncate-above-ns N] [--workers N] [--counters] [--dump-outputs DIR]
 //
 // Loads a generated kernel library, checks it against the fp64 reference on the target shape and
 // on the three validation shapes, and in validate-time mode times it. The result is a JSON object
@@ -9,7 +9,9 @@
 // error. Exit status: 0 the run completed, 1 the harness failed (the library did not load, a
 // tolerance is missing, ...), 2 bad usage (including, in validate-time mode, a kernel that runs
 // more tasks than --workers), 3 the kernel returned a non-zero status. The result records the pool
-// size as "workers" and the kernel's task count as "threads".
+// size as "workers" and the kernel's task count as "threads". With --dump-outputs the output of
+// the validated kernel on the target shape is written to DIR as .npy files (see
+// ValidatedKernel::write_outputs).
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -44,11 +46,11 @@ int64_t positive(const kf::tools::Args& args, const std::string& name, int64_t f
   return value;
 }
 
-// The tolerance key an operator other than GEMM is judged by in the tolerances file: attention
-// reads "attention_tau", any other operator "<op>_max_ratio". GEMM's bound is derived from K and
-// needs no file.
+// The tolerance key an operator other than GEMM is judged by in the tolerances file:
+// "attention_tau" for attention and "moe_tau" for MoE. GEMM's bound is derived from K and needs no
+// file.
 std::string tolerance_key(const std::string& op) {
-  return op == "attention" ? "attention_tau" : op + "_max_ratio";
+  return op == "attention" || op == "moe" ? op + "_tau" : op + "_max_ratio";
 }
 
 kf::Tolerances tolerances_for(const std::string& problem, const kf::tools::Args& args) {
@@ -66,8 +68,16 @@ kf::Tolerances tolerances_for(const std::string& problem, const kf::tools::Args&
 }
 
 // Useful FLOPs of one run, for the GFLOP/s figure: 2MNK for GEMM, 4 h L^2 d for attention (half
-// of it under a causal mask, since a fully masked block is never computed).
+// of it under a causal mask, since a fully masked block is never computed), and for MoE the two
+// products of each (token, slot), 4 d d_ff, plus the gating product 2 d E per token.
 double problem_flops(const kf::ProblemSpec& spec) {
+  if (spec.op == KF_OP_MOE) {
+    const kf::MoeDesc& m = spec.moe;
+    const double tokens = static_cast<double>(m.tokens);
+    const double d = static_cast<double>(m.d_model);
+    return tokens * static_cast<double>(m.top_k) * 4.0 * d * static_cast<double>(m.d_ff) +
+           tokens * 2.0 * d * static_cast<double>(m.experts);
+  }
   if (spec.op == KF_OP_ATTENTION) {
     const kf::AttentionDesc& a = spec.attention;
     const double full = 4.0 * static_cast<double>(a.heads) * static_cast<double>(a.seq_len) *
@@ -100,7 +110,7 @@ int run(int argc, char** argv) {
   const kf::tools::Args args(argc, argv, {"counters"});
   args.require_known({"kernel", "problem", "seed", "mode", "reference-cache", "out", "tolerances",
                       "min-repeats", "min-seconds", "max-repeats", "truncate-above-ns", "workers",
-                      "counters"});
+                      "counters", "dump-outputs"});
   const std::string mode = args.text("mode");
   if (mode != "validate" && mode != "validate-time") {
     throw UsageError("--mode must be validate or validate-time, got: " + mode);
@@ -143,6 +153,7 @@ int run(int argc, char** argv) {
     result.shape = kf::problem_id(spec);
     result.workspace_bytes = validated.workspace_bytes();
     result.threads = validated.kernel().observed_tasks();
+    if (args.has("dump-outputs")) validated.write_outputs(args.text("dump-outputs"));
     if (mode == "validate-time") {
       if (result.threads > workers) {
         throw UsageError("the kernel runs " + std::to_string(result.threads) +

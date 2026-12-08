@@ -10,7 +10,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
-from test_reference_vs_torch import ref_dump_binary
 
 from kernelforge.baseline.torch_moe import moe_forward
 from kernelforge.codegen import GENERATOR_VERSIONS, generate
@@ -19,6 +18,7 @@ from kernelforge.paths import repo_root
 from kernelforge.problems import MoeProblem, to_json
 from kernelforge.schedule.space import sample_raw
 from kernelforge.schedule.validate import validate_schedule
+from test_reference_vs_torch import ref_dump_binary
 
 TOLERANCES = repo_root() / "results" / "tolerances.json"
 TARGET = MoeProblem(33, 48, 80, 8, 2, "none")
@@ -164,7 +164,7 @@ def expert_counts(problem, seed, tmp_path):
 
 
 # The seed whose routing of the validation problem below leaves experts without tokens.
-ZERO_SEED = 0
+ZERO_SEED = 3
 
 
 def test_moe_expert_with_zero_tokens(bench_exe, build_kernel, tmp_path):
@@ -246,9 +246,7 @@ def test_blocks_smaller_than_an_experts_tokens_split_the_expert_into_items(
         expect_ok(bench(bench_exe, build_kernel(raw, problem), problem, tmp_path), partition)
 
 
-@pytest.mark.parametrize(
-    ("experts", "top_k"), [(2, 2), (3, 3), (4, 1), (8, 4), (5, 3), (64, 2)]
-)
+@pytest.mark.parametrize(("experts", "top_k"), [(2, 2), (3, 3), (4, 1), (8, 4), (5, 3), (64, 2)])
 def test_expert_and_top_k_counts(bench_exe, build_kernel, tmp_path, experts, top_k):
     problem = MoeProblem(25, 24, 40, experts, top_k, "none")
     for raw in (MOE, UNFUSED):

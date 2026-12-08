@@ -54,7 +54,10 @@ class CostModelSearch:
             for t in state.trials
             if t.status == "ok" and t.raw is not None and t.median_ns
         ]
-        self.coeffs = refit(observations, self.hw, self.eff)
+        if self.expert_counts is None:
+            self.coeffs = refit(observations, self.hw, self.eff)
+        else:
+            self.coeffs = refit(observations, self.hw, self.eff, self.expert_counts)
 
     def propose(self, state: SearchState, rng: np.random.Generator) -> dict[str, Any]:
         n = len(state.trials)

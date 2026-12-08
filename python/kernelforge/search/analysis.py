@@ -187,7 +187,12 @@ def _clean(value: float) -> float | None:
 
 
 def run_summary(
-    log: RunLog, store: MeasurementStore, hw: Hardware, eff: MicroEfficiency, best_ns: int
+    log: RunLog,
+    store: MeasurementStore,
+    hw: Hardware,
+    eff: MicroEfficiency,
+    best_ns: int,
+    expert_counts: Sequence[int] | None = None,
 ) -> dict[str, Any]:
     problem = problem_for_id(log.header["problem_id"])
     pid = log.header["problem_id"]
@@ -201,9 +206,9 @@ def run_summary(
         and v[1]
     )
     meas = [r[1] for r in rows]
-    frozen = [predict(r[0], hw, eff, Coeffs()).seconds for r in rows]
-    fitted_coeffs = refit([(r[0], r[1]) for r in rows], hw, eff)
-    fitted = [predict(r[0], hw, eff, fitted_coeffs).seconds for r in rows]
+    frozen = [predict(r[0], hw, eff, Coeffs(), expert_counts).seconds for r in rows]
+    fitted_coeffs = refit([(r[0], r[1]) for r in rows], hw, eff, expert_counts)
+    fitted = [predict(r[0], hw, eff, fitted_coeffs, expert_counts).seconds for r in rows]
     return {
         "method": log.header["method"],
         "seed": log.header["seed"],
@@ -231,9 +236,15 @@ def load_logs(root: Path | str, pid: str) -> list[RunLog]:
 
 
 def summarize(
-    store: MeasurementStore, problem_key: str, hw: Hardware, eff: MicroEfficiency
+    store: MeasurementStore,
+    problem_key: str,
+    hw: Hardware,
+    eff: MicroEfficiency,
+    expert_counts: Sequence[int] | None = None,
 ) -> dict[str, Any]:
-    """The report of a problem: per run curves, trials-to-within, tiers, rank agreement."""
+    """The report of a problem: per run curves, trials-to-within, tiers, rank agreement.
+
+    A MoE problem needs `expert_counts`, the routing the model is evaluated on."""
     pid = problem_id(PRIMARY[problem_key])
     logs = load_logs(store.root, pid)
     if not logs:
@@ -241,7 +252,10 @@ def summarize(
     for log in logs:
         check_space(log, store)
     best_hash, best_ns = best_known(store, pid, logs)
-    runs = {log.header["run_id"]: run_summary(log, store, hw, eff, best_ns) for log in logs}
+    runs = {
+        log.header["run_id"]: run_summary(log, store, hw, eff, best_ns, expert_counts)
+        for log in logs
+    }
     by_method: dict[str, dict[str, Any]] = {}
     for method in sorted({r["method"] for r in runs.values() if not r["fixed"]}):
         group = [r for r in runs.values() if r["method"] == method and not r["fixed"]]

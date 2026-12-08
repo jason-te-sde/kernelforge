@@ -72,12 +72,12 @@ def test_validation_names_the_field_at_fault():
         validate_schedule({**MOE, "fuse_gelu": "yes"}, PROBLEM)
     with pytest.raises(ScheduleError, match="register budget"):
         validate_schedule({**MOE, "mr": 16, "nr": 16}, PROBLEM)
-    with pytest.raises(ScheduleError, match="unknown"):
+    with pytest.raises(ScheduleError, match="pack_a"):
         validate_schedule({**MOE, "pack_a": True}, PROBLEM)
 
 
 def test_a_moe_schedule_does_not_fit_a_gemm_problem():
-    with pytest.raises(ScheduleError, match="MoE|Moe"):
+    with pytest.raises(ScheduleError, match="moe"):
         validate_schedule(MOE, GemmProblem(4, 4, 4, "none"))
 
 
