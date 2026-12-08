@@ -47,8 +47,8 @@ int64_t positive(const kf::tools::Args& args, const std::string& name, int64_t f
 }
 
 // The tolerance key an operator other than GEMM is judged by in the tolerances file:
-// "attention_tau" for attention and "moe_tau" for MoE. GEMM's bound is derived from K and needs no
-// file.
+// "attention_tau" for attention and "moe_tau" (plus "moe_w_tau", for the routing weights) for MoE.
+// GEMM's bound is derived from K and needs no file.
 std::string tolerance_key(const std::string& op) {
   return op == "attention" || op == "moe" ? op + "_tau" : op + "_max_ratio";
 }
@@ -64,6 +64,7 @@ kf::Tolerances tolerances_for(const std::string& problem, const kf::tools::Args&
   }
   kf::Tolerances tolerances = kf::Tolerances::load(args.text("tolerances"));
   tolerances.get(key);
+  if (op->second == "moe") tolerances.get("moe_w_tau");
   return tolerances;
 }
 

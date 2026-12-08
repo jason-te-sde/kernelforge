@@ -161,7 +161,8 @@ Meanings fixed here:
   add a pass each: the logits of an unfused gating are written to the workspace and read back by a
   second pass that selects the top k; an unfused GELU is a pass over H; an unfused combine is a
   pass that scales and scatters Y to the slot rows.
-- **Gating** is `logits = x W_gate + bias`, with the k loop in increasing order; the top k by
+- **Gating** is `logits = x W_gate + bias` in fp32, one fused multiply-add per term with the k
+  loop in increasing order; the top k by
   value, ties to the lower expert number; weights `exp(l_s - l_0) / sum_t exp(l_t - l_0)` over
   the chosen logits, computed in double and rounded once. The entry point instantiates `top_k` of
   1 to 4 and returns status 3 for any other (and for more than 64 experts or `top_k > experts`).

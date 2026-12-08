@@ -149,7 +149,8 @@ gating logits, the top k with ties to the lower index, a softmax over the k chos
 1. any non-finite `y` or weight fails (`non-finite at <i>`), so an element the kernel never wrote
    (outputs and workspace start as NaN) cannot pass;
 2. `topk_idx` must equal the reference exactly; the reason names the first token that differs;
-3. every weight within `1e-6` of the reference;
+3. every top-k weight within `w_tau_moe` of the reference (`moe_w_tau`; the largest error is
+   reported as `max_w_err`);
 4. `max |y - ref_y| <= tau_moe` (`results/tolerances.json`, key `moe_tau`).
 
 The output bound is absolute, as for attention: the two layers' errors depend on the gate weights
@@ -171,11 +172,13 @@ margin is a parameter only so the tests can force redraws). With the primary pro
 redraws no row for the unskewed problem and three for the skewed one. Exactly equal logits are
 the job of `TopkTest.TiesGoToLowerIndex`: the seeded inputs never produce them.
 
-The kernel accumulates the gating logits in double, in increasing k, and rounds each to float. An
-fp32 sum over d = 1024 terms is off by about `1e-6`, which moves a softmax weight by as much and
-failed the weight check on the primary problem in the first calibration run; with a double
-accumulator the weights agree to the rounding of a float. The gating is `T d E` multiply-adds, a
-fraction of a percent of the layer.
+The kernel accumulates the gating logits in fp32, like every other path (spec section 2), one
+fused multiply-add per term, in increasing k. The margin guard exists because fp32 and fp64
+rounding differ. The plan's fixed weight tolerance of `1e-6` ignored that an fp32 dot product over
+d = 1024 terms is off by about that much and moves a softmax weight by a similar amount (the first
+fp32 run on the primary problem gave 0.551407 against 0.551406 at one token), so it was a defect.
+The weight tolerance is calibrated instead, the way tau_moe is, and the kernel gets no precision the
+fp32 PyTorch baseline lacks.
 
 ## Calibration (spec 8.2)
 
@@ -185,27 +188,30 @@ flag on, or every one off) x `threads` in {1, 4}, with `kc = 64`, `mc = 32`, `nc
 `k_unroll = 2`, on the three validation shapes `(T, d, d_ff) = (1, 16, 32), (7, 24, 40), (129, 64,
 96)` and the primary shape `(1024, 1024, 2048)`, each with `skew = none` and `half_to_one`, for the
 input seeds 1, 2 and 3 (seed 1 is the one every search validates with). All 384 cases pass the
-routing and weight checks and stay under the gross check, `max_abs_err <= 1e-3`: one above it is
-a wrong kernel and stops the derivation instead of raising a bound.
+routing check (exact) and stay under the gross check, `1e-3`, for both the output error and the
+weight error: one above it is a wrong kernel and stops the derivation instead of raising a bound.
 
-The largest error is `7.5301e-07`, so
+The largest output error is `4.8231e-06` and the largest weight error `1.5850e-06`, so
 
-    tau_moe = 4 * 7.530092334118166e-07 = 3.0120369336472663e-06
+    tau_moe   = 4 * 4.8231265944442825e-06 = 1.929250637777713e-05
+    w_tau_moe = 4 * 1.5850449563981073e-06 = 6.340179825592429e-06
 
 Largest error over the three seeds and the sixteen schedules (the two register tiles agree to the
 digits shown, and the errors do not depend on the partition, the fusion or the thread count: the
 kernels are bit-identical across them):
 
-| problem | 8 x 8 | 4 x 16 |
-| --- | --- | --- |
-| `moe-t1-d16-f32-e8-k2-none` | 1.46e-07 | 1.46e-07 |
-| `moe-t1-d16-f32-e8-k2-half_to_one` | 1.20e-07 | 1.20e-07 |
-| `moe-t7-d24-f40-e8-k2-none` | 2.67e-07 | 2.67e-07 |
-| `moe-t7-d24-f40-e8-k2-half_to_one` | 3.16e-07 | 3.16e-07 |
-| `moe-t129-d64-f96-e8-k2-none` | 6.03e-07 | 6.03e-07 |
-| `moe-t129-d64-f96-e8-k2-half_to_one` | 6.09e-07 | 6.09e-07 |
-| `moe-t1024-d1024-f2048-e8-k2-none` | 7.41e-07 | 7.41e-07 |
-| `moe-t1024-d1024-f2048-e8-k2-half_to_one` | 7.53e-07 | 7.53e-07 |
+| problem | y, 8 x 8 | y, 4 x 16 | weight, 8 x 8 | weight, 4 x 16 |
+| --- | --- | --- | --- | --- |
+| `moe-t1-d16-f32-e8-k2-none` | 1.46e-07 | 1.46e-07 | 4.07e-08 | 4.07e-08 |
+| `moe-t1-d16-f32-e8-k2-half_to_one` | 1.20e-07 | 1.20e-07 | 2.68e-08 | 2.68e-08 |
+| `moe-t7-d24-f40-e8-k2-none` | 3.21e-07 | 3.21e-07 | 5.68e-08 | 5.68e-08 |
+| `moe-t7-d24-f40-e8-k2-half_to_one` | 3.71e-07 | 3.71e-07 | 8.93e-08 | 8.93e-08 |
+| `moe-t129-d64-f96-e8-k2-none` | 1.07e-06 | 1.07e-06 | 3.30e-07 | 3.30e-07 |
+| `moe-t129-d64-f96-e8-k2-half_to_one` | 8.33e-07 | 8.33e-07 | 2.62e-07 | 2.62e-07 |
+| `moe-t1024-d1024-f2048-e8-k2-none` | 4.08e-06 | 4.08e-06 | 1.26e-06 | 1.26e-06 |
+| `moe-t1024-d1024-f2048-e8-k2-half_to_one` | 4.82e-06 | 4.82e-06 | 1.59e-06 | 1.59e-06 |
+
+The errors grow with d, as an fp32 sum of d terms does.
 
 ## What it must still catch (spec 8.4)
 
@@ -213,9 +219,9 @@ On `(T, d, d_ff) = (129, 64, 96)` with the skew, one 8 x 8 schedule, seed 1:
 
 | flaw | max abs error | times tau |
 | --- | --- | --- |
-| `moe_drop_overflow_tokens` | 1.52 | 5.0e5 |
-| `gelu_wrong_constant` | 0.147 | 4.9e4 |
-| `pack_b_stride_slip` | 0.900 | 3.0e5 |
+| `moe_drop_overflow_tokens` | 1.52 | 7.9e4 |
+| `gelu_wrong_constant` | 0.147 | 7.6e3 |
+| `pack_b_stride_slip` | 0.900 | 4.7e4 |
 
 `topk_unstable_tie` changes nothing on inputs without equal logits, so validation cannot see it;
 `TopkTest.TiesGoToLowerIndex` built with the flaw does. `tests/py/test_codegen_moe.py` compiles
@@ -225,8 +231,8 @@ each of the others and requires `incorrect`.
 
 - tau is absolute and was measured with `d <= 1024`, `d_ff <= 2048`, unit-variance inputs and
   eight experts with `k = 2`. Another scale or shape needs `kf calibrate moe` again.
-- A kernel wrong by less than `3e-6` cannot be told from a correct one; a dropped token or a wrong
-  GELU constant is five orders of magnitude above it.
+- A kernel wrong by less than `2e-5` cannot be told from a correct one; a dropped token or a wrong
+  GELU constant is three to five orders of magnitude above it.
 - The reference of the primary problem is cached (`<problem id>-seed<seed>.ref` under the
   reference cache), as for the other operators; the PyTorch check of the reference (float64,
   `1e-11`) is independent of the kernels' own check.

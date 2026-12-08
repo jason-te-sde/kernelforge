@@ -4,7 +4,8 @@ tau_att is four times the largest max-abs-error that a correct kernel shows agai
 reference, over every (br, bc) in {16, 64} x {16, 128} with libm exp, 8 x 8 register tiles and one
 thread, on the validation shapes and the primary shape, with and without the causal mask.
 
-tau_moe is four times the largest max-abs-error of y over the MoE calibration set: register tiles
+tau_moe is four times the largest max-abs-error of y, and moe_w_tau four times the largest error of
+a top-k weight, over the MoE calibration set: register tiles
 8 x 8 and 4 x 16, both partitions, every fusion flag on or every one off, on one and four threads,
 on the validation shapes and the primary shape, with and without the skew.
 
@@ -177,11 +178,13 @@ def run_moe_cases(
     seeds: Sequence[int],
     validate: Validate,
 ) -> list[dict[str, Any]]:
-    """One row per (schedule, problem, seed) with the max-abs-error `validate` reports."""
+    """One row per (schedule, problem, seed) with the errors `validate` reports: the largest
+    |y - ref_y| and the largest |topk_w - ref_w|."""
     rows = []
     for raw in schedules:
         for problem in problems:
             for seed in seeds:
+                y_err, w_err = validate(raw, problem, seed)
                 rows.append(
                     {
                         "mr": raw["mr"],
@@ -191,7 +194,8 @@ def run_moe_cases(
                         "fusion": raw["fuse_gating"],
                         "problem": problem_id(problem),
                         "seed": seed,
-                        "max_abs_err": validate(raw, problem, seed),
+                        "max_abs_err": y_err,
+                        "max_w_err": w_err,
                     }
                 )
     return rows
@@ -200,16 +204,26 @@ def run_moe_cases(
 def derive_moe_tau(rows: Sequence[dict[str, Any]]) -> float:
     """Four times the largest error over the calibration set, every row first under the gross
     check."""
-    _check_gross(
-        rows,
-        lambda r: (
-            f"{r['mr']}x{r['nr']} tiles, {r['partition']}, {r['threads']} thread(s), "
-            f"fusion={'on' if r['fusion'] else 'off'}"
-        ),
-    )
+    _check_gross(rows, _moe_describe)
     worst = max((row["max_abs_err"] for row in rows), default=0.0)
     if worst == 0.0:
         raise ValueError("every case has zero error: nothing to calibrate a tolerance on")
+    return TAU_FACTOR * worst
+
+
+def _moe_describe(r: dict[str, Any]) -> str:
+    return (
+        f"{r['mr']}x{r['nr']} tiles, {r['partition']}, {r['threads']} thread(s), "
+        f"fusion={'on' if r['fusion'] else 'off'}"
+    )
+
+
+def derive_moe_w_tau(rows: Sequence[dict[str, Any]]) -> float:
+    """Four times the largest top-k weight error, every one first under the gross check."""
+    _check_gross([{**r, "max_abs_err": r["max_w_err"]} for r in rows], _moe_describe)
+    worst = max((row["max_w_err"] for row in rows), default=0.0)
+    if worst == 0.0:
+        raise ValueError("every case has zero weight error: nothing to calibrate a tolerance on")
     return TAU_FACTOR * worst
 
 
@@ -230,13 +244,15 @@ def _validate_with_bench(
     reference_cache: Path,
     flaw: str | None = None,
     strict: bool = True,
+    weights: bool = False,
 ) -> Validate:
     """A validator of one case. `strict` makes any outcome but `ok` a gross-check failure: a
     kernel that outputs NaN or inf stops kf-bench at the first bad element, so the error it
-    reports (0 when that is element 0) says nothing. The flaw measurement is not strict."""
+    reports (0 when that is element 0) says nothing. The flaw measurement is not strict. With
+    `weights` the validator returns (max |y - ref|, max |topk_w - ref|) instead of the first."""
     flags = default_flags(repo_root(), flaw=flaw)
 
-    def validate(raw: dict[str, Any], problem: Problem, seed: int) -> float:
+    def validate(raw: dict[str, Any], problem: Problem, seed: int) -> Any:
         vs = validate_schedule(raw, problem)
         lib = cache.build(generate(vs, flaw=flaw), flags)
         outcome = run_bench(
@@ -259,7 +275,10 @@ def _validate_with_bench(
                 f"{outcome.status}, {outcome.verdict.get('reason')}"
             )
         # An `incorrect` verdict still carries the error of the shape that failed.
-        return float(outcome.verdict["max_abs_err"])
+        error = float(outcome.verdict["max_abs_err"])
+        if weights:
+            return error, float(outcome.verdict["max_w_err"])
+        return error
 
     return validate
 
@@ -314,7 +333,9 @@ def calibrate_moe(out: Path | None = None) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="kf-calibrate-") as scratch:
         # The gross check stands in for tau while tau is being derived.
         tolerances = Path(scratch) / "tolerances.json"
-        tolerances.write_text(json.dumps({"moe_tau": GROSS_CHECK}), encoding="utf-8")
+        tolerances.write_text(
+            json.dumps({"moe_tau": GROSS_CHECK, "moe_w_tau": GROSS_CHECK}), encoding="utf-8"
+        )
         reference_cache = cache_dir() / "reference"
         cache = KernelCache.default()
         exe = bench_binary()
@@ -323,22 +344,25 @@ def calibrate_moe(out: Path | None = None) -> dict[str, Any]:
                 moe_calibration_schedules(),
                 moe_calibration_problems(),
                 SEEDS,
-                _validate_with_bench(exe, cache, tolerances, reference_cache),
+                _validate_with_bench(exe, cache, tolerances, reference_cache, weights=True),
             )
             tau = derive_moe_tau(rows)
+            w_tau = derive_moe_w_tau(rows)
             flaw_errors = {}
             problem = MoeProblem(*MOE_FLAW_SHAPE, 8, 2, "half_to_one")
             schedule = moe_calibration_schedules()[0]
             for flaw in MOE_FLAWS:
                 validate = _validate_with_bench(
-                    exe, cache, tolerances, reference_cache, flaw, strict=False
+                    exe, cache, tolerances, reference_cache, flaw, strict=False, weights=True
                 )
-                flaw_errors[flaw] = validate(schedule, problem, SEEDS[0])
+                flaw_errors[flaw] = validate(schedule, problem, SEEDS[0])[0]
     report = {
         "gross_check": GROSS_CHECK,
         "seeds": list(SEEDS),
         "max_abs_err": max(r["max_abs_err"] for r in rows),
+        "max_w_err": max(r["max_w_err"] for r in rows),
         "tau": tau,
+        "w_tau": w_tau,
         "flaw_abs_err": flaw_errors,
         "rows": rows,
     }

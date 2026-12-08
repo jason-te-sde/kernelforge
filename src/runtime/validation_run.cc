@@ -194,7 +194,7 @@ void store_moe_reference(const std::filesystem::path& file, const MoeReference& 
 
 Verdict run_and_check_moe(const LoadedKernel& kernel, ThreadPool& pool, const ProblemSpec& spec,
                           uint64_t seed, const std::filesystem::path& cache_dir, bool use_cache,
-                          double tau, MoeRun& run) {
+                          double tau, double w_tau, MoeRun& run) {
   const MoeDesc& desc = spec.moe;
   run.inputs = make_moe_inputs(desc, seed);
   run.y.assign(static_cast<size_t>(desc.tokens) * static_cast<size_t>(desc.d_model), 0.0F);
@@ -210,7 +210,7 @@ Verdict run_and_check_moe(const LoadedKernel& kernel, ThreadPool& pool, const Pr
                               in.w1.data(), in.w2.data());
     if (use_cache) store_moe_reference(file, reference);
   }
-  return check_moe(desc, run.y, run.topk_idx, run.topk_w, reference, tau);
+  return check_moe(desc, run.y, run.topk_idx, run.topk_w, reference, tau, w_tau);
 }
 
 }  // namespace
@@ -445,7 +445,8 @@ std::variant<ValidatedKernel, Rejected> validate_kernel(
   const auto check = [&](const ProblemSpec& shape, bool use_cache, Run& run) {
     if (shape.op == KF_OP_MOE) {
       return run_and_check_moe(kernel, pool, shape, seed, reference_cache, use_cache,
-                               tolerances.get("moe_tau"), run.emplace<MoeRun>());
+                               tolerances.get("moe_tau"), tolerances.get("moe_w_tau"),
+                               run.emplace<MoeRun>());
     }
     if (shape.op == KF_OP_ATTENTION) {
       return run_and_check_attention(kernel, pool, shape, seed, reference_cache, use_cache,

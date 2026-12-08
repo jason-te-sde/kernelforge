@@ -65,6 +65,7 @@ std::string to_json(const BenchOutput& o) {
       << ", \"verdict\": {\"ok\": " << (o.verdict.ok ? "true" : "false")
       << ", \"max_abs_err\": " << number(o.verdict.max_abs_err)
       << ", \"max_ratio\": " << number(o.verdict.max_ratio)
+      << ", \"max_w_err\": " << number(o.verdict.max_w_err)
       << ", \"worst_index\": " << o.verdict.worst_index
       << ", \"reason\": " << quoted(o.verdict.reason) << ", \"shape\": " << quoted(o.shape)
       << "}, \"timing\": " << (o.timing ? timing_json(*o.timing) : "null")

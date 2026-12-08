@@ -3,6 +3,7 @@
 
 #include <arm_neon.h>
 
+#include <cmath>
 #include <cstdint>
 #include <limits>
 
@@ -12,36 +13,25 @@
 namespace kf::k {
 
 // logits[e] = bias[e] + sum_k x[k] * w_gate[k * experts + e] for one token: x has `d` elements and
-// w_gate is [d][experts]. `bias` may be null. The sum runs over k in increasing order whatever the
-// caller's partition, so the logits do not depend on the thread count, and it accumulates in
-// double: the routing and the weights then agree with the fp64 reference to the rounding of the
-// stored float, however long d is (an fp32 sum of 1024 terms is off by about 1e-6, which moves a
-// softmax weight by that much).
+// w_gate is [d][experts]. `bias` may be null. The sum is fp32, one fused multiply-add per term, and
+// runs over k in increasing order whatever the caller's partition, so the logits do not depend on
+// the thread count.
 inline void gate_logits(const float* x, const float* w_gate, const float* bias, int64_t d,
                         int64_t experts, float* logits) noexcept {
   int64_t e = 0;
   for (; e + 4 <= experts; e += 4) {
-    float64x2_t low = vdupq_n_f64(0.0);
-    float64x2_t high = vdupq_n_f64(0.0);
-    if (bias != nullptr) {
-      const float32x4_t b = vld1q_f32(bias + e);
-      low = vcvt_f64_f32(vget_low_f32(b));
-      high = vcvt_high_f64_f32(b);
-    }
+    float32x4_t acc = bias != nullptr ? vld1q_f32(bias + e) : vdupq_n_f32(0.0F);
     for (int64_t k = 0; k < d; ++k) {
-      const float32x4_t w = vld1q_f32(w_gate + k * experts + e);
-      const double xk = static_cast<double>(x[k]);
-      low = vfmaq_n_f64(low, vcvt_f64_f32(vget_low_f32(w)), xk);
-      high = vfmaq_n_f64(high, vcvt_high_f64_f32(w), xk);
+      acc = vfmaq_n_f32(acc, vld1q_f32(w_gate + k * experts + e), x[k]);
     }
-    vst1q_f32(logits + e, vcombine_f32(vcvt_f32_f64(low), vcvt_f32_f64(high)));
+    vst1q_f32(logits + e, acc);
   }
   for (; e < experts; ++e) {
-    double acc = bias != nullptr ? static_cast<double>(bias[e]) : 0.0;
+    float acc = bias != nullptr ? bias[e] : 0.0F;
     for (int64_t k = 0; k < d; ++k) {
-      acc += static_cast<double>(x[k]) * static_cast<double>(w_gate[k * experts + e]);
+      acc = std::fmaf(x[k], w_gate[k * experts + e], acc);
     }
-    logits[e] = static_cast<float>(acc);
+    logits[e] = acc;
   }
 }
 

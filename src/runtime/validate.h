@@ -11,10 +11,11 @@ namespace kf {
 
 struct Verdict {
   bool ok;
-  double max_abs_err;   // the largest |got - ref| over the finite elements
-  double max_ratio;     // the largest |got - ref| / bound
-  int64_t worst_index;  // the element with that ratio, or the first non-finite one
-  std::string reason;   // empty when ok
+  double max_abs_err;      // the largest |got - ref| over the finite elements
+  double max_ratio;        // the largest |got - ref| / bound
+  int64_t worst_index;     // the element with that ratio, or the first non-finite one
+  std::string reason;      // empty when ok
+  double max_w_err = 0.0;  // MoE only: the largest |topk_w - ref_w|
 };
 
 // The per-element error bound of a GEMM computed in fp32 in any summation order, with u = 2^-24 and
@@ -42,14 +43,14 @@ Verdict check_attention(const AttentionDesc& desc, std::span<const float> got,
 // The MoE check (ADR 0003). In this order:
 //   any non-finite output or weight fails ("non-finite ...");
 //   topk_idx must equal the reference exactly; the reason names the first token that differs;
-//   |topk_w - ref_w| <= 1e-6 for every weight;
+//   |topk_w - ref_w| <= `w_tau` for every weight (key moe_w_tau; the largest is max_w_err);
 //   the largest |y - ref_y| must not exceed `tau` (results/tolerances.json, key moe_tau).
 // max_ratio is max_abs_err / tau and worst_index the element of y with the largest error (the
 // first offending token's first entry for a routing or weight failure, whose max_abs_err is 0).
-// Throws kf::Error when a size does not match the shape or tau is not positive.
+// Throws kf::Error when a size does not match the shape or a tolerance is not positive.
 Verdict check_moe(const MoeDesc& desc, std::span<const float> got_y,
                   std::span<const int32_t> got_idx, std::span<const float> got_w,
-                  const MoeReference& ref, double tau);
+                  const MoeReference& ref, double tau, double w_tau);
 
 }  // namespace kf
 

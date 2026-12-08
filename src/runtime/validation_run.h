@@ -53,7 +53,8 @@ struct MoeInputs {
 MoeInputs make_moe_inputs(const MoeDesc& desc, uint64_t seed, double margin = kMoeLogitMargin);
 
 // Per-operator tolerances, read from a flat JSON object of numbers. GEMM does not use them (its
-// bound is derived in validate.h); attention reads "attention_tau" and MoE "moe_tau".
+// bound is derived in validate.h); attention reads "attention_tau" and MoE "moe_tau" and
+// "moe_w_tau".
 class Tolerances {
  public:
   Tolerances() = default;

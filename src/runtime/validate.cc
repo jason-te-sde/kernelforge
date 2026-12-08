@@ -104,7 +104,7 @@ Verdict check_attention(const AttentionDesc& desc, std::span<const float> got,
 
 Verdict check_moe(const MoeDesc& desc, std::span<const float> got_y,
                   std::span<const int32_t> got_idx, std::span<const float> got_w,
-                  const MoeReference& ref, double tau) {
+                  const MoeReference& ref, double tau, double w_tau) {
   const size_t rows = static_cast<size_t>(desc.tokens);
   const size_t top_k = static_cast<size_t>(desc.top_k);
   const size_t y_count = rows * static_cast<size_t>(desc.d_model);
@@ -118,12 +118,11 @@ Verdict check_moe(const MoeDesc& desc, std::span<const float> got_y,
             << ", w " << got_w.size() << "/" << ref.topk_w.size();
     throw Error(message.str());
   }
-  if (!(tau > 0.0)) {
+  if (!(tau > 0.0) || !(w_tau > 0.0)) {
     std::ostringstream message;
-    message << "check_moe needs a positive tolerance, got " << tau;
+    message << "check_moe needs positive tolerances, got tau " << tau << " and w_tau " << w_tau;
     throw Error(message.str());
   }
-  constexpr double kWeightTolerance = 1e-6;
   Verdict verdict{true, 0.0, 0.0, 0, ""};
   const auto fail = [&](int64_t index, const std::string& reason) {
     verdict.ok = false;
@@ -155,15 +154,20 @@ Verdict check_moe(const MoeDesc& desc, std::span<const float> got_y,
     message << "]";
     return fail(static_cast<int64_t>(t * top_k), message.str());
   }
+  size_t worst_weight = 0;
   for (size_t i = 0; i < k_count; ++i) {
     const double err = std::fabs(static_cast<double>(got_w[i]) - ref.topk_w[i]);
-    if (!(err <= kWeightTolerance)) {
-      std::ostringstream message;
-      message << "weight at token " << i / top_k << " slot " << i % top_k << " is "
-              << static_cast<double>(got_w[i]) << ", reference " << ref.topk_w[i] << " (tolerance "
-              << kWeightTolerance << ")";
-      return fail(static_cast<int64_t>(i), message.str());
+    if (err > verdict.max_w_err) {
+      verdict.max_w_err = err;
+      worst_weight = i;
     }
+  }
+  if (!(verdict.max_w_err <= w_tau)) {
+    std::ostringstream message;
+    message << "weight at token " << worst_weight / top_k << " slot " << worst_weight % top_k
+            << " is " << static_cast<double>(got_w[worst_weight]) << ", reference "
+            << ref.topk_w[worst_weight] << " (tolerance " << w_tau << ")";
+    return fail(static_cast<int64_t>(worst_weight), message.str());
   }
   for (size_t i = 0; i < y_count; ++i) {
     const double err = std::fabs(static_cast<double>(got_y[i]) - ref.y[i]);

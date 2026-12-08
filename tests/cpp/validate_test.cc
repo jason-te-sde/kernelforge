@@ -212,10 +212,10 @@ TEST(CheckMoeTest, WeightsAreHeldToTheirOwnTolerance) {
   const std::vector<float> y = {1.0F, -2.0F, 3.0F, 0.5F, 4.0F, -1.5F};
   const std::vector<float> off = {0.75F, 0.25F, 0.5F, 0.5F + 2e-6F};
   // Just above w_tau fails, naming the weight; just below passes and is reported.
-  const kf::Verdict v = kf::check_moe(kSmallMoe, y, ref.topk_idx, off, ref, 1.0, 1.5e-6);
+  const kf::Verdict v = kf::check_moe(kSmallMoe, y, ref.topk_idx, off, ref, 1.0, 2.1e-6);
   EXPECT_TRUE(v.ok) << v.reason;
   EXPECT_NEAR(v.max_w_err, 2e-6, 2e-7);
-  const kf::Verdict bad = kf::check_moe(kSmallMoe, y, ref.topk_idx, off, ref, 1.0, 1.9e-6 / 2);
+  const kf::Verdict bad = kf::check_moe(kSmallMoe, y, ref.topk_idx, off, ref, 1.0, 1.9e-6);
   EXPECT_FALSE(bad.ok);
   EXPECT_NE(bad.reason.find("weight"), std::string::npos) << bad.reason;
   EXPECT_EQ(bad.worst_index, 3);
