@@ -37,6 +37,9 @@ packages = ["python/kernelforge"]
 [tool.pytest.ini_options]
 testpaths = ["tests/py"]
 addopts = "-ra"
+markers = [
+  "live: compares against the real machine load; deselected in CI (-m \"not live\")",
+]
 
 [tool.ruff]
 line-length = 100

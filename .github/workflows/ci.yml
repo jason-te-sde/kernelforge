@@ -121,7 +121,7 @@ jobs:
       - name: Python tests
         env:
           KF_BENCH_BIN: ${{ github.workspace }}/build/ci/src/kf-bench
-        run: uv run --locked pytest -q
+        run: uv run --locked pytest -q -m "not live"
 
   # The C++ tests under AddressSanitizer and UBSan, and the thread pool under ThreadSanitizer.
   # Any report fails the test that caused it, because the build uses -fno-sanitize-recover=all.

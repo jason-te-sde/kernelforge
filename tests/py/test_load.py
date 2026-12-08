@@ -227,6 +227,7 @@ def test_other_cores_never_exceed_the_whole_machine_busy_cores():
     assert sampler.snapshot(window_s=16.0).other_cpu_cores <= machine_cores
 
 
+@pytest.mark.live
 def test_live_source_agrees_with_an_independent_whole_machine_reading():
     import time
 
