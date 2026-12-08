@@ -42,7 +42,7 @@ bash scripts/run-flaws.sh --tsan-bench build/tsan/src/kf-bench partition_overlap
 ```
 
 The script calls `kf check-flaw <name> [--control] [--tsan-bench PATH]`, which prints `CAUGHT` and
-exits 0 when any run is `incorrect`, and prints `MISSED` and exits 1 otherwise. With `--control`
+exits 0 when any run is `incorrect` (no other status counts), and prints `MISSED` and exits 1 otherwise. With `--control`
 every run must be `ok` (`CLEAN`), else it prints `FALSE ALARM`. `kf-bench` comes from
 `$KF_BENCH_BIN`, default `build/release/src/kf-bench`. The check holds the machine lock and times
 nothing.
@@ -83,8 +83,10 @@ of every measurement's store key, are unchanged.
 `tests/py/test_tsan_generated.py` samples 10 schedules per kind (`gemm`, `attention`,
 `attention_unfused`, `moe`) that run on more than one thread, and validates each on the validation
 shapes of the kind's primary problem. Any report fails the run. As the negative control, the same
-file requires a `partition_overlap` kernel to be reported as `ThreadSanitizer: data race`: the job
-would notice a race, so a clean result means something. The seed is `$KF_SEED`, printed.
+file requires a `partition_overlap` kernel to be reported as a data race with an access (`#0` frame)
+in the generated library, found in the whole of stderr, and the same problem without the flaw to
+show none: the job would notice a race, so a clean result means something. `KF_REQUIRE_TSAN=1`
+(set in CI) makes a missing sanitizer binary fail the tests instead of skipping them. The seed is `$KF_SEED`, printed.
 
 ## CI
 

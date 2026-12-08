@@ -264,6 +264,8 @@ jobs:
       KF_SEED: ${{ github.run_number }}
       KF_SAMPLES: "10"
       KF_TSAN_BENCH: ${{ github.workspace }}/build/tsan/src/kf-bench
+      # A missing sanitizer binary must fail the tests, not skip them.
+      KF_REQUIRE_TSAN: "1"
     steps:
       - uses: actions/checkout@v7
 

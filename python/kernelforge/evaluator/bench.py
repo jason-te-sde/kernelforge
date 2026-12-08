@@ -79,6 +79,7 @@ def run_bench(
     tolerances: Path,
     counters: bool = False,
     dump_outputs: Path | None = None,
+    stderr_tail_chars: int = STDERR_TAIL_CHARS,
 ) -> BenchResult | BenchCrash:
     """Validates `lib` on `problem` and, in mode "validate-time", times it.
 
@@ -86,7 +87,7 @@ def run_bench(
     pool size and must be at least the kernel's thread count (the evaluator passes the schedule's
     `threads`); in mode "validate-time" kf-bench refuses a kernel that needs more. With
     `dump_outputs` (an existing directory) the validated kernel's output on the target shape is
-    written there as .npy files.
+    written there as .npy files. A crash keeps the last `stderr_tail_chars` of stderr.
     """
     unknown = set(timing) - set(_TIMING_FLAGS)
     if unknown:
@@ -121,7 +122,7 @@ def run_bench(
         done = subprocess.run(command, capture_output=True, text=True)
         if done.returncode != 0:
             tail = scrub_paths(
-                done.stderr[-STDERR_TAIL_CHARS:],
+                done.stderr[-stderr_tail_chars:],
                 repo=repo_root(),
                 cache=Path(lib).parent,
                 reference_cache=reference_cache,

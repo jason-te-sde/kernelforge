@@ -7,11 +7,11 @@ $KF_SAMPLES (default 10) choose the schedules and are printed.
 """
 
 import os
-from pathlib import Path
 
 import numpy as np
 import pytest
 
+from conftest import tsan_bench_or_skip as tsan_bench
 from kernelforge.codegen import generate
 from kernelforge.codegen.compile import KernelCache, default_flags
 from kernelforge.evaluator.bench import BenchCrash, BenchResult, run_bench
@@ -28,13 +28,6 @@ KIND_PROBLEMS = {
     "moe": "moe",
 }
 MAX_DRAWS = 100
-
-
-def tsan_bench() -> Path:
-    override = os.environ.get("KF_TSAN_BENCH")
-    if not override or not Path(override).is_file():
-        pytest.skip("KF_TSAN_BENCH does not name a ThreadSanitizer kf-bench")
-    return Path(override)
 
 
 def threads_of(raw: dict) -> int:
@@ -91,7 +84,20 @@ def test_the_sanitizer_flag_leaves_the_default_flags_alone():
 
 
 def test_the_job_would_notice_a_race(tmp_path):
-    # The negative control: the partition_overlap flaw makes two row tasks write the same tiles.
+    # The negative control: the partition_overlap flaw makes two row tasks write the same tiles,
+    # and the race is in the generated kernel. The same problem without the flaw is clean.
     from kernelforge.evaluator.flaws import tsan_reports_a_race
 
-    assert tsan_reports_a_race(tsan_bench(), KernelCache(tmp_path / "kernels"), tmp_path / "ref")
+    cache = KernelCache(tmp_path / "kernels")
+    assert tsan_reports_a_race(tsan_bench(), cache, tmp_path / "ref", "partition_overlap")
+    assert not tsan_reports_a_race(tsan_bench(), cache, tmp_path / "ref", None)
+
+
+def test_a_required_sanitizer_binary_that_is_missing_fails_instead_of_skipping(monkeypatch):
+    monkeypatch.setenv("KF_TSAN_BENCH", "/nonexistent/kf-bench")
+    monkeypatch.setenv("KF_REQUIRE_TSAN", "1")
+    with pytest.raises(pytest.fail.Exception, match="ThreadSanitizer kf-bench"):
+        tsan_bench()
+    monkeypatch.delenv("KF_REQUIRE_TSAN")
+    with pytest.raises(pytest.skip.Exception):
+        tsan_bench()

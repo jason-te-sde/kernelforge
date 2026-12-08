@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -54,3 +55,19 @@ def build_kernel(kernel_cache: KernelCache) -> Callable[..., Path]:
         return kernel_cache.build(generate(vs, flaw=flaw), default_flags(repo_root(), flaw=flaw))
 
     return build
+
+
+def tsan_bench_or_skip() -> Path:
+    """The ThreadSanitizer kf-bench: $KF_TSAN_BENCH, else build/tsan/src/kf-bench.
+
+    A missing binary skips the test, unless $KF_REQUIRE_TSAN is set (CI sets it): a job that
+    exists to run under ThreadSanitizer must fail, not pass with nothing run.
+    """
+    override = os.environ.get("KF_TSAN_BENCH")
+    path = Path(override) if override else repo_root() / "build" / "tsan" / "src" / "kf-bench"
+    if path.is_file():
+        return path
+    message = f"no ThreadSanitizer kf-bench at {path} (set KF_TSAN_BENCH)"
+    if os.environ.get("KF_REQUIRE_TSAN"):
+        pytest.fail(message)
+    pytest.skip(message)

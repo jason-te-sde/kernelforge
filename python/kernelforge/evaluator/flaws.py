@@ -42,8 +42,10 @@ SAMPLE_SEEDS = (0, 1, 2)
 INPUT_SEED = 3
 TOPK_FLAW = "topk_unstable_tie"
 TOPK_TEST = "TopkTest.TiesGoToLowerIndex"
-# The last line of a ThreadSanitizer report ends in this; the exit status differs by platform.
-TSAN_RACE = "ThreadSanitizer: data race"
+# A ThreadSanitizer report starts with this line; the exit status differs by platform.
+TSAN_RACE = "WARNING: ThreadSanitizer: data race"
+# Enough of kf-bench's stderr to hold every report of a run.
+TSAN_STDERR_CHARS = 10_000_000
 # A problem that gives every row task a long K loop: overlapping row tasks write the same tiles.
 TSAN_PROBLEM = GemmProblem(256, 256, 512, "none")
 
@@ -66,6 +68,10 @@ BASE_GEMM: dict[str, object] = {
     "partition": "rows",
     "fuse_epilogue": True,
 }
+
+
+class HarnessError(AssertionError):
+    """kf-bench or a build failed: neither a catch of the flaw nor a pass, so nothing is proven."""
 
 
 @dataclass(frozen=True)
@@ -142,6 +148,11 @@ PLANS: dict[str, Plan] = {
 }
 
 
+def caught_runs(runs: list[Run]) -> list[Run]:
+    """The runs where the validation rejected the kernel: an `incorrect` verdict, nothing else."""
+    return [r for r in runs if r.status == "incorrect"]
+
+
 def _describe(case: Case) -> str:
     raw = case.raw
     if case.seed >= 0:
@@ -162,7 +173,7 @@ def run_plan(
     """Compiles every schedule of `plan` (with `flaw`, or without) and validates it on every problem
     of the plan.
 
-    Raises RuntimeError when kf-bench itself fails: that is neither a catch nor a pass.
+    Raises HarnessError when kf-bench itself fails: that is neither a catch nor a pass.
     """
     flags = default_flags(repo_root(), flaw=flaw)
     runs: list[Run] = []
@@ -182,11 +193,16 @@ def run_plan(
                 tolerances=tolerances,
             )
             if isinstance(outcome, BenchCrash):
-                raise RuntimeError(
+                raise HarnessError(
                     f"kf-bench failed on {problem_id(problem)} ({_describe(case)}): "
                     f"exit {outcome.signal_or_code}: {outcome.stderr_tail}"
                 )
             assert isinstance(outcome, BenchResult)
+            if outcome.status not in ("ok", "incorrect"):
+                raise HarnessError(
+                    f"kf-bench reported status {outcome.status!r} on {problem_id(problem)} "
+                    f"({_describe(case)}): expected ok or incorrect"
+                )
             verdict = outcome.verdict
             error = float(verdict.get("max_abs_err", 0.0))
             detail = str(verdict.get("reason", ""))
@@ -199,18 +215,39 @@ def run_plan(
     return runs
 
 
-def tsan_reports_a_race(tsan_exe: Path, cache: KernelCache, reference_cache: Path) -> bool:
-    """Whether a ThreadSanitizer kf-bench reports a data race on the partition_overlap kernel.
+def race_in_kernel(stderr: str, lib: Path) -> bool:
+    """Whether `stderr` holds a ThreadSanitizer data race with an access in the library `lib`.
 
-    The kernel is compiled with -fsanitize=thread, so that its own accesses are instrumented.
+    A race report lists the frames of each access, and the first frame of an access (`#0`) is the
+    code that touched the memory. It must be in the generated kernel: a race in the harness or in
+    the thread pool is a different bug and proves nothing about the kernel.
     """
-    plan = PLANS["partition_overlap"]
-    case = plan.cases[0]
+    if TSAN_RACE not in stderr:
+        return False
+    return any(
+        line.lstrip().startswith("#0 ") and Path(lib).name in line for line in stderr.splitlines()
+    )
+
+
+def tsan_reports_a_race(
+    tsan_exe: Path,
+    cache: KernelCache,
+    reference_cache: Path,
+    flaw: str | None = "partition_overlap",
+) -> bool:
+    """Whether a ThreadSanitizer kf-bench reports a data race in the kernel of the partition_overlap
+    plan, built with `flaw` (None for the clean control) on the same problem.
+
+    The kernel is compiled with -fsanitize=thread, so that its own accesses are instrumented. The
+    whole of stderr is searched. A clean control that crashes for another reason raises
+    HarnessError: its silence would prove nothing.
+    """
+    case = PLANS["partition_overlap"].cases[0]
     vs = validate_schedule(case.raw, TSAN_PROBLEM)
-    flags = default_flags(repo_root(), flaw="partition_overlap", sanitize="thread")
-    lib = cache.build(generate(vs, flaw="partition_overlap"), flags)
+    lib = cache.build(
+        generate(vs, flaw=flaw), default_flags(repo_root(), flaw=flaw, sanitize="thread")
+    )
     with tempfile.TemporaryDirectory(prefix="kf-flaw-tsan-") as scratch:
-        tolerances = Path(scratch) / "no-tolerances.json"
         outcome = run_bench(
             tsan_exe,
             lib,
@@ -220,9 +257,16 @@ def tsan_reports_a_race(tsan_exe: Path, cache: KernelCache, reference_cache: Pat
             timing={},
             workers=int(case.raw["threads"]),  # type: ignore[call-overload]
             reference_cache=reference_cache,
-            tolerances=tolerances,
+            tolerances=Path(scratch) / "no-tolerances.json",
+            stderr_tail_chars=TSAN_STDERR_CHARS,
         )
-    return isinstance(outcome, BenchCrash) and TSAN_RACE in outcome.stderr_tail
+    raced = isinstance(outcome, BenchCrash) and race_in_kernel(outcome.stderr_tail, lib)
+    if flaw is None and isinstance(outcome, BenchCrash) and not raced:
+        raise HarnessError(
+            f"the clean control crashed without a race in the kernel: exit "
+            f"{outcome.signal_or_code}: {outcome.stderr_tail[-2000:]}"
+        )
+    return raced
 
 
 def topk_flaw_fails_its_test(root: Path, report: Callable[[str], None] = print) -> bool:
@@ -235,7 +279,7 @@ def topk_flaw_fails_its_test(root: Path, report: Callable[[str], None] = print) 
     ):
         done = subprocess.run(command, capture_output=True, text=True)
         if done.returncode != 0:
-            raise RuntimeError(f"{' '.join(command[:2])} failed:\n{done.stdout}{done.stderr}")
+            raise HarnessError(f"{' '.join(command[:2])} failed:\n{done.stdout}{done.stderr}")
     done = subprocess.run(
         [str(build / "tests" / "Topk_test"), f"--gtest_filter={TOPK_TEST}"],
         capture_output=True,
@@ -284,12 +328,16 @@ def check_flaw(
             clean = all(r.status == "ok" for r in runs)
             report(f"{name}: {'CLEAN' if clean else 'FALSE ALARM'} ({len(runs)} runs)")
             return clean
-        caught_by = [c for c in plan.cases if any(r.case is c and r.status != "ok" for r in runs)]
+        caught_by = [c for c in plan.cases if any(r.case is c for r in caught_runs(runs))]
         caught = bool(caught_by)
-        worst = max((r.max_abs_err for r in runs if r.status != "ok"), default=0.0)
+        worst = max((r.max_abs_err for r in caught_runs(runs)), default=0.0)
         if name == "partition_overlap" and tsan_bench is not None:
-            race = tsan_reports_a_race(tsan_bench, KernelCache.default(), reference_cache)
+            cache = KernelCache.default()
+            race = tsan_reports_a_race(tsan_bench, cache, reference_cache)
+            clean = tsan_reports_a_race(tsan_bench, cache, reference_cache, None)
             report(f"  tsan: {'data race reported' if race else 'no race reported'}")
+            report(f"  tsan control without the flaw: {'RACE' if clean else 'no race'}")
+            race = race and not clean
             caught = caught or race
         report(
             f"{name}: {'CAUGHT' if caught else 'MISSED'} "
