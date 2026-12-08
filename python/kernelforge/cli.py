@@ -81,6 +81,23 @@ def build_parser() -> argparse.ArgumentParser:
     noise.add_argument("--problem", default="gemm", help="a key of PRIMARY (default gemm)")
     noise.add_argument("--out", type=Path, default=None, help=f"default {NOISE_JSON}")
 
+    check = commands.add_parser(
+        "check-flaw",
+        help="prove that the validation catches one deliberate flaw (CAUGHT, exit 0, or MISSED)",
+    )
+    check.add_argument("flaw", help="one of the names in include/kf/kernels/flaws.h")
+    check.add_argument(
+        "--control",
+        action="store_true",
+        help="build the same schedules without the flaw and require every one to be ok",
+    )
+    check.add_argument(
+        "--tsan-bench",
+        type=Path,
+        default=None,
+        help="partition_overlap: a ThreadSanitizer kf-bench; a reported race is a catch too",
+    )
+
     space = commands.add_parser("space", help="schedule spaces")
     space_commands = space.add_subparsers(dest="space_command", required=True)
     freeze = space_commands.add_parser("freeze", help="write results/space/<kind>.json")
@@ -173,6 +190,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _window_command(args)
     elif args.command == "noise-check":
         return _noise_command(args)
+    elif args.command == "check-flaw":
+        return _check_flaw_command(args)
     elif args.command == "search":
         return _search_command(args)
     elif args.command == "analyze":
@@ -182,6 +201,26 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         print(json.dumps({"wrote": _shown(freeze(args.kind, paths.repo_root()))}))
     return 0
+
+
+def _check_flaw_command(args: argparse.Namespace) -> int:
+    from kernelforge.codegen.neon.common import KNOWN_FLAWS
+    from kernelforge.evaluator import flaws
+
+    if args.flaw not in KNOWN_FLAWS:
+        print(
+            f"kf check-flaw: unknown flaw {args.flaw!r}: one of {', '.join(KNOWN_FLAWS)}",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        passed = flaws.check_flaw(
+            args.flaw, control=args.control, tsan_bench=flaws.tsan_bench_from(args.tsan_bench)
+        )
+    except ValueError as error:
+        print(f"kf check-flaw: {error}", file=sys.stderr)
+        return 2
+    return 0 if passed else 1
 
 
 def _make_evaluator(store, quiet_gate: bool):  # noqa: ANN001, ANN202

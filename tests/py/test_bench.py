@@ -38,7 +38,7 @@ def test_random_gemm_schedules_validate(bench_exe, build_kernel, tmp_path):
     print(f"test_random_gemm_schedules_validate: seed={seed}")
     rng = np.random.default_rng(seed)
     problem = GemmProblem(129, 67, 300, "bias_gelu")
-    for index in range(20):
+    for index in range(int(os.environ.get("KF_SAMPLES", "20"))):
         raw = sample_raw("gemm", rng)
         lib = build_kernel(raw, problem)
         result = bench(bench_exe, lib, problem, tmp_path)

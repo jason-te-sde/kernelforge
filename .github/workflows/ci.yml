@@ -204,3 +204,84 @@ jobs:
         run: >
           uv run --locked pytest -s -q
           tests/py/test_bench.py::test_random_gemm_schedules_validate
+
+  # The injected-flaw matrix: each deliberate flaw is compiled into the sampled schedules of its
+  # kind and the validation must reject it (scripts/run-flaws.sh, docs/validation.md). The same
+  # schedules built without the flaw must pass, so that the validation also raises no false
+  # alarm. kf-bench is built once per job; topk_unstable_tie builds its own C++ tree instead.
+  flaws:
+    name: flaws (${{ matrix.flaw }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        flaw:
+          - gemm_drop_k_tail
+          - gemm_edge_tile_skip
+          - pack_b_stride_slip
+          - partition_overlap
+          - gelu_wrong_constant
+          - softmax_no_rescale
+          - causal_off_by_one
+          - moe_drop_overflow_tokens
+          - topk_unstable_tie
+    env:
+      CXX: g++-14
+      KF_BENCH_BIN: ${{ github.workspace }}/build/ci/src/kf-bench
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++-14
+
+      - name: Build kf-bench
+        if: matrix.flaw != 'topk_unstable_tie'
+        run: |
+          cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/ci --target kf-bench
+
+      - name: The flaw is caught
+        run: bash scripts/run-flaws.sh ${{ matrix.flaw }}
+
+      - name: The same schedules without the flaw pass
+        if: matrix.flaw != 'topk_unstable_tie'
+        run: bash scripts/run-flaws.sh --control ${{ matrix.flaw }}
+
+  # Random multi-threaded schedules of every kind, compiled with -fsanitize=thread and run by a
+  # kf-bench built with the tsan preset, on the validation shapes. The seed comes from the run
+  # number and is printed. A kernel with a deliberate race (partition_overlap) must be reported.
+  tsan-generated:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    env:
+      CC: clang-18
+      CXX: clang++-18
+      KF_SEED: ${{ github.run_number }}
+      KF_SAMPLES: "10"
+      KF_TSAN_BENCH: ${{ github.workspace }}/build/tsan/src/kf-bench
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build clang-18 libclang-rt-18-dev
+
+      # ThreadSanitizer maps memory at fixed addresses, which a high-entropy ASLR layout breaks.
+      - name: Lower the address-space randomisation
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Build kf-bench (tsan)
+        run: |
+          cmake --preset tsan
+          cmake --build --preset tsan --target kf-bench
+
+      - name: Validate sampled schedules under ThreadSanitizer
+        run: uv run --locked pytest -s -q tests/py/test_tsan_generated.py

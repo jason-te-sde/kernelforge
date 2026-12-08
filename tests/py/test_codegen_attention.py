@@ -144,7 +144,7 @@ def test_random_attention_schedules_validate(bench_exe, build_kernel, tmp_path):
     seed = int(os.environ.get("KF_SEED", "0"))
     print(f"test_random_attention_schedules_validate: seed={seed}")
     rng = np.random.default_rng(seed)
-    for index in range(20):
+    for index in range(int(os.environ.get("KF_SAMPLES", "20"))):
         raw = sample_raw("attention", rng)
         lib = build_kernel(raw, TARGET)
         # `causal` is a runtime argument, so one library serves both masks.
