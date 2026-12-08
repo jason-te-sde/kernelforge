@@ -79,7 +79,7 @@ def test_the_runner_header_carries_the_prompt_hash(tmp_path):
         FakeEvaluator(),
         tmp_path / "logs",
     )
-    assert read_log(path).header["prompt_hash"] == prompt_hash()
+    assert read_log(path).header["prompt_hash"] == prompt_hash("gemm")
 
 
 def test_experiment_mode_refuses_replay(tmp_path):
@@ -245,3 +245,78 @@ def test_the_best_profile_reports_timing_from_the_store(tmp_path):
     text = backend.calls[0][1]["content"]
     for field in ('"min_ns": 4800000', '"iqr_ns"', '"cv": 0.0421', '"gb_per_s"', '"pct_neon_peak"'):
         assert field in text
+
+
+def attention_state(n=0):
+    import numpy as np
+
+    from kernelforge.problems import PRIMARY
+    from kernelforge.search.state import SearchState, Trial
+
+    state = SearchState(PRIMARY["attention"])
+    for i in range(n):
+        state.add(Trial(i, None, "invalid", None, None, None, {}))
+    return state, np.random.default_rng(0)
+
+
+def kind_proposer(backend, tmp_path, kind, **kw):
+    ledger = SpendLedger(tmp_path / "spend.jsonl")
+    return AgentProposer(backend, MODEL, ledger, RUN_ID, experiment=True, kind=kind, **kw)
+
+
+def test_an_attention_proposer_asks_for_a_fused_attention_schedule(tmp_path):
+    backend = ScriptedBackend([reply_text(1, kind="attention")])
+    method = kind_proposer(backend, tmp_path, "attention")
+    raw = method.propose(*attention_state())
+    assert raw["kind"] == "attention"
+    assert "FlashAttention" in backend.calls[0][0]["content"]
+    assert method.prompt_hash == __import__("kernelforge.agent.prompt", fromlist=["x"]).prompt_hash(
+        "attention"
+    )
+
+
+def test_an_unfused_attention_schedule_is_refused_and_re_asked(tmp_path):
+    unfused = json.dumps(
+        {
+            "schedule": {
+                "kind": "attention_unfused",
+                "gemm": json.loads(reply_text(1))["schedule"],
+            },
+            "rationale": "r",
+            "expected_effect": "e",
+        }
+    )
+    backend = ScriptedBackend([unfused, reply_text(2, kind="attention")])
+    method = kind_proposer(backend, tmp_path, "attention")
+    assert method.propose(*attention_state())["kind"] == "attention"
+    assert (
+        "kind" in backend.calls[1][-1]["content"] and "attention" in backend.calls[1][-1]["content"]
+    )
+
+
+def test_a_gemm_schedule_for_an_attention_problem_is_re_asked(tmp_path):
+    backend = ScriptedBackend([reply_text(1), reply_text(2, kind="attention")])
+    kind_proposer(backend, tmp_path, "attention").propose(*attention_state())
+    assert len(backend.calls) == 2
+
+
+def test_a_proposer_refuses_a_problem_of_another_kind(tmp_path):
+    backend = ScriptedBackend([reply_text(1)])
+    with pytest.raises(ValueError, match="kind"):
+        kind_proposer(backend, tmp_path, "gemm").propose(*attention_state())
+    assert backend.calls == []
+
+
+def test_a_moe_proposer_needs_the_routing(tmp_path):
+    with pytest.raises(ValueError, match="expert_counts"):
+        kind_proposer(ScriptedBackend([]), tmp_path, "moe")
+    method = kind_proposer(
+        ScriptedBackend([reply_text(1, kind="moe")]), tmp_path, "moe", expert_counts=[256] * 8
+    )
+    import numpy as np
+
+    from kernelforge.problems import PRIMARY
+    from kernelforge.search.state import SearchState
+
+    raw = method.propose(SearchState(PRIMARY["moe"]), np.random.default_rng(0))
+    assert raw["kind"] == "moe"

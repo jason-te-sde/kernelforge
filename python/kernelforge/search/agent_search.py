@@ -70,6 +70,7 @@ class AgentProposer:
         experiment: bool,
         max_reasks: int = 2,
         kind: str = "gemm",
+        expert_counts: Sequence[int] | None = None,
         hw_summary: dict[str, Any] | None = None,
         transcript_dir: Path | str | None = None,
         store: MeasurementStore | None = None,
@@ -85,9 +86,12 @@ class AgentProposer:
         self.experiment = experiment
         self.max_reasks = max_reasks
         self.kind = kind
+        self.schema = prompt.schedule_schema(kind)  # refuses a kind the agent has no prompt for
+        if kind == "moe" and expert_counts is None:
+            raise ValueError(f"{run_id}: a MoE agent needs expert_counts, the reference routing")
+        self.expert_counts = expert_counts
         self.hw_summary = hw_summary or prompt.load_hw_summary(paths.repo_root())
-        self.schema = prompt.schedule_schema(kind)
-        self.prompt_hash = prompt.prompt_hash()
+        self.prompt_hash = prompt.prompt_hash(kind)
         self.transcript = Path(transcript_dir or ledger.path.parent) / f"{run_id}.jsonl"
         self.store = store
         self.last_meta: dict[str, Any] = {}
@@ -104,7 +108,7 @@ class AgentProposer:
         if self.store is not None and best.record_id is not None:
             record = self.store.by_record_id(problem_id(state.problem), best.record_id)
             timing = record.timing if record is not None else None
-        return prompt.best_profile(state.problem, self.hw_summary, best, timing)
+        return prompt.best_profile(state.problem, self.hw_summary, best, timing, self.expert_counts)
 
     def _exchange(
         self, index: int, attempt: int, messages: list[dict], recorded: dict[int, dict]
@@ -161,8 +165,19 @@ class AgentProposer:
 
     def propose(self, state: SearchState, rng: np.random.Generator) -> dict[str, Any]:
         index = len(state.trials)
+        if prompt.kind_of_problem(state.problem) != self.kind:
+            raise ValueError(
+                f"{self.run_id}: an agent for kind {self.kind!r} was given a "
+                f"{type(state.problem).__name__}, which is tuned by kind "
+                f"{prompt.kind_of_problem(state.problem)!r}"
+            )
         messages = prompt.build_messages(
-            state.problem, self.hw_summary, self.schema, state.trials, self._best_profile(state)
+            state.problem,
+            self.hw_summary,
+            self.schema,
+            state.trials,
+            self._best_profile(state),
+            self.expert_counts,
         )
         recorded = self._recorded(index)
         replies: list[ChatReply] = []
@@ -172,7 +187,14 @@ class AgentProposer:
             replies.append(reply)
             try:
                 parsed = parse_reply(reply.text)
-                validate_schedule(parsed.schedule, state.problem)
+                proposed = validate_schedule(parsed.schedule, state.problem)
+                if proposed.schedule.kind != self.kind:
+                    raise ScheduleError(
+                        [
+                            f"kind: must be {self.kind!r} for this problem, got "
+                            f"{proposed.schedule.kind!r}"
+                        ]
+                    )
             except (ReplyFormatError, ScheduleError) as problem:
                 error = str(problem)
                 messages = [
@@ -236,6 +258,7 @@ def run_agent_rounds(
     experiment: bool = True,
     hw_summary: dict[str, Any] | None = None,
     store: MeasurementStore | None = None,
+    expert_counts: Sequence[int] | None = None,
 ) -> list[Path]:
     """Round r runs run r of every model, in the order given, so the models stay level.
 
@@ -248,6 +271,9 @@ def run_agent_rounds(
     """
     if problem_key not in PRIMARY:
         raise ValueError(f"unknown problem {problem_key!r}: one of {sorted(PRIMARY)}")
+    kind = prompt.kind_of_problem(PRIMARY[problem_key])
+    if kind == "moe" and expert_counts is None:
+        raise ValueError("a MoE round needs expert_counts, the reference routing of the inputs")
     hw_summary = hw_summary or prompt.load_hw_summary(paths.repo_root())
     produced: list[Path] = []
 
@@ -293,10 +319,12 @@ def run_agent_rounds(
                     ledger,
                     run_id,
                     experiment=experiment,
+                    kind=kind,
+                    expert_counts=expert_counts,
                     hw_summary=hw_summary,
                     store=store,
                 )
-                spec = RunSpec(run_id, "agent", problem_key, None, model, BUDGET)
+                spec = RunSpec(run_id, "agent", problem_key, None, model, BUDGET, kind=kind)
                 produced.append(run_search(spec, method, evaluator, log_dir))
         except SpendCapReached:
             discard(logs)

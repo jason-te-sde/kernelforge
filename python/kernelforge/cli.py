@@ -285,6 +285,17 @@ def _agent_search_command(args: argparse.Namespace) -> int:
         raise SystemExit("kf search: --method agent needs --models (comma-separated model ids)")
     if args.rounds is None or args.rounds < 1:
         raise SystemExit("kf search: --method agent needs --rounds (at least 1)")
+    problem = PRIMARY[args.problem]
+    if args.kind is not None and args.kind != prompt.kind_of_problem(problem):
+        raise SystemExit(
+            f"kf search: the agent searches kind {prompt.kind_of_problem(problem)!r} on problem "
+            f"{args.problem!r}, not {args.kind!r}"
+            + (
+                " (the unfused baseline is searched by random search only)"
+                if args.kind == "attention_unfused"
+                else ""
+            )
+        )
     models = [m.strip() for m in args.models.split(",") if m.strip()]
     for model in models:
         if model not in PRICES:
@@ -292,6 +303,7 @@ def _agent_search_command(args: argparse.Namespace) -> int:
     if len(set(models)) != len(models):
         raise SystemExit("kf search: --models lists a model twice")
     backend = _make_agent_backend()  # before any log is written
+    counts = _expert_counts(problem)  # the reference routing; None unless the problem is MoE
     root = paths.repo_root()
     ledger = SpendLedger(root / AGENT_DIR / "spend.jsonl")
     log_dir = root / "results" / "search" / problem_id(PRIMARY[args.problem])
@@ -311,6 +323,7 @@ def _agent_search_command(args: argparse.Namespace) -> int:
             experiment=True,
             hw_summary=prompt.load_hw_summary(root),
             store=store,
+            expert_counts=counts,
         )
     except PausedOutsideWindow as error:
         paused = True

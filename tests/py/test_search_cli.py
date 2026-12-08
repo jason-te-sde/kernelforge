@@ -283,3 +283,38 @@ def test_search_rejects_a_kind_that_does_not_tune_the_problem(root, monkeypatch)
                 "gemm",
             ]
         )
+
+
+def test_agent_search_runs_on_attention(root, monkeypatch, capsys):
+    from agent_fakes import GeneratingBackend
+
+    use_evaluator(monkeypatch, FakeEvaluator)
+    monkeypatch.setattr(cli, "_make_agent_backend", lambda: GeneratingBackend(kind="attention"))
+    argv = ["search", "--method", "agent", "--problem", "attention", "--rounds", "1"]
+    assert cli.main([*argv, "--models", "qwen3.8-max"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    pid = problem_id(PRIMARY["attention"])
+    assert out["logs"] == [f"results/search/{pid}/agent-attention-qwen3.8-max-r1.jsonl"]
+    assert out["rounds_completed"] == 1
+
+
+def test_agent_search_runs_on_moe_with_the_reference_routing(root, monkeypatch, capsys):
+    from agent_fakes import GeneratingBackend
+
+    use_evaluator(monkeypatch, FakeEvaluator)
+    monkeypatch.setattr(cli, "_make_agent_backend", lambda: GeneratingBackend(kind="moe"))
+    monkeypatch.setattr(cli, "_expert_counts", lambda problem: [256] * 8)
+    argv = ["search", "--method", "agent", "--problem", "moe", "--rounds", "1"]
+    assert cli.main([*argv, "--models", "qwen3.8-max"]) == 0
+    assert json.loads(capsys.readouterr().out)["rounds_completed"] == 1
+
+
+def test_agent_search_refuses_the_unfused_kind_and_a_kind_of_another_problem(root, monkeypatch):
+    use_evaluator(monkeypatch, FakeEvaluator)
+    monkeypatch.setattr(cli, "_make_agent_backend", lambda: pytest.fail("no backend"))
+    base = ["search", "--method", "agent", "--problem", "attention", "--rounds", "1"]
+    base += ["--models", "qwen3.8-max"]
+    with pytest.raises(SystemExit, match="attention_unfused"):
+        cli.main([*base, "--kind", "attention_unfused"])
+    with pytest.raises(SystemExit, match="kind"):
+        cli.main([*base, "--kind", "gemm"])

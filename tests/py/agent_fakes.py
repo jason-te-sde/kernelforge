@@ -12,10 +12,12 @@ from kernelforge.schedule.space import sample_raw
 GOOD_REPLY_KEYS = ("schedule", "rationale", "expected_effect")
 
 
-def reply_text(seed: int, rationale: str = "bigger tiles reuse more of B") -> str:
-    """A well-formed reply proposing the random schedule drawn with `seed`."""
+def reply_text(
+    seed: int, rationale: str = "bigger tiles reuse more of B", kind: str = "gemm"
+) -> str:
+    """A well-formed reply proposing the random schedule of `kind` drawn with `seed`."""
     body = {
-        "schedule": sample_raw("gemm", np.random.default_rng(seed)),
+        "schedule": sample_raw(kind, np.random.default_rng(seed)),
         "rationale": rationale,
         "expected_effect": "fewer cache misses",
     }
@@ -62,10 +64,11 @@ class ScriptedBackend:
 class GeneratingBackend:
     """Answers every call with a fresh valid proposal and a fixed token usage."""
 
-    def __init__(self, prompt_tokens=2000, completion_tokens=2000, on_call=None):
+    def __init__(self, prompt_tokens=2000, completion_tokens=2000, on_call=None, kind="gemm"):
         self.prompt_tokens = prompt_tokens
         self.completion_tokens = completion_tokens
         self.on_call = on_call
+        self.kind = kind
         self.count = 0
         self.replies: list[ChatReply] = []
 
@@ -74,7 +77,7 @@ class GeneratingBackend:
         if self.on_call is not None:
             self.on_call(self.count)
         reply = ChatReply(
-            text=reply_text(self.count),
+            text=reply_text(self.count, kind=self.kind),
             response_id=f"gen-{self.count}",
             prompt_tokens=self.prompt_tokens,
             completion_tokens=self.completion_tokens,

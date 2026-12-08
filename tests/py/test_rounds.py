@@ -5,6 +5,7 @@ import pytest
 from agent_fakes import GeneratingBackend
 from kernelforge.agent.client import ChatReply
 from kernelforge.agent.pricing import CONSERVATIVE_PER_PROPOSAL, cost_usd
+from kernelforge.agent.prompt import prompt_hash
 from kernelforge.agent.spend import SpendLedger
 from kernelforge.evaluator.evaluator import PausedOutsideWindow
 from kernelforge.search.agent_search import (
@@ -199,3 +200,37 @@ def test_completed_rounds_counts_only_finished_undiscarded_rounds(tmp_path):
             MODELS, "gemm", 2, ledger, evaluator, tmp_path / "logs", backend=GeneratingBackend()
         )
     assert completed_rounds(MODELS, "gemm", 2, tmp_path / "logs") == 1
+
+
+def test_rounds_run_on_attention_and_moe(tmp_path):
+    for problem, kind, counts in (("attention", "attention", None), ("moe", "moe", [256] * 8)):
+        ledger = SpendLedger(tmp_path / problem / "spend.jsonl", cap_usd=45.0)
+        paths = run_agent_rounds(
+            MODELS[:1],
+            problem,
+            1,
+            ledger,
+            FakeEvaluator(),
+            tmp_path / problem / "logs",
+            backend=GeneratingBackend(kind=kind),
+            expert_counts=counts,
+        )
+        log = read_log(paths[0])
+        assert log.header["kind"] == kind and log.header["method"] == "agent"
+        assert log.header["run_id"] == f"agent-{problem}-kimi-k3.1-pro-r1"
+        assert log.header["prompt_hash"] == prompt_hash(kind)
+        assert len(log.trials) == 100
+
+
+def test_a_moe_round_without_the_routing_is_refused(tmp_path):
+    ledger = SpendLedger(tmp_path / "spend.jsonl")
+    with pytest.raises(ValueError, match="expert_counts"):
+        run_agent_rounds(
+            MODELS[:1],
+            "moe",
+            1,
+            ledger,
+            FakeEvaluator(),
+            tmp_path / "logs",
+            backend=GeneratingBackend(kind="moe"),
+        )

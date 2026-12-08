@@ -64,35 +64,43 @@ def test_invalid_trials_show_their_error():
 
 
 def test_prompt_hash_depends_on_template_and_version(monkeypatch):
-    first = prompt.prompt_hash()
-    assert len(first) == 64 and first == prompt.prompt_hash()
+    first = prompt.prompt_hash("gemm")
+    assert len(first) == 64 and first == prompt.prompt_hash("gemm")
     monkeypatch.setattr(prompt, "PROMPT_VERSION", "2")
-    assert prompt.prompt_hash() != first
+    assert prompt.prompt_hash("gemm") != first
 
 
 def test_every_model_facing_text_is_in_the_hashed_template(monkeypatch):
     """Changing any block of the template changes the hash, and the blocks hold the strings the
     code used to hold: problem sentence, constraints, empty history and best, the re-ask."""
     template = prompt._template()
-    names = prompt.block_names()
-    for needed in ("system", "user", "problem", "constraints", "no_history", "no_best", "reask"):
+    names = prompt.block_names("gemm")
+    for needed in (
+        "system",
+        "user",
+        "problem@gemm",
+        "constraints@gemm",
+        "no_history",
+        "no_best",
+        "reask",
+    ):
         assert needed in names
-    base = prompt.prompt_hash()
+    base = prompt.prompt_hash("gemm")
     for name in names:
         marker = f"<!-- block: {name} -->"
         assert marker in template
         monkeypatch.setattr(prompt, "_template", lambda m=marker: template.replace(m, m + "\nX"))
-        assert prompt.prompt_hash() != base, name
+        assert prompt.prompt_hash("gemm") != base, name
 
 
 def test_the_history_settings_are_in_the_hash(monkeypatch):
-    base = prompt.prompt_hash()
+    base = prompt.prompt_hash("gemm")
     for name, value in (("BEST_SHOWN", 4), ("RECENT_SHOWN", 14), ("ERROR_CHARS", 200)):
         monkeypatch.setattr(prompt, name, value)
-        assert prompt.prompt_hash() != base, name
+        assert prompt.prompt_hash("gemm") != base, name
         monkeypatch.undo()
     monkeypatch.setattr(prompt, "ROW_FIELDS", (*prompt.ROW_FIELDS, "extra"))
-    assert prompt.prompt_hash() != base
+    assert prompt.prompt_hash("gemm") != base
 
 
 def test_history_rows_use_only_the_declared_fields():
