@@ -1,0 +1,93 @@
+{
+  "frozen_at": "2026-12-08T16:12:44Z",
+  "kind": "attention_unfused",
+  "repo_commit": "df6222a2141fa4147d9aa2556bf45d3cb0d51582",
+  "rules_version": "1",
+  "space_hash": "8b104463ca8b70f40db7e9b2aea1ac573e60db0f5f53f9c4a58e7533c6269b0c",
+  "value_sets": {
+    "inner_order": [
+      "jr_ir",
+      "ir_jr"
+    ],
+    "k_unroll": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "kc": [
+      64,
+      128,
+      192,
+      256,
+      384,
+      512
+    ],
+    "mc": [
+      32,
+      64,
+      96,
+      128,
+      192,
+      256
+    ],
+    "mr": [
+      4,
+      8,
+      12,
+      16
+    ],
+    "nc": [
+      256,
+      512,
+      1024,
+      2048,
+      4096
+    ],
+    "nr": [
+      4,
+      8,
+      12,
+      16
+    ],
+    "outer_order": [
+      "jc_pc_ic",
+      "jc_ic_pc",
+      "pc_jc_ic",
+      "pc_ic_jc",
+      "ic_jc_pc",
+      "ic_pc_jc"
+    ],
+    "pack_a": [
+      true,
+      false
+    ],
+    "pack_b": [
+      true,
+      false
+    ],
+    "partition": [
+      "rows",
+      "cols",
+      "tiles2d"
+    ],
+    "prefetch": [
+      "off",
+      "a",
+      "b",
+      "ab"
+    ],
+    "prefetch_distance": [
+      1,
+      2,
+      4
+    ],
+    "threads": [
+      1,
+      2,
+      4,
+      6,
+      8
+    ]
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "frozen_at": "2026-12-08T16:12:44Z",
+  "kind": "attention",
+  "repo_commit": "df6222a2141fa4147d9aa2556bf45d3cb0d51582",
+  "rules_version": "1",
+  "space_hash": "11ebfd24808d43c469cd8f9e1e2e8ccddfc24948b7cf98f30ca519098e21d608",
+  "value_sets": {
+    "bc": [
+      16,
+      32,
+      64,
+      128,
+      256
+    ],
+    "br": [
+      8,
+      16,
+      32,
+      64,
+      128
+    ],
+    "exp_impl": [
+      "libm",
+      "neon_poly"
+    ],
+    "k_unroll": [
+      1,
+      2,
+      4
+    ],
+    "kv_prefetch": [
+      false,
+      true
+    ],
+    "mr": [
+      4,
+      8,
+      12,
+      16
+    ],
+    "nr": [
+      4,
+      8,
+      12,
+      16
+    ],
+    "partition": [
+      "heads",
+      "q_blocks",
+      "heads_x_q_blocks"
+    ],
+    "threads": [
+      1,
+      2,
+      4,
+      6,
+      8
+    ]
+  }
+}
