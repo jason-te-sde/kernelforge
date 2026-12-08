@@ -239,11 +239,30 @@ def test_register_tiles_and_k_blocking_that_do_not_divide_the_problem(
 def test_blocks_smaller_than_an_experts_tokens_split_the_expert_into_items(
     bench_exe, build_kernel, tmp_path
 ):
-    # mc = 32 against about 200 tokens per expert, nc = 256 against d_ff = 200 and d = 130.
-    problem = MoeProblem(400, 130, 200, 2, 1, "none")
+    # mc = 32 against about 200 tokens per expert splits an expert's rows; d_ff = 300 is above
+    # nc = 256, so the first product has two n blocks per m block (d = 130 has one).
+    for problem in (
+        MoeProblem(400, 130, 200, 2, 1, "none"),
+        MoeProblem(400, 130, 300, 2, 1, "none"),
+    ):
+        for partition in ("by_expert", "by_tiles"):
+            raw = {**MOE, "threads": 6, "partition": partition}
+            expect_ok(bench(bench_exe, build_kernel(raw, problem), problem, tmp_path), partition)
+
+
+def test_by_expert_and_by_tiles_are_byte_identical_when_experts_span_several_n_blocks(
+    bench_exe, build_kernel, tmp_path
+):
+    problem = MoeProblem(400, 130, 300, 2, 1, "none")
+    outputs = {}
     for partition in ("by_expert", "by_tiles"):
-        raw = {**MOE, "threads": 6, "partition": partition}
-        expect_ok(bench(bench_exe, build_kernel(raw, problem), problem, tmp_path), partition)
+        for threads in (1, 6):
+            raw = {**MOE, "threads": threads, "partition": partition}
+            dump = tmp_path / f"{partition}-{threads}"
+            dump.mkdir()
+            expect_ok(bench(bench_exe, build_kernel(raw, problem), problem, tmp_path, dump=dump))
+            outputs[partition, threads] = read_outputs(dump)
+    assert len({tuple(sorted(v.items())) for v in outputs.values()}) == 1
 
 
 @pytest.mark.parametrize(("experts", "top_k"), [(2, 2), (3, 3), (4, 1), (8, 4), (5, 3), (64, 2)])
@@ -364,6 +383,35 @@ def test_a_flaw_the_moe_kernel_does_not_contain_is_refused(flaw):
     # Otherwise the kernel would be correct and still carry a DELIBERATE FLAW banner.
     with pytest.raises(ValueError, match=flaw):
         generate(validated(MOE), flaw=flaw)
+
+
+def test_dump_outputs_is_refused_when_timing(bench_exe, build_kernel, tmp_path):
+    # The flag is test support for validation runs: no side I/O in the timing path.
+    dump = tmp_path / "out"
+    dump.mkdir()
+    outcome = run_bench(
+        bench_exe,
+        build_kernel(MOE, TARGET),
+        TARGET,
+        seed=3,
+        mode="validate-time",
+        timing={"min_repeats": 1, "max_repeats": 1, "min_seconds": 0},
+        workers=1,
+        reference_cache=tmp_path / "reference",
+        tolerances=TOLERANCES,
+        dump_outputs=dump,
+    )
+    assert isinstance(outcome, BenchCrash) and outcome.signal_or_code == 2
+    assert "dump-outputs" in outcome.stderr_tail
+    assert not list(dump.iterdir())
+
+
+@pytest.mark.parametrize("header", ["topk.h", "moe.h"])
+def test_the_gating_headers_use_no_double_precision(header):
+    # The whole gating pass is fp32 (spec section 2): logits and the top-k softmax.
+    text = (repo_root() / "include" / "kf" / "kernels" / header).read_text()
+    code = "\n".join(line.split("//")[0] for line in text.splitlines())
+    assert "double" not in code and "f64" not in code
 
 
 def test_the_tolerances_file_holds_both_moe_keys():

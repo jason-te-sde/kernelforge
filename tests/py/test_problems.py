@@ -49,10 +49,15 @@ def test_validation_shapes_keep_epilogue_and_causal():
 
     shapes = validation_shapes(MoeProblem(1024, 1024, 2048, 8, 2, "half_to_one"))
     assert [(p.tokens, p.d_model, p.d_ff) for p in shapes] == [
-        (1, 16, 32),
-        (7, 24, 40),
-        (129, 64, 96),
+        (1, 13, 19),
+        (7, 18, 41),
+        (129, 67, 300),
     ]
+    # Irregular, as spec 8.3 asks: a single token, d and d_ff that are not multiples of the
+    # register tile in every shape, and a d_ff above the smallest nc (256), so an expert spans
+    # several n blocks.
+    assert all(p.d_model % 4 and p.d_ff % 4 for p in shapes)
+    assert shapes[0].tokens == 1 and shapes[-1].d_ff > 256
     assert all(p.experts == 8 and p.top_k == 2 and p.skew == "half_to_one" for p in shapes)
 
 

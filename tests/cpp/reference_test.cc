@@ -191,6 +191,9 @@ TEST(MoeInputsTest, MarginGuardRedrawsRowsThatAreTooClose) {
       }
     }
     std::sort(logits.begin(), logits.end(), std::greater<double>());
+    // Every adjacent gap among the top k + 1 logits, not only the k-th: the slots are compared in
+    // order, so two chosen experts too close to tell apart would reject a correct kernel.
+    EXPECT_GE(logits[0] - logits[1], margin) << "token " << t;
     EXPECT_GE(logits[1] - logits[2], margin) << "token " << t;
   }
   // The default margin is 1e-3 and needs few or no redraws.

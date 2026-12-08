@@ -90,8 +90,8 @@ TEST(ProblemJsonTest, MoeValidationShapesKeepExpertsTopKAndSkew) {
   const std::vector<kf::ProblemSpec> shapes = kf::validation_shapes(spec);
   ASSERT_EQ(shapes.size(), 3U);
   const int64_t tokens[] = {1, 7, 129};
-  const int64_t d_model[] = {16, 24, 64};
-  const int64_t d_ff[] = {32, 40, 96};
+  const int64_t d_model[] = {13, 18, 67};
+  const int64_t d_ff[] = {19, 41, 300};
   for (size_t i = 0; i < 3; ++i) {
     EXPECT_EQ(shapes[i].op, KF_OP_MOE);
     EXPECT_EQ(shapes[i].moe.tokens, tokens[i]);

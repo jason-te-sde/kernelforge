@@ -10,7 +10,7 @@ import pytest
 import torch
 
 from kernelforge.baseline.torch_moe import moe_forward, route
-from kernelforge.problems import PRIMARY, MoeProblem, to_json, validation_shapes
+from kernelforge.problems import PRIMARY, MoeProblem, problem_id, to_json, validation_shapes
 from test_reference_vs_torch import ref_dump_binary
 
 MOE_SHAPES = validation_shapes(PRIMARY["moe"])
@@ -103,7 +103,8 @@ def margins(data: dict[str, np.ndarray], k: int) -> np.ndarray:
     logits = data["x"].astype(np.float64) @ data["w_gate"].astype(np.float64)
     logits += data["gate_bias"].astype(np.float64)
     ordered = -np.sort(-logits, axis=1)
-    return ordered[:, k - 1] - ordered[:, k]
+    # Every adjacent gap among the top k + 1 logits: the slots are compared in order.
+    return np.min(ordered[:, :k] - ordered[:, 1 : k + 1], axis=1)
 
 
 def test_margin_guard_redraws(tmp_path: Path):
@@ -189,3 +190,28 @@ def test_expert_counts_come_from_the_reference_routing(tmp_path: Path):
     # The second call is served from the cache file: it works without the tool.
     assert moe_expert_counts(problem, 1, tmp_path / "missing-tool", tmp_path / "cache") == want
     assert list((tmp_path / "cache").glob("*.counts.json"))
+
+
+def test_the_counts_cache_is_keyed_by_the_input_generator_version(tmp_path: Path):
+    from kernelforge.evaluator import routing
+
+    problem = MoeProblem(50, 16, 8, 8, 2, "none")
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    stale = cache / f"{problem_id(problem)}-seed1.counts.json"
+    stale.write_text(json.dumps([100, 0, 0, 0, 0, 0, 0, 0]))  # a file of the old naming
+    got = routing.moe_expert_counts(problem, 1, ref_dump_binary(), cache)
+    assert got != [100, 0, 0, 0, 0, 0, 0, 0] and sum(got) == 100
+    assert f"-inputs{routing.INPUTS_VERSION}-" in next(
+        p.name for p in cache.glob("*.counts.json") if p != stale
+    )
+
+
+def test_a_failing_ref_dump_raises_a_value_error_with_its_stderr(tmp_path: Path):
+    from kernelforge.evaluator import routing
+
+    script = tmp_path / "tool.sh"
+    script.write_text("#!/bin/sh\necho 'boom: bad problem' >&2\nexit 1\n")
+    script.chmod(0o755)
+    with pytest.raises(ValueError, match="boom: bad problem"):
+        routing.moe_expert_counts(MoeProblem(4, 4, 4, 2, 1, "none"), 1, script, tmp_path / "c")

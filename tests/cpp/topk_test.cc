@@ -58,6 +58,42 @@ TEST(TopkTest, WeightsSoftmaxOverSelected) {
   EXPECT_NEAR(static_cast<double>(w[0]) + static_cast<double>(w[1]), 1.0, 1e-7);
 }
 
+// The softmax is fp32 as well: the weights are the float computation, bit for bit, and a double
+// one would differ in the last bit for some of these inputs.
+TEST(TopkTest, SoftmaxIsComputedInSinglePrecision) {
+  uint32_t state = 777;
+  const auto next = [&state] {
+    state = state * 1664525U + 1013904223U;
+    return (static_cast<float>(state >> 8) / 8388608.0F - 1.0F) * 3.0F;
+  };
+  int64_t differs_from_double = 0;
+  for (int trial = 0; trial < 200; ++trial) {
+    float logits[8];
+    for (float& v : logits) v = next();
+    int32_t idx[3];
+    float w[3];
+    kf::k::topk_softmax<3>(logits, 8, idx, w);
+    const float top = logits[idx[0]];
+    float e[3];
+    float sum = 0.0F;
+    for (int s = 0; s < 3; ++s) {
+      e[s] = std::exp(logits[idx[s]] - top);
+      sum += e[s];
+    }
+    double de[3];
+    double dsum = 0.0;
+    for (int s = 0; s < 3; ++s) {
+      de[s] = std::exp(double(logits[idx[s]]) - double(top));
+      dsum += de[s];
+    }
+    for (int s = 0; s < 3; ++s) {
+      EXPECT_EQ(w[s], e[s] / sum) << "trial " << trial << " slot " << s;
+      differs_from_double += static_cast<float>(de[s] / dsum) != w[s] ? 1 : 0;
+    }
+  }
+  EXPECT_GT(differs_from_double, 0) << "the data must tell an fp32 softmax from a double one";
+}
+
 TEST(TopkTest, OneExpertGetsWeightOne) {
   const float logits[3] = {0.1F, 5.0F, -2.0F};
   int32_t idx[1];
