@@ -83,7 +83,7 @@ std::string to_json(const BenchOutput& o) {
   }
   out << ", \"kernel_info\": {\"schedule_hash\": " << quoted(o.schedule_hash)
       << ", \"generator_version\": " << quoted(o.generator_version)
-      << "}, \"threads\": " << o.threads << "}\n";
+      << "}, \"threads\": " << o.threads << ", \"workers\": " << o.workers << "}\n";
   return out.str();
 }
 

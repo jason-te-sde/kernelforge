@@ -1,5 +1,7 @@
 """Schedule validation, canonicalisation and hashing."""
 
+import dataclasses
+
 import pytest
 
 from kernelforge.problems import AttentionProblem, GemmProblem
@@ -112,3 +114,9 @@ def test_validated_schedule_cannot_be_constructed_directly():
     vs = validate_schedule(RAW, PROBLEM)
     with pytest.raises(TypeError):
         ValidatedSchedule(vs.schedule, PROBLEM, vs.hash)
+
+
+def test_validated_schedule_cannot_be_forged_with_replace():
+    vs = validate_schedule(RAW, PROBLEM)
+    with pytest.raises(TypeError):
+        dataclasses.replace(vs, hash="0" * 64)

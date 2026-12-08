@@ -11,6 +11,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from kernelforge.codegen.neon.common import check_flaw
 from kernelforge.paths import cache_dir, repo_root
 
 REPO_PLACEHOLDER = "<repo>"
@@ -36,8 +37,11 @@ _WARNINGS = (
 _INCLUDE = re.compile(r'^\s*#\s*include\s*"(kf/[^"]+)"', re.MULTILINE)
 
 
-class CompileError(RuntimeError):
-    """The compiler rejected a generated source; the message is its stderr."""
+class CompileError(AssertionError):
+    """The compiler rejected a generated source: a broken invariant of the generator.
+
+    The message is the compiler's stderr with absolute paths replaced by `<cache>` and `<repo>`.
+    """
 
 
 class ForbiddenSymbol(AssertionError):
@@ -46,8 +50,24 @@ class ForbiddenSymbol(AssertionError):
 
 @dataclass(frozen=True)
 class CompileFlags:
+    """The compiler and its flags; `repo` is the root that `-I` paths were built from."""
+
     cxx: str
     flags: tuple[str, ...]
+    repo: str = ""
+
+
+def scrub_paths(text: str, **roots: Path | str) -> str:
+    """Replaces absolute paths in `text` by placeholders: `scrub_paths(t, repo=..., cache=...)`
+    turns each given root (resolved or as given) into `<name>`, longest first."""
+    pairs: list[tuple[str, str]] = []
+    for name, root in roots.items():
+        for variant in {str(root), str(Path(root).resolve())}:
+            if variant and variant != "/":
+                pairs.append((variant, f"<{name}>"))
+    for variant, placeholder in sorted(pairs, key=lambda pair: -len(pair[0])):
+        text = text.replace(variant, placeholder)
+    return text
 
 
 def default_flags(repo: Path, flaw: str | None = None, sanitize: str | None = None) -> CompileFlags:
@@ -56,6 +76,8 @@ def default_flags(repo: Path, flaw: str | None = None, sanitize: str | None = No
     The compiler is $CXX, else `c++`. `flaw` adds -DKF_FLAW_<NAME>; `sanitize` adds
     -fsanitize=<value>.
     """
+    check_flaw(flaw)
+    repo = Path(repo).resolve()
     cxx = os.environ.get("CXX") or "c++"
     flags = [
         "-std=c++20",
@@ -72,12 +94,12 @@ def default_flags(repo: Path, flaw: str | None = None, sanitize: str | None = No
         flags.append(f"-DKF_FLAW_{flaw.upper()}")
     if sanitize is not None:
         flags.append(f"-fsanitize={sanitize}")
-    return CompileFlags(cxx, tuple(flags))
+    return CompileFlags(cxx, tuple(flags), str(repo))
 
 
 def stored_flags(f: CompileFlags) -> tuple[str, ...]:
     """The flags as recorded in results: the repository root is replaced by `<repo>`."""
-    root = str(repo_root())
+    root = f.repo or str(repo_root())
     return tuple(flag.replace(root, REPO_PLACEHOLDER) for flag in f.flags)
 
 
@@ -144,9 +166,11 @@ class KernelCache:
     `cap_bytes`, the least recently used entries are deleted.
     """
 
-    def __init__(self, root: Path, cap_bytes: int = 2 * 1024**3):
+    def __init__(self, root: Path, cap_bytes: int = 2 * 1024**3, include_root: Path | None = None):
         self.root = Path(root)
         self.cap_bytes = cap_bytes
+        # The directory holding kf/: the headers a source includes are part of its key.
+        self.include_root = Path(include_root) if include_root else repo_root() / "include"
 
     @classmethod
     def default(cls) -> KernelCache:
@@ -155,7 +179,13 @@ class KernelCache:
 
     def key(self, source: str, flags: CompileFlags) -> str:
         digest = hashlib.sha256()
-        for part in (source, compiler_id(flags.cxx), "\0".join(stored_flags(flags))):
+        parts = (
+            source,
+            compiler_id(flags.cxx),
+            "\0".join(stored_flags(flags)),
+            kernels_hash(source, self.include_root),
+        )
+        for part in parts:
             digest.update(part.encode("utf-8") + b"\0")
         return digest.hexdigest()
 
@@ -180,7 +210,9 @@ class KernelCache:
                 text=True,
             )
             if result.returncode != 0:
-                raise CompileError(result.stderr)
+                raise CompileError(
+                    scrub_paths(result.stderr, cache=self.root, repo=flags.repo or repo_root())
+                )
             check_forbidden_symbols(out)
             shutil.move(str(out), lib)
         self._evict(keep=lib)

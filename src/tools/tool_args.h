@@ -14,6 +14,12 @@
 
 namespace kf::tools {
 
+// Bad command-line usage: a mains turns it into exit status 2.
+class UsageError : public Error {
+ public:
+  using Error::Error;
+};
+
 // `--name value` pairs, in the order given, and the valueless switches named in `switches`.
 // Anything else is an error that names the argument.
 class Args {
@@ -22,7 +28,7 @@ class Args {
     for (int i = 1; i < argc;) {
       const std::string name = argv[i];
       if (name.rfind("--", 0) != 0) {
-        throw Error("expected `--name value` pairs, got: " + name);
+        throw UsageError("expected `--name value` pairs, got: " + name);
       }
       const std::string bare = name.substr(2);
       if (std::find(switches.begin(), switches.end(), bare) != switches.end()) {
@@ -31,10 +37,19 @@ class Args {
         continue;
       }
       if (i + 1 >= argc) {
-        throw Error("expected `--name value` pairs, got: " + name);
+        throw UsageError("expected `--name value` pairs, got: " + name);
       }
       pairs_.emplace_back(bare, argv[i + 1]);
       i += 2;
+    }
+  }
+
+  // Throws UsageError naming the first argument that is not in `known`.
+  void require_known(std::initializer_list<std::string> known) const {
+    for (const auto& pair : pairs_) {
+      if (std::find(known.begin(), known.end(), pair.first) == known.end()) {
+        throw UsageError("unknown argument --" + pair.first);
+      }
     }
   }
 
@@ -59,7 +74,7 @@ class Args {
         return pair.second;
       }
     }
-    throw Error("missing required argument --" + name);
+    throw UsageError("missing required argument --" + name);
   }
 
   int64_t integer(const std::string& name) const {
@@ -68,7 +83,7 @@ class Args {
     errno = 0;
     const long long parsed = std::strtoll(value.c_str(), &end, 10);
     if (errno != 0 || end == value.c_str() || *end != '\0') {
-      throw Error("--" + name + " must be an integer, got: " + value);
+      throw UsageError("--" + name + " must be an integer, got: " + value);
     }
     return parsed;
   }
@@ -79,7 +94,7 @@ class Args {
     errno = 0;
     const double parsed = std::strtod(value.c_str(), &end);
     if (errno != 0 || end == value.c_str() || *end != '\0') {
-      throw Error("--" + name + " must be a number, got: " + value);
+      throw UsageError("--" + name + " must be a number, got: " + value);
     }
     return parsed;
   }

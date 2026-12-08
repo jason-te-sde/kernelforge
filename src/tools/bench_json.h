@@ -22,13 +22,14 @@ struct BenchOutput {
   std::optional<std::map<std::string, uint64_t>> counters;
   std::string schedule_hash;
   std::string generator_version;
-  int64_t threads = 0;
+  int64_t threads = 0;  // the task count the kernel asked the pool for
+  int64_t workers = 0;  // the size of the pool it ran on
 };
 
 // The result as one JSON object:
 //   {"status": "ok"|"incorrect", "verdict": {ok, max_abs_err, max_ratio, worst_index, reason,
 //    shape}, "timing": {...}|null, "gflops": x|null, "workspace_bytes": n, "counters": {...}|null,
-//    "kernel_info": {schedule_hash, generator_version}, "threads": n}
+//    "kernel_info": {schedule_hash, generator_version}, "threads": n, "workers": n}
 std::string to_json(const BenchOutput& output);
 
 }  // namespace kf::tools

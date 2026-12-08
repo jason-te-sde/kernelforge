@@ -7,11 +7,12 @@
 // on the three validation shapes, and in validate-time mode times it. The result is a JSON object
 // in FILE (see bench_json.h); a kernel that fails validation is a result ("incorrect"), not an
 // error. Exit status: 0 the run completed, 1 the harness failed (the library did not load, a
-// tolerance is missing, ...), 2 bad usage, 3 the kernel returned a non-zero status.
+// tolerance is missing, ...), 2 bad usage (including, in validate-time mode, a kernel that runs
+// more tasks than --workers), 3 the kernel returned a non-zero status. The result records the pool
+// size as "workers" and the kernel's task count as "threads".
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -33,9 +34,15 @@
 
 namespace {
 
-struct UsageError : std::runtime_error {
-  using std::runtime_error::runtime_error;
-};
+using kf::tools::UsageError;
+
+// An integer option that must be at least 1.
+int64_t positive(const kf::tools::Args& args, const std::string& name, int64_t fallback) {
+  const int64_t value = args.integer_or(name, fallback);
+  if (value < 1)
+    throw UsageError("--" + name + " must be at least 1, got " + std::to_string(value));
+  return value;
+}
 
 // The tolerance an operator other than GEMM is judged by lives in the tolerances file under
 // "<op>_max_ratio". GEMM's bound is derived from K and needs no file.
@@ -72,6 +79,9 @@ std::optional<std::map<std::string, uint64_t>> count_one_run(
 
 int run(int argc, char** argv) {
   const kf::tools::Args args(argc, argv, {"counters"});
+  args.require_known({"kernel", "problem", "seed", "mode", "reference-cache", "out", "tolerances",
+                      "min-repeats", "min-seconds", "max-repeats", "truncate-above-ns", "workers",
+                      "counters"});
   const std::string mode = args.text("mode");
   if (mode != "validate" && mode != "validate-time") {
     throw UsageError("--mode must be validate or validate-time, got: " + mode);
@@ -84,12 +94,14 @@ int run(int argc, char** argv) {
   const kf::Tolerances tolerances = tolerances_for(problem, args);
   const kf::ProblemSpec spec = kf::parse_problem(problem);
   kf::TimingOptions timing;
-  timing.min_repeats = static_cast<int>(args.integer_or("min-repeats", timing.min_repeats));
+  timing.min_repeats = static_cast<int>(positive(args, "min-repeats", timing.min_repeats));
   timing.min_seconds = args.number_or("min-seconds", timing.min_seconds);
-  timing.max_repeats = static_cast<int>(args.integer_or("max-repeats", timing.max_repeats));
+  if (!(timing.min_seconds >= 0.0)) throw UsageError("--min-seconds must not be negative");
+  timing.max_repeats = static_cast<int>(positive(args, "max-repeats", timing.max_repeats));
   if (args.has("truncate-above-ns")) timing.truncate_above_ns = args.integer("truncate-above-ns");
-  const int workers = static_cast<int>(args.integer_or(
-      "workers", std::max<int64_t>(1, static_cast<int64_t>(std::thread::hardware_concurrency()))));
+  const int workers = static_cast<int>(
+      positive(args, "workers",
+               std::max<int64_t>(1, static_cast<int64_t>(std::thread::hardware_concurrency()))));
 
   kf::ThreadPool pool(workers);
   kf::LoadedKernel kernel = kf::LoadedKernel::open(args.text("kernel"));
@@ -97,6 +109,7 @@ int run(int argc, char** argv) {
   const std::string generator_version = kernel.info().generator_version;
 
   kf::tools::BenchOutput result;
+  result.workers = workers;
   result.schedule_hash = schedule_hash;
   result.generator_version = generator_version;
   auto outcome = kf::validate_kernel(std::move(kernel), pool, spec, seed, cache, tolerances);
@@ -112,6 +125,11 @@ int run(int argc, char** argv) {
     result.workspace_bytes = validated.workspace_bytes();
     result.threads = validated.kernel().observed_tasks();
     if (mode == "validate-time") {
+      if (result.threads > workers) {
+        throw UsageError("the kernel runs " + std::to_string(result.threads) +
+                         " tasks but --workers is " + std::to_string(workers) +
+                         ": timing it would not measure its schedule");
+      }
       const kf::TimingStats stats = kf::time_kernel(validated, pool, timing);
       result.timing = stats;
       const double flops = 2.0 * static_cast<double>(spec.gemm.m) *
@@ -140,13 +158,8 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "kf-bench: %s\n", error.what());
     return 2;
   } catch (const kf::Error& error) {
-    // tool_args.h reports bad arguments as kf::Error too; those start with "--" or "expected".
-    const char* message = error.what();
-    std::fprintf(stderr, "kf-bench: %s\n", message);
-    const bool usage = std::strncmp(message, "missing required argument", 25) == 0 ||
-                       std::strncmp(message, "expected `--name", 16) == 0 ||
-                       std::strncmp(message, "--", 2) == 0;
-    return usage ? 2 : 1;
+    std::fprintf(stderr, "kf-bench: %s\n", error.what());
+    return 1;
   } catch (const std::exception& error) {
     std::fprintf(stderr, "kf-bench: %s\n", error.what());
     return 1;

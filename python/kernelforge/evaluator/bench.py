@@ -9,6 +9,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from kernelforge.codegen.compile import scrub_paths
 from kernelforge.paths import repo_root
 from kernelforge.problems import Problem, to_json
 
@@ -27,6 +28,7 @@ class BenchResult:
     counters: dict | None
     kernel_info: dict
     threads: int
+    workers: int
 
 
 @dataclass(frozen=True)
@@ -42,18 +44,18 @@ class BenchCrash:
 
 
 def bench_binary() -> Path:
-    """$KF_BENCH_BIN, else the most recently built build/*/src/kf-bench."""
+    """$KF_BENCH_BIN, else build/release/src/kf-bench."""
     override = os.environ.get("KF_BENCH_BIN")
     if override:
         return Path(override)
-    candidates = sorted(
-        (repo_root() / "build").glob("*/src/kf-bench"), key=lambda p: p.stat().st_mtime
-    )
-    if not candidates:
+    path = repo_root() / "build" / "release" / "src" / "kf-bench"
+    if not path.is_file():
         raise FileNotFoundError(
-            "kf-bench is not built: run `cmake --preset dev && cmake --build --preset dev`"
+            "kf-bench is not built at build/release/src/kf-bench: run "
+            "`cmake --preset release && cmake --build --preset release`, "
+            "or set KF_BENCH_BIN"
         )
-    return candidates[-1]
+    return path
 
 
 _TIMING_FLAGS = {
@@ -61,7 +63,6 @@ _TIMING_FLAGS = {
     "min_seconds": "--min-seconds",
     "max_repeats": "--max-repeats",
     "truncate_above_ns": "--truncate-above-ns",
-    "workers": "--workers",
 }
 
 
@@ -73,13 +74,16 @@ def run_bench(
     seed: int,
     mode: str,
     timing: dict,
+    workers: int,
     reference_cache: Path,
     tolerances: Path,
     counters: bool = False,
 ) -> BenchResult | BenchCrash:
     """Validates `lib` on `problem` and, in mode "validate-time", times it.
 
-    `timing` may hold min_repeats, min_seconds, max_repeats, truncate_above_ns and workers.
+    `timing` may hold min_repeats, min_seconds, max_repeats and truncate_above_ns. `workers` is the
+    pool size and must be at least the kernel's thread count (the evaluator passes the schedule's
+    `threads`); in mode "validate-time" kf-bench refuses a kernel that needs more.
     """
     unknown = set(timing) - set(_TIMING_FLAGS)
     if unknown:
@@ -92,6 +96,8 @@ def run_bench(
             str(lib),
             "--problem",
             json.dumps(to_json(problem)),
+            "--workers",
+            str(workers),
             "--seed",
             str(seed),
             "--mode",
@@ -109,7 +115,14 @@ def run_bench(
             command.append("--counters")
         done = subprocess.run(command, capture_output=True, text=True)
         if done.returncode != 0:
-            return BenchCrash(done.returncode, done.stderr[-STDERR_TAIL_CHARS:])
+            tail = scrub_paths(
+                done.stderr[-STDERR_TAIL_CHARS:],
+                repo=repo_root(),
+                cache=Path(lib).parent,
+                reference_cache=reference_cache,
+                tmp=scratch,
+            )
+            return BenchCrash(done.returncode, tail)
         data = json.loads(out.read_text(encoding="utf-8"))
     return BenchResult(
         status=data["status"],
@@ -120,4 +133,5 @@ def run_bench(
         counters=data["counters"],
         kernel_info=data["kernel_info"],
         threads=data["threads"],
+        workers=data["workers"],
     )

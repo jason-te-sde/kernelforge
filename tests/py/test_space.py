@@ -79,3 +79,11 @@ def test_freeze_writes_and_refuses_a_different_hash(tmp_path: Path):
 
 def test_load_frozen_missing(tmp_path: Path):
     assert load_frozen("gemm", tmp_path) is None
+
+
+def test_sample_raw_rejects_bad_fixed():
+    rng = np.random.default_rng(0)
+    with pytest.raises(ValueError, match="not a parameter"):
+        sample_raw("gemm", rng, fixed={"colour": 1})
+    with pytest.raises(ValueError, match="value set"):
+        sample_raw("gemm", rng, fixed={"kc": 100})

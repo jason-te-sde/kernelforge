@@ -145,3 +145,43 @@ def test_forbidden_symbol_detected(tmp_path: Path, kind: str):
 def test_clean_library_passes_the_symbol_check(tmp_path: Path):
     lib = KernelCache(tmp_path).build(gemm_source(), default_flags(repo_root()))
     check_forbidden_symbols(lib)
+
+
+def test_header_edits_in_the_closure_force_a_rebuild(tmp_path: Path):
+    include = tmp_path / "include"
+    shutil.copytree(repo_root() / "include", include)
+    cache = KernelCache(tmp_path / "cache", include_root=include)
+    flags = default_flags(repo_root())
+    source = gemm_source()
+    first = cache.build(source, flags)
+    (include / "kf" / "kernels" / "unrelated.h").write_text("// nothing includes this\n")
+    assert cache.build(source, flags) == first
+    with (include / "kf" / "kernels" / "pack.h").open("a") as header:
+        header.write("// a comment in a header of the closure\n")
+    assert cache.build(source, flags) != first
+
+
+def test_compile_error_is_an_assertion_error_without_absolute_paths(tmp_path: Path):
+    cache = KernelCache(tmp_path / "cache")
+    with pytest.raises(CompileError) as info:
+        cache.build("this is not C++\n", default_flags(repo_root()))
+    assert isinstance(info.value, AssertionError)
+    assert str(tmp_path) not in str(info.value) and str(repo_root()) not in str(info.value)
+    assert "<cache>" in str(info.value)
+
+
+def test_stored_flags_use_the_repo_that_was_passed(tmp_path: Path):
+    other = tmp_path / "elsewhere"
+    other.mkdir()
+    flags = default_flags(other)
+    assert not any(str(other.resolve()) in f for f in stored_flags(flags))
+    assert "-I<repo>/include" in stored_flags(flags)
+
+
+def test_default_flags_reject_unknown_flaws():
+    with pytest.raises(ValueError, match="flaw"):
+        default_flags(repo_root(), flaw="not_a_flaw")
+
+
+def test_forbidden_symbol_is_an_assertion_error():
+    assert issubclass(ForbiddenSymbol, AssertionError)

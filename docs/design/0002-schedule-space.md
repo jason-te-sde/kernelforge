@@ -8,7 +8,7 @@ Status: accepted. Frozen before the first GEMM search experiment (`results/space
 | --- | --- |
 | `mr`, `nr` | 4, 8, 12, 16 each, with `mr*nr/4 + nr/4 + ceil(mr/4) <= 32` |
 | `kc` | 64, 128, 192, 256, 384, 512 |
-| `mc` | 32, 64, 96, 128, 192, 256 (need not be a multiple of `mr`) |
+| `mc` | 32, 64, 96, 128, 192, 256 (used rounded down to a multiple of `mr`, see below) |
 | `nc` | 256, 512, 1024, 2048, 4096 |
 | `outer_order` | the six orders of jc, pc, ic, outermost first |
 | `inner_order` | `jr_ir`, `ir_jr` |
@@ -54,6 +54,13 @@ caller deduplicates, which gives sampling without replacement.
 - Tasks: `rows` splits M into chunks rounded up to a multiple of `mr`, `cols` splits N into
   multiples of `nr`, and `tiles2d` uses a `gr x gc` grid where `gr` is the largest divisor of the
   thread count not above its square root. A task with no work returns at once.
+
+- Block extents: the kernel uses `mc_eff = max(mr, mc - mc % mr)` and
+  `nc_eff = max(nr, nc - nc % nr)`, so a partial tile occurs only at the edge of the matrix, never
+  inside a cache block. A schedule whose `mc` or `nc` is not a multiple of `mr` or `nr` therefore
+  aliases to the rounded value: for example `mr=12, mc=32` and `mr=12, mc=24` build the same
+  kernel with different schedule hashes. The pack buffers and the workspace follow `mc_eff` and
+  `nc_eff`. The generator version stays "1" because no experiment predates this rule.
 
 ## Freezing
 

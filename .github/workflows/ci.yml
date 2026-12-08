@@ -119,6 +119,8 @@ jobs:
         run: ctest --test-dir build/ci --output-on-failure --no-tests=error
 
       - name: Python tests
+        env:
+          KF_BENCH_BIN: ${{ github.workspace }}/build/ci/src/kf-bench
         run: uv run --locked pytest -q
 
   # The C++ tests under AddressSanitizer and UBSan, and the thread pool under ThreadSanitizer.
@@ -174,6 +176,7 @@ jobs:
         os: [macos-15, ubuntu-24.04-arm]
     env:
       KF_SEED: ${{ github.run_number }}
+      KF_BENCH_BIN: ${{ github.workspace }}/build/ci/src/kf-bench
     steps:
       - uses: actions/checkout@v7
 

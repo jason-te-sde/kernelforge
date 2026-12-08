@@ -102,8 +102,15 @@ def _includes() -> str:
     )
 
 
+def block_extents(s: GemmSchedule) -> tuple[int, int]:
+    """The mc and nc the kernel uses: rounded down to a multiple of mr and nr (at least one tile),
+    so that a partial tile only occurs at the edge of the matrix, never inside a block."""
+    return max(s.mr, s.mc - s.mc % s.mr), max(s.nr, s.nc - s.nc % s.nr)
+
+
 def _parameters(s: GemmSchedule) -> str:
     rows, cols = grid(s.partition, s.threads)
+    mc_eff, nc_eff = block_extents(s)
     a_bytes = "round_up(round_up(kMc, kMr) * kKc * kFloat, kAlign)" if s.pack_a else "0"
     b_bytes = "round_up(kKc * round_up(kNc, kNr) * kFloat, kAlign)" if s.pack_b else "0"
     float_size = (
@@ -117,8 +124,8 @@ def _parameters(s: GemmSchedule) -> str:
         constexpr int kPf = {PREFETCH_BITS[s.prefetch]};
         constexpr int64_t kPfDistance = {s.prefetch_distance};
         constexpr int64_t kKc = {s.kc};
-        constexpr int64_t kMc = {s.mc};
-        constexpr int64_t kNc = {s.nc};
+        constexpr int64_t kMc = {mc_eff};
+        constexpr int64_t kNc = {nc_eff};
         constexpr int64_t kThreads = {s.threads};
         constexpr int64_t kGridRows = {rows};
         constexpr int64_t kGridCols = {cols};
@@ -143,7 +150,7 @@ def _schedule_comment(s: GemmSchedule) -> str:
     lines = [
         f"mr={s.mr} nr={s.nr} k_unroll={s.k_unroll} prefetch={s.prefetch}"
         f" distance={s.prefetch_distance}",
-        f"kc={s.kc} mc={s.mc} nc={s.nc} outer={s.outer_order} inner={s.inner_order}",
+        f"kc={s.kc} mc={block_extents(s)[0]} nc={block_extents(s)[1]} outer={s.outer_order} inner={s.inner_order}",
         f"pack_a={_bool(s.pack_a)} pack_b={_bool(s.pack_b)} threads={s.threads}"
         f" partition={s.partition} fuse_epilogue={_bool(s.fuse_epilogue)}",
     ]

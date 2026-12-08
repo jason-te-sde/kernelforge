@@ -80,6 +80,13 @@ def sample_raw(
     """
     _check_kind(kind)
     fixed = dict(fixed or {})
+    for name, value in fixed.items():
+        if name not in VALUE_SETS[kind]:
+            raise ValueError(f"fixed parameter {name!r} is not a parameter of kind {kind!r}")
+        if value not in VALUE_SETS[kind][name]:
+            raise ValueError(
+                f"fixed {name}={value!r} is outside its value set {VALUE_SETS[kind][name]}"
+            )
     for _ in range(_MAX_DRAWS):
         raw: dict[str, object] = {"kind": kind}
         for name, values in VALUE_SETS[kind].items():

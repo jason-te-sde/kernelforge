@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass
 
 from pydantic import ValidationError
 
@@ -39,10 +39,10 @@ class ValidatedSchedule:
     schedule: Schedule
     problem: Problem
     hash: str
-    _token: object = field(default=None, repr=False, compare=False)
+    _token: InitVar[object] = None
 
-    def __post_init__(self) -> None:
-        if self._token is not _TOKEN:
+    def __post_init__(self, _token: object) -> None:
+        if _token is not _TOKEN:
             raise TypeError("ValidatedSchedule is created only by validate_schedule()")
 
 

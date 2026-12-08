@@ -88,7 +88,9 @@ def test_default_flags_are_the_documented_set():
 @pytest.mark.parametrize("flaw", [None, "gemm_drop_k_tail", "partition_overlap"])
 @pytest.mark.parametrize("packing", [(True, True), (False, False), (True, False), (False, True)])
 @pytest.mark.parametrize("fuse", [True, False])
-def test_every_emitted_variant_is_formatted(tmp_path, flaw, packing, fuse):
+def test_every_emitted_variant_is_formatted_and_compiles(
+    tmp_path, kernel_cache, flaw, packing, fuse
+):
     raw = sample_raw(
         "gemm",
         np.random.default_rng(9),
@@ -101,7 +103,10 @@ def test_every_emitted_variant_is_formatted(tmp_path, flaw, packing, fuse):
         },
     )
     path = tmp_path / "kernel.cc"
-    path.write_text(generate(validate_schedule(raw, PROBLEM), flaw=flaw))
+    source = generate(validate_schedule(raw, PROBLEM), flaw=flaw)
+    path.write_text(source)
+    # The variant must also build under the full warning set with -Werror.
+    kernel_cache.build(source, default_flags(repo_root(), flaw=flaw))
     result = subprocess.run(
         [
             "uv",
@@ -118,3 +123,67 @@ def test_every_emitted_variant_is_formatted(tmp_path, flaw, packing, fuse):
         cwd=repo_root(),
     )
     assert result.returncode == 0, result.stderr[:2000]
+
+
+HEADERS = {
+    "jc": "for (int64_t jc =",
+    "pc": "for (int64_t pc =",
+    "ic": "for (int64_t ic =",
+}
+
+
+def run_block_lines(source: str) -> list[str]:
+    lines = source.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("void run_block"))
+    return lines[start:]
+
+
+@pytest.mark.parametrize(
+    "order", ["jc_pc_ic", "jc_ic_pc", "pc_jc_ic", "pc_ic_jc", "ic_jc_pc", "ic_pc_jc"]
+)
+def test_packing_sits_under_the_inner_most_loop_it_depends_on(order):
+    raw = sample_raw("gemm", np.random.default_rng(6), fixed={"outer_order": order})
+    raw.update(pack_a=True, pack_b=True)
+    lines = run_block_lines(generate(validate_schedule(raw, PROBLEM)))
+    position = {
+        name: next(i for i, line in enumerate(lines) if HEADERS[name] in line) for name in HEADERS
+    }
+    assert sorted(position, key=position.get) == order.split("_")
+    pack_a = next(i for i, line in enumerate(lines) if "k::pack_a" in line)
+    pack_b = next(i for i, line in enumerate(lines) if "k::pack_b" in line)
+    depth = {name: d for d, name in enumerate(order.split("_"))}
+    names = order.split("_")
+
+    def under(pack_line: int, a: str, b: str) -> None:
+        inner = max((a, b), key=lambda n: depth[n])
+        deeper = names[depth[inner] + 1 :]
+        assert pack_line > position[inner]
+        assert all(pack_line < position[n] for n in deeper), (order, pack_line)
+
+    under(pack_a, "ic", "pc")
+    under(pack_b, "jc", "pc")
+    macro = next(i for i, line in enumerate(lines) if "macro_kernel(g," in line)
+    assert macro > max(position.values())
+
+
+@pytest.mark.parametrize("inner", ["jr_ir", "ir_jr"])
+def test_parameters_appear_as_scheduled(inner):
+    raw = sample_raw(
+        "gemm",
+        np.random.default_rng(7),
+        fixed={"inner_order": inner, "prefetch": "b", "prefetch_distance": 4, "threads": 6},
+    )
+    source = generate(validate_schedule(raw, PROBLEM))
+    assert "constexpr int kPf = 2;" in source
+    assert "constexpr int64_t kPfDistance = 4;" in source
+    assert "constexpr int64_t kThreads = 6;" in source
+    macro = source[source.index("void macro_kernel") :]
+    first, second = inner.split("_")
+    assert macro.index(f"int64_t {first} =") < macro.index(f"int64_t {second} =")
+
+
+def test_block_extents_are_whole_tiles():
+    raw = sample_raw("gemm", np.random.default_rng(1), fixed={"mr": 12, "nr": 8, "mc": 32})
+    source = generate(validate_schedule(raw, PROBLEM))
+    assert "constexpr int64_t kMc = 24;" in source
+    assert f"constexpr int64_t kNc = {raw['nc'] - raw['nc'] % 8};" in source
