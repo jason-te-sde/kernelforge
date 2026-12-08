@@ -138,10 +138,17 @@ To be filled after the runs, from the measured numbers. Planning estimate before
 of a new kernel, validation, timing), which is 3 to 9 hours of machine time and one to three
 3-hour windows.
 
+Measured on 2026-12-08 (PST), repo commit `7512511`, from the window script's timestamps. The
+estimate column applies the 5 to 15 second planning rate above to each item.
+
 | Item | Estimate | Measured |
 | --- | --- | --- |
-| GEMM random, 10 runs | to be filled | to be filled |
-| GEMM cost, 10 runs | to be filled | to be filled |
-| Fusion pair | to be filled | to be filled |
-| Re-measure queue | to be filled | to be filled |
-| Windows used | to be filled | to be filled |
+| GEMM random, 10 runs | 1.4 to 4.2 h | 2 h 55 min (10.5 s per trial; 897 of 1,000 trials truncated) |
+| GEMM cost, 10 runs | 1.4 to 4.2 h | 1 h 23 min (5.0 s per trial; 183 of 1,000 trials truncated) |
+| Fusion pair | 17 to 50 min | 12.5 min (3.8 s per trial) |
+| Re-measure queue | not estimated | 1 record (on `gemm_mlp`), under 15 s |
+| Windows used | 1 to 3 | 2 chained windows, 02:17 to 06:49, 4 h 32 min in all, including a 1.5 min micro-kernel table |
+
+Random search is twice as slow per trial as cost-model search, even though it truncates more,
+because it draws more slow kernels (213 of its 1,000 trials are single-threaded, against 11) and
+each one still runs three untimed warm-ups and three timed runs before the truncation check.
