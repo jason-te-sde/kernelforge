@@ -2,7 +2,8 @@
 
 Status: accepted. The GEMM space was frozen before the first GEMM search experiment
 (`results/space/gemm.json`); the attention spaces are frozen before the first attention one
-(`results/space/attention.json`, `results/space/attention_unfused.json`).
+(`results/space/attention.json`, `results/space/attention_unfused.json`); the MoE space is frozen
+before the first MoE one (`results/space/moe.json`).
 
 ## Value sets (GEMM)
 
@@ -129,3 +130,69 @@ baseline gets the same tuning effort as one run of the fused kernel's search.
 As for GEMM (rule R8), per kind: each parameter independently and uniformly, over-budget register
 tiles redrawn, canonicalisations applied. A sampled unfused schedule nests its GEMM parameters
 under `gemm`.
+
+## MoE (`moe`)
+
+One kind with its own value set, rules version ("1") and frozen file. The grouped GEMMs take the
+GEMM values and constraints for their blocking; the loop order, packing and prefetch of the GEMM
+space are not parameters here, because the algorithm fixes them (below).
+
+| parameter | values |
+| --- | --- |
+| `mr`, `nr` | 4, 8, 12, 16 each, with the GEMM register budget |
+| `kc` | 64, 128, 192, 256, 384, 512 |
+| `mc` | 32, 64, 96, 128, 192, 256 (used rounded down to a multiple of `mr`) |
+| `nc` | 256, 512, 1024, 2048, 4096 (used rounded down to a multiple of `nr`) |
+| `k_unroll` | 1, 2, 4, 8 |
+| `threads` | 1, 2, 4, 6, 8 |
+| `partition` | `by_expert`, `by_tiles` |
+| `fuse_gating` | on, off |
+| `fuse_gelu` | on, off |
+| `fuse_combine` | on, off |
+
+Canonicalisation: `threads == 1` sets `partition = "by_expert"` (one task walks the same item list
+either way). The space was not adjusted when its generator was finished: the values are the ones
+of spec section 5.3.
+
+Meanings fixed here:
+
+- **Phases.** The kernel runs five phases, each one `parallel_for` over the tasks (a barrier
+  separates them): gating, routing, the two grouped products, and the combine. Unfused variants
+  add a pass each: the logits of an unfused gating are written to the workspace and read back by a
+  second pass that selects the top k; an unfused GELU is a pass over H; an unfused combine is a
+  pass that scales and scatters Y to the slot rows.
+- **Gating** is `logits = x W_gate + bias`, with the k loop in increasing order; the top k by
+  value, ties to the lower expert number; weights `exp(l_s - l_0) / sum_t exp(l_t - l_0)` over
+  the chosen logits, computed in double and rounded once. The entry point instantiates `top_k` of
+  1 to 4 and returns status 3 for any other (and for more than 64 experts or `top_k > experts`).
+- **Routing** is one task: a counting sort of the `(token, slot)` entries by expert, stable by
+  token index. Expert e owns rows `offsets[e] .. offsets[e + 1]` of the grouped matrices.
+- **Items.** A product is cut into items: an `mc x nc` block of one expert's output with the whole
+  K loop inside it (no split-K). `by_expert` gives expert e to task `e mod T`; `by_tiles` lists
+  the items of every expert, expert by expert, and gives each task a contiguous run of `ceil(N/T)`
+  of them. Both operands are always packed, by `pack_a` and `pack_b`, into the task's private
+  slice of the workspace (rule R7); a partial tile uses the packed partial micro-kernel.
+- **Fusions.** `fuse_gelu` applies GELU to each tile of H when its K loop ends, in the cache.
+  `fuse_combine` keeps the item's block of C in the task's workspace, and when the K loop ends it
+  writes `w * row` to row `token * top_k + slot` of the slot buffer, so Y never reaches memory.
+  `fuse_gating` computes a token's logits and its top-k softmax in one pass.
+- **Combine.** `y[t] = slot[t, 0] + slot[t, 1] + ...`, in slot order, whatever the schedule
+  (rule R5). Every output element is computed by one task with an operation order that does not
+  depend on the task count, so `y`, `topk_idx` and `topk_w` are bit-identical for any `threads`
+  and either partition; `tests/py/test_codegen_moe.py` asserts it.
+- **Workspace.** Sections, each rounded up to 128 bytes: the offsets `(E + 1) * 8` bytes, the
+  permutation `T k * 4`, the grouped rows of x `T k d * 4`, H `T k d_ff * 4` and the slot buffer
+  `T k d * 4`; the logits `T E * 4` when the gating is not fused and Y `T k d * 4` when the
+  combine is not; then per task the packed A block (`mc_eff * kc` floats), the packed B block
+  (`kc * nc_eff` floats) and, with `fuse_combine`, the block of C (`mc_eff * nc_eff` floats), each
+  rounded up to 128 bytes; plus 128 bytes of alignment slack.
+- **Flaws.** `moe_drop_overflow_tokens` (in `moe.h`: `route` is given a capacity of
+  `ceil(T k / E)` per expert and drops the rest, whose slot rows are zero) and
+  `topk_unstable_tie` (in `topk.h`: a later expert wins a tie) are the MoE ones; the GELU and
+  `pack_b` flaws of the headers it includes are in its closure too. A generator refuses a flaw its
+  kernel does not contain.
+
+### Sampling
+
+As for GEMM (rule R8): each parameter independently and uniformly, over-budget register tiles
+redrawn, `threads == 1` canonicalised.

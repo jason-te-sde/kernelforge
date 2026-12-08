@@ -103,3 +103,32 @@ trials is in-sample, so its correlation is an upper bound on how well it ranks u
 - **Ignored,** as in GEMM (rule R15): `kv_prefetch`, `k_unroll` beyond the efficiency lookup, and
   anything else that changes neither bytes nor FLOPs. The fused efficiency is the micro-kernel
   table row for the schedule's `mr`, `nr` and `k_unroll` with A unpacked and B packed.
+
+## MoE
+
+`kernelforge.model.traffic_moe` mirrors the MoE kernel. It needs the routing: how many `(token,
+slot)` entries each expert receives (`expert_counts`, summing to `T k`). They come from the fp64
+reference routing of the seeded inputs, read from `kf-ref-dump`'s `topk_idx.npy` by
+`kernelforge.evaluator.routing.moe_expert_counts` and cached, so the model prices the routing the
+kernels are timed on. A MoE prediction without counts raises an error.
+
+- **Products.** For each expert with `c > 0` entries, `gemm_traffic` of a one-task schedule with
+  the blocking of the schedule (packed A and B, loop order `ic_jc_pc`) on `(M, N, K) = (c, d_ff,
+  d)` and `(c, d, d_ff)`: FLOPs, DRAM, L2 and packing. An expert with no entries reads no
+  weights.
+- **Around them.** Gating reads X once, `T d 4` bytes. Every entry's result goes through the slot
+  buffer, written and read back, `2 T k d 4` bytes. Without `fuse_gelu`, H makes a round trip,
+  `2 T k d_ff 4` bytes more; without `fuse_combine`, Y does, `2 T k d 4` bytes more. FLOPs add
+  gating (`2 T d E`) and the GELU (`T k d_ff` times the GELU cost used for the GEMM epilogue).
+  The gather of X rows, the routing arrays, the logits of an unfused gating and the write of y are
+  small against the weights and are not modelled; nor is the smaller L2 share a task has when
+  several run at once.
+- **Imbalance.** Each product is a phase between barriers, so the time is the busiest task's FLOPs
+  in the first plus in the second, over the mean per task: `by_expert` gives expert e to task
+  `e mod T` and `by_tiles` gives each task a contiguous run of `(expert, m block, n block)` items,
+  exactly as the kernel does. A skewed routing (one expert holding half of the entries) costs
+  `by_expert` a factor of about 4 at 8 threads, which `by_tiles` avoids.
+- **Efficiency.** The micro-kernel table row for `mr`, `nr`, `k_unroll` with both operands packed.
+  There are no exponentials in the time (as for the GEMM epilogue).
+- **Ignored,** as in GEMM (rule R15): `fuse_gating` and anything else that changes neither bytes
+  nor FLOPs.
