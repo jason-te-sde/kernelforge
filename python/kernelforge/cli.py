@@ -60,6 +60,11 @@ def build_parser() -> argparse.ArgumentParser:
     space_commands = space.add_subparsers(dest="space_command", required=True)
     freeze = space_commands.add_parser("freeze", help="write results/space/<kind>.json")
     freeze.add_argument("--kind", required=True, choices=sorted(VALUE_SETS))
+    diagnose = load_commands.add_parser(
+        "diagnose",
+        help="print the sampler's load figures next to psutil's whole-machine busy cores",
+    )
+    diagnose.add_argument("--seconds", type=int, default=30)
     return parser
 
 
@@ -76,6 +81,17 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             plot_roofline_ceilings(Hardware.from_dict(result), args.plot)
         print(json.dumps({"wrote": _shown(out), "load_class": result["load_class"]}))
+    elif args.command == "load" and args.load_command == "diagnose":
+        from kernelforge.evaluator import hwchar
+
+        reference = hwchar.WholeMachineReference()
+        source = hwchar.default_cpu_source()
+        print("sample  reference  total  own  other  excess  (cores)")
+        for i, row in enumerate(hwchar.diagnose(source, reference.busy_cores, args.seconds)):
+            print(
+                f"{i:6d}  {row['reference_cores']:9.2f}  {row['total_cores']:5.2f}  "
+                f"{row['own_cores']:3.2f}  {row['other_cores']:5.2f}  {row['excess']:6.2f}"
+            )
     elif args.command == "load":
         from kernelforge.evaluator import hwchar
 

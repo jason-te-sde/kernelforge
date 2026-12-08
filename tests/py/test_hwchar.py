@@ -143,3 +143,19 @@ def test_kf_load_calibrate_writes_the_four_keys(monkeypatch, tmp_path: Path):
         "idle_p95_1s",
         "idle_p95_10s",
     }
+
+
+def test_diagnose_reports_excess_over_the_reference():
+    class Source:
+        def sample(self) -> tuple[float, float, int]:
+            return 300.0, 100.0, 0
+
+    rows = hwchar.diagnose(Source(), lambda: 2.5, seconds=3, sleep=lambda _s: None)
+    assert len(rows) == 3
+    assert rows[0] == {
+        "reference_cores": 2.5,
+        "total_cores": 3.0,
+        "own_cores": 1.0,
+        "other_cores": 2.0,
+        "excess": -0.5,
+    }

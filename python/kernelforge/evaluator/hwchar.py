@@ -188,6 +188,53 @@ def calibrate(
     }
 
 
+class WholeMachineReference:
+    """Whole-machine busy cores over the interval since the previous call, from psutil.
+
+    It is computed as the average busy fraction times the CPU count, which is independent of the
+    per-CPU sum that the sampler uses.
+    """
+
+    def __init__(self) -> None:
+        import psutil
+
+        self._psutil = psutil
+        psutil.cpu_percent(None)
+
+    def busy_cores(self) -> float:
+        return float(self._psutil.cpu_percent(None)) * (self._psutil.cpu_count() or 1) / 100.0
+
+
+def diagnose(
+    source: load.CpuSource,
+    reference: Callable[[], float],
+    seconds: int,
+    period_s: float = 1.0,
+    sleep: Callable[[float], None] = sleep,
+) -> list[dict[str, float]]:
+    """One row per sample: the reference whole-machine busy cores beside the sampler's figures.
+
+    `excess` is other cores minus the reference; it must stay near zero, since the other load
+    cannot exceed what the whole machine is doing.
+    """
+    rows: list[dict[str, float]] = []
+    for _ in range(max(1, seconds)):
+        sleep(period_s)
+        ref = reference()
+        total, own, _swap = source.sample()
+        other = max(0.0, total - own) / 100.0
+        rows.append(
+            {
+                "reference_cores": ref,
+                "total_cores": total / 100.0,
+                "own_cores": own / 100.0,
+                "other_cores": other,
+                "excess": other - ref,
+            }
+        )
+    return rows
+
+
 def calibrate_command(out: Path, seconds: float = 60.0) -> dict[str, Any]:
     result = calibrate(default_cpu_source(), seconds)
     out.parent.mkdir(parents=True, exist_ok=True)

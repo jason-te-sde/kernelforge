@@ -197,3 +197,48 @@ def test_first_tick_probes_even_when_suspended():
     sampler.tick()
     assert len(calls) == 1
     sampler.snapshot()
+
+
+# (total busy %, own busy %) per second, recorded on the M2 with `kf load diagnose`.
+RECORDED = [
+    (189, 1), (174, 1), (129, 1), (143, 1), (292, 1), (423, 0), (361, 1), (385, 0),
+    (133, 1), (114, 1), (175, 2), (168, 1), (176, 1), (88, 1), (166, 1), (137, 0),
+]  # fmt: skip
+
+
+class RecordedSource:
+    def __init__(self) -> None:
+        self.rows = iter(RECORDED)
+
+    def sample(self) -> tuple[float, float, int]:
+        total, own = next(self.rows)
+        return float(total), float(own), 0
+
+
+def test_other_cores_never_exceed_the_whole_machine_busy_cores():
+    sampler = LoadSampler(cpu_source=RecordedSource(), env_probe=fake_env)
+    for _ in RECORDED:
+        sampler.tick()
+    machine_cores = sum(total for total, _own in RECORDED) / len(RECORDED) / 100.0
+    for window in (1.0, 5.0, 10.0, 16.0):
+        assert (
+            sampler.snapshot(window_s=window).other_cpu_cores <= max(t for t, _ in RECORDED) / 100.0
+        )
+    assert sampler.snapshot(window_s=16.0).other_cpu_cores <= machine_cores
+
+
+def test_live_source_agrees_with_an_independent_whole_machine_reading():
+    import time
+
+    import psutil
+
+    from kernelforge.evaluator.load import PsutilCpuSource
+
+    source = PsutilCpuSource()
+    psutil.cpu_percent(None)
+    time.sleep(1.0)
+    reference = psutil.cpu_percent(None) * (psutil.cpu_count() or 1) / 100.0
+    total, own, _swap = source.sample()
+    assert own >= 0.0
+    assert abs(total / 100.0 - reference) < 1.0
+    assert max(0.0, total - own) / 100.0 <= reference + 1.0
