@@ -14,6 +14,10 @@ from kernelforge.schedule.validate import ValidatedSchedule, validate_schedule
 
 TrialStatus = Literal["ok", "invalid", "incorrect", "duplicate", "compile_error", "crash"]
 
+# A method that cannot produce a schedule returns {INVALID_PROPOSAL: <reason>}; the runner logs an
+# `invalid` trial carrying that reason.
+INVALID_PROPOSAL = "__invalid__"
+
 # Redraws allowed while looking for a schedule not yet seen in this run.
 MAX_REDRAWS = 10000
 

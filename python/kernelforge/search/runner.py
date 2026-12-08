@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
@@ -20,11 +21,12 @@ from typing import Any, Protocol
 import numpy as np
 
 from kernelforge import paths
+from kernelforge.agent.client import TransientApiError
 from kernelforge.problems import PRIMARY, problem_id
 from kernelforge.schedule.space import space_hash
 from kernelforge.schedule.validate import ScheduleError, validate_schedule
 from kernelforge.search.budget import Budget
-from kernelforge.search.state import Method, SearchState, Trial, kind_of
+from kernelforge.search.state import INVALID_PROPOSAL, Method, SearchState, Trial, kind_of
 
 # Header fields that identify a run. The others (commit, start time) legitimately differ when a
 # run is resumed in a later window.
@@ -40,6 +42,11 @@ IDENTITY_FIELDS = (
     "space_hash",
     "prompt_hash",
 )
+
+
+# Provider failures a run tolerates; more than this marks it incomplete.
+MAX_API_FAILURES = 5
+_MODEL_ID = re.compile(r"[A-Za-z0-9._-]+")
 
 
 class EvaluatorLike(Protocol):
@@ -78,6 +85,10 @@ def make_run_id(
     if method == "agent":
         if model is None or round_ is None:
             raise ValueError("an agent run id needs a model and a round")
+        if not _MODEL_ID.fullmatch(model):
+            raise ValueError(
+                f"model id {model!r} has characters outside [A-Za-z0-9._-]: it becomes a file name"
+            )
         base = f"agent-{problem_key}-{model}-r{round_}"
     else:
         if seed is None:
@@ -121,6 +132,20 @@ def _append(path: Path, record: Mapping[str, Any]) -> None:
         out.write(line.encode("utf-8"))
         out.flush()
         os.fsync(out.fileno())
+
+
+def mark_log(path: Path, **fields: Any) -> None:
+    """Adds fields to a log's header line (for example `discarded` or `incomplete`).
+
+    The marks are not identity fields, so a marked log still resumes. The file is replaced in one
+    step, so a kill leaves either the old header or the new one.
+    """
+    lines = path.read_bytes().split(b"\n")
+    header = {**json.loads(lines[0]), **fields}
+    lines[0] = json.dumps(header, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    scratch = path.with_name(path.name + ".tmp")
+    scratch.write_bytes(b"\n".join(lines))
+    os.replace(scratch, path)
 
 
 def _trim_partial_line(path: Path) -> None:
@@ -176,6 +201,10 @@ def _evaluate(
     evaluator: EvaluatorLike,
 ) -> Trial:
     meta = dict(getattr(method, "last_meta", {}) or {})
+    if INVALID_PROPOSAL in raw:  # the method gave up: log its reason, not a validator's
+        return Trial(
+            index, raw, "invalid", None, None, None, {**meta, "error": raw[INVALID_PROPOSAL]}
+        )
     try:
         vs = validate_schedule(raw, state.problem)
     except ScheduleError as error:
@@ -193,7 +222,10 @@ def run_search(
 ) -> Path:
     """Runs `method` for the spec's budget, resuming a log that already exists.
 
-    A within-run repeat is logged as `duplicate` and consumes its trial without a measurement.
+    A within-run repeat is logged as `duplicate` and consumes its trial without a measurement. A
+    method that raises TransientApiError consumes no trial: the same index is asked again, the
+    failures are counted in that trial's `api_failures`, and more than MAX_API_FAILURES in one run
+    mark its header `incomplete` and end it.
     PausedOutsideWindow from the evaluator propagates after the last complete trial is logged; a
     later run resumes from there.
     """
@@ -215,12 +247,16 @@ def run_search(
     rng = np.random.default_rng(spec.seed)
     budget = Budget(spec.budget)
 
+    api_failures = 0
     if log_path.exists():
         _trim_partial_line(log_path)
         existing = read_log(log_path)
         _check_header(existing.header, header, log_path)
+        if existing.header.get("incomplete"):
+            return log_path  # more than MAX_API_FAILURES provider failures: it stays incomplete
         if len(existing.trials) > spec.budget:
             raise ValueError(f"{log_path.name}: the log holds more trials than the budget")
+        api_failures = sum(t.meta.get("api_failures", 0) for t in existing.trials)
         for trial, proposed in zip(
             existing.trials, replay(method, state, rng, existing.trials), strict=True
         ):
@@ -233,11 +269,24 @@ def run_search(
     else:
         _append(log_path, header)
 
+    pending = 0  # provider failures at the trial being proposed
     while budget.used < spec.budget:
-        budget.consume()
         index = len(state.trials)
-        raw = method.propose(state, rng)
+        try:
+            raw = method.propose(state, rng)
+        except TransientApiError:
+            # A provider failure is not a proposal: the same trial index is asked again.
+            pending += 1
+            api_failures += 1
+            if api_failures > MAX_API_FAILURES:
+                mark_log(log_path, incomplete=True, api_failures=api_failures)
+                return log_path
+            continue
+        budget.consume()
         trial = _evaluate(index, raw, method, state, evaluator)
+        if pending:
+            trial = replace(trial, meta={**trial.meta, "api_failures": pending})
+            pending = 0
         _append(log_path, trial.to_json())
         state.add(trial)
     return log_path
@@ -248,6 +297,7 @@ __all__ = [
     "RunLog",
     "RunSpec",
     "make_run_id",
+    "mark_log",
     "read_log",
     "replay",
     "run_search",

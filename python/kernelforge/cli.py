@@ -16,6 +16,7 @@ HARDWARE_JSON = "results/hardware/m2.json"
 QUIET_JSON = "results/hardware/quiet.json"
 NOISE_JSON = "results/hardware/noise-check.json"
 MICROKERNEL_JSON = "results/hardware/microkernel.json"
+AGENT_DIR = "results/agent"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -208,6 +209,76 @@ def _model_inputs(root: Path):  # noqa: ANN202
     return hw, load_micro_efficiency(root / MICROKERNEL_JSON, hw)
 
 
+def _make_agent_backend():  # noqa: ANN202
+    """The live backend. The key must be set: nothing is logged before this succeeds."""
+    from kernelforge.agent.client import LiveBackend, MissingApiKey
+
+    backend = LiveBackend()
+    try:
+        backend.require_key()
+    except MissingApiKey as error:
+        raise SystemExit(f"kf search: {error}") from None
+    return backend
+
+
+def _agent_search_command(args: argparse.Namespace) -> int:
+    from kernelforge.agent import prompt
+    from kernelforge.agent.pricing import PRICES
+    from kernelforge.agent.spend import SpendLedger
+    from kernelforge.evaluator.evaluator import PausedOutsideWindow
+    from kernelforge.evaluator.store import MeasurementStore
+    from kernelforge.problems import PRIMARY, problem_id
+    from kernelforge.search.agent_search import run_agent_rounds
+    from kernelforge.search.runner import read_log
+
+    if not args.models:
+        raise SystemExit("kf search: --method agent needs --models (comma-separated model ids)")
+    if args.rounds is None or args.rounds < 1:
+        raise SystemExit("kf search: --method agent needs --rounds (at least 1)")
+    models = [m.strip() for m in args.models.split(",") if m.strip()]
+    for model in models:
+        if model not in PRICES:
+            raise SystemExit(f"kf search: unknown model {model!r}: one of {sorted(PRICES)}")
+    if len(set(models)) != len(models):
+        raise SystemExit("kf search: --models lists a model twice")
+    backend = _make_agent_backend()  # before any log is written
+    root = paths.repo_root()
+    ledger = SpendLedger(root / AGENT_DIR / "spend.jsonl")
+    log_dir = root / "results" / "search" / problem_id(PRIMARY[args.problem])
+    evaluator, sampler = _make_evaluator(MeasurementStore(root), quiet_gate=not args.no_quiet_gate)
+    paused = False
+    produced: list[Path] = []
+    try:
+        produced = run_agent_rounds(
+            models,
+            args.problem,
+            args.rounds,
+            ledger,
+            evaluator,
+            log_dir,
+            backend=backend,
+            experiment=True,
+            hw_summary=prompt.load_hw_summary(root),
+        )
+    except PausedOutsideWindow as error:
+        paused = True
+        print(f"kf search: paused: {error}", file=sys.stderr)
+    finally:
+        sampler.stop()
+    kept = [p for p in produced if not read_log(p).header.get("discarded")]
+    print(
+        json.dumps(
+            {
+                "logs": [_shown(p) for p in produced],
+                "rounds_completed": len(kept) // len(models),
+                "spend_usd": round(ledger.total(), 4),
+                "paused": paused,
+            }
+        )
+    )
+    return 0
+
+
 def _search_command(args: argparse.Namespace) -> int:
     from kernelforge.evaluator.evaluator import PausedOutsideWindow
     from kernelforge.evaluator.store import MeasurementStore
@@ -220,7 +291,7 @@ def _search_command(args: argparse.Namespace) -> int:
     if args.problem not in PRIMARY:
         raise SystemExit(f"kf search: unknown problem {args.problem!r}: one of {sorted(PRIMARY)}")
     if args.method == "agent":
-        raise SystemExit("kf search: --method agent is not available in this build")
+        return _agent_search_command(args)
     if args.seed is None:
         raise SystemExit(f"kf search: --method {args.method} needs --seed")
     problem = PRIMARY[args.problem]

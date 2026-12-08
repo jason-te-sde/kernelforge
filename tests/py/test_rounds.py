@@ -1,0 +1,118 @@
+import json
+
+import pytest
+
+from agent_fakes import GeneratingBackend
+from kernelforge.agent.client import ChatReply
+from kernelforge.agent.pricing import CONSERVATIVE_PER_PROPOSAL, cost_usd
+from kernelforge.agent.spend import SpendLedger
+from kernelforge.search.agent_search import run_agent_rounds, select_followup_model
+from kernelforge.search.runner import make_run_id, read_log
+from search_fakes import FakeEvaluator
+
+MODELS = ["kimi-k3.1-pro", "deepseek-v4-pro-0813", "qwen3.8-max"]
+
+
+def run_ids(model_ids, rounds):
+    return [make_run_id("agent", "gemm", model=m, round_=r) for r in rounds for m in model_ids]
+
+
+def kept(paths):
+    return [p for p in paths if not read_log(p).header.get("discarded")]
+
+
+def test_round_robin_equal_counts(tmp_path):
+    # One round costs 100 calls of each model; the first round is gated by the conservative
+    # estimates ($10.10), so a cap of $12 allows the second round (gated by measured costs) and
+    # refuses the third.
+    ledger = SpendLedger(tmp_path / "agent" / "spend.jsonl", cap_usd=12.0)
+    backend = GeneratingBackend()
+    paths = run_agent_rounds(
+        MODELS, "gemm", 5, ledger, FakeEvaluator(), tmp_path / "logs", backend=backend
+    )
+    assert [p.name for p in paths] == [f"{r}.jsonl" for r in run_ids(MODELS, [1, 2])]
+    assert len(kept(paths)) == 6
+    for model in MODELS:
+        mine = [p for p in kept(paths) if f"-{model}-" in p.name]
+        assert len(mine) == 2
+    assert ledger.total() <= 12.0
+    assert backend.count == 600
+
+
+def interrupted_by_other_spender(tmp_path, cap):
+    """Rounds 1 and 2 pass their gates; during round 3 another consumer spends $6."""
+    ledger = SpendLedger(tmp_path / "agent" / "spend.jsonl", cap_usd=cap)
+
+    def other_spender(count: int) -> None:
+        if count == 650:
+            ledger.charge(
+                ChatReply("t", "other", 1_000_000, 400_000, "kimi-k3.1-pro", "x"), "x", "other"
+            )
+
+    backend = GeneratingBackend(on_call=other_spender)
+    paths = run_agent_rounds(
+        MODELS, "gemm", 5, ledger, FakeEvaluator(), tmp_path / "logs", backend=backend
+    )
+    return ledger, paths
+
+
+def test_a_round_interrupted_by_the_cap_is_discarded_in_every_model(tmp_path):
+    ledger, paths = interrupted_by_other_spender(tmp_path, 20.0)
+    third = [p for p in paths if p.name.endswith("-r3.jsonl")]
+    assert len(third) == 3  # all three logs of the round exist, and all are marked
+    assert all(read_log(p).header["discarded"] is True for p in third)
+    assert len(kept(paths)) == 6
+    assert ledger.total() <= 20.0
+
+
+def test_a_discarded_round_is_not_resumed(tmp_path):
+    interrupted_by_other_spender(tmp_path, 20.0)
+    richer = SpendLedger(tmp_path / "agent" / "spend.jsonl", cap_usd=90.0)
+    with pytest.raises(ValueError, match="discarded"):
+        run_agent_rounds(
+            MODELS,
+            "gemm",
+            5,
+            richer,
+            FakeEvaluator(),
+            tmp_path / "logs",
+            backend=GeneratingBackend(),
+        )
+
+
+def test_the_round_gate_uses_the_conservative_estimate_first(tmp_path):
+    ledger = SpendLedger(tmp_path / "agent" / "spend.jsonl", cap_usd=10.0)
+    backend = GeneratingBackend()
+    paths = run_agent_rounds(
+        MODELS, "gemm", 3, ledger, FakeEvaluator(), tmp_path / "logs", backend=backend
+    )
+    expected = 100 * sum(CONSERVATIVE_PER_PROPOSAL[m] for m in MODELS)
+    assert expected > 10.0 and paths == [] and backend.count == 0
+
+
+def test_transcripts_are_written_beside_the_ledger(tmp_path):
+    ledger = SpendLedger(tmp_path / "agent" / "spend.jsonl", cap_usd=45.0)
+    run_agent_rounds(
+        MODELS[:1],
+        "gemm",
+        1,
+        ledger,
+        FakeEvaluator(),
+        tmp_path / "logs",
+        backend=GeneratingBackend(),
+    )
+    transcript = tmp_path / "agent" / "agent-gemm-kimi-k3.1-pro-r1.jsonl"
+    assert len(transcript.read_text().splitlines()) == 100
+    first = json.loads(transcript.read_text().splitlines()[0])
+    assert first["cost_usd"] == pytest.approx(cost_usd("kimi-k3.1-pro", 2000, 2000))
+
+
+def test_select_followup_model():
+    assert (
+        select_followup_model({"a": [5, 9, 101], "b": [4, 101, 101], "c": [101, 101, 101]}) == "a"
+    )
+    # Equal medians: the cheaper model wins.
+    tie = {"kimi-k3.1-pro": [10, 10, 10], "deepseek-v4-pro-0813": [10, 10, 10]}
+    assert select_followup_model(tie) == "deepseek-v4-pro-0813"
+    with pytest.raises(ValueError, match="no models"):
+        select_followup_model({})

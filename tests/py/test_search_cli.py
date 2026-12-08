@@ -144,3 +144,43 @@ def test_analyze_refuses_an_incomplete_summary(root, monkeypatch, capsys):
     assert cli.main(["analyze", "--problem", "gemm", "--allow-incomplete"]) == 0
     summary = json.loads((root / "results" / "search" / PID / "summary.json").read_text())
     assert summary["complete"] is False
+
+
+AGENT_ARGV = ["search", "--method", "agent", "--problem", "gemm", "--rounds", "1"]
+
+
+def test_agent_search_needs_models_and_rounds(root, monkeypatch):
+    use_evaluator(monkeypatch, FakeEvaluator)
+    with pytest.raises(SystemExit, match="--models"):
+        cli.main(["search", "--method", "agent", "--problem", "gemm", "--rounds", "1"])
+    with pytest.raises(SystemExit, match="--rounds"):
+        cli.main(["search", "--method", "agent", "--problem", "gemm", "--models", "qwen3.8-max"])
+    with pytest.raises(SystemExit, match="unknown model"):
+        cli.main([*AGENT_ARGV, "--models", "gpt-x"])
+
+
+def test_agent_search_without_the_key_fails_before_any_trial(root, monkeypatch):
+    monkeypatch.delenv("DO_MODEL_ACCESS_KEY", raising=False)
+    use_evaluator(monkeypatch, FakeEvaluator)
+    with pytest.raises(SystemExit, match="DO_MODEL_ACCESS_KEY"):
+        cli.main([*AGENT_ARGV, "--models", "qwen3.8-max"])
+    assert not (root / "results" / "search").exists()
+    assert not (root / "results" / "agent").exists()
+
+
+def test_agent_search_runs_rounds_and_writes_logs_and_the_ledger(root, monkeypatch, capsys):
+    from agent_fakes import GeneratingBackend
+
+    use_evaluator(monkeypatch, FakeEvaluator)
+    backend = GeneratingBackend()
+    monkeypatch.setattr(cli, "_make_agent_backend", lambda: backend)
+    assert cli.main([*AGENT_ARGV, "--models", "qwen3.8-max,kimi-k3.1-pro"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["logs"] == [
+        f"results/search/{PID}/agent-gemm-qwen3.8-max-r1.jsonl",
+        f"results/search/{PID}/agent-gemm-kimi-k3.1-pro-r1.jsonl",
+    ]
+    assert out["rounds_completed"] == 1 and out["spend_usd"] > 0 and not out["paused"]
+    assert backend.count == 200
+    assert (root / "results" / "agent" / "spend.jsonl").is_file()
+    assert (root / "results" / "agent" / "agent-gemm-qwen3.8-max-r1.jsonl").is_file()

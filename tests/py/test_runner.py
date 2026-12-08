@@ -165,3 +165,71 @@ def test_runner_refuses_a_method_of_another_kind(tmp_path):
     method.kind = "attention"
     with pytest.raises(ValueError, match="kind"):
         run_search(spec(budget=2), method, FakeEvaluator(), tmp_path)
+
+
+class Flaky:
+    """Raises TransientApiError the given number of times at each trial index."""
+
+    name = "flaky"
+
+    def __init__(self, raws, failures):
+        self.raws = list(raws)
+        self.failures = dict(failures)
+        self.last_meta = {}
+        self.calls = 0
+
+    def propose(self, state, rng):
+        from kernelforge.agent.client import TransientApiError
+
+        self.calls += 1
+        index = len(state.trials)
+        if self.failures.get(index, 0) > 0:
+            self.failures[index] -= 1
+            raise TransientApiError("the provider is overloaded")
+        return self.raws[index]
+
+
+def test_a_transient_api_error_does_not_consume_a_trial(tmp_path):
+    raws = [raw_of(i) for i in range(1, 5)]
+    path = run_search(spec("s", budget=4), Flaky(raws, {1: 2}), FakeEvaluator(), tmp_path)
+    lines = trial_lines(path)
+    assert [t["index"] for t in lines] == [0, 1, 2, 3]
+    assert [t["raw"] for t in lines] == raws
+    assert [t["meta"].get("api_failures") for t in lines] == [None, 2, None, None]
+    assert "incomplete" not in read_log(path).header
+
+
+def test_more_than_five_api_failures_mark_the_run_incomplete(tmp_path):
+    raws = [raw_of(i) for i in range(1, 9)]
+    method = Flaky(raws, {0: 3, 2: 3})  # the sixth failure still keeps the run going: 6 > 5 stops
+    path = run_search(spec("s", budget=8), method, FakeEvaluator(), tmp_path)
+    log = read_log(path)
+    assert [t.index for t in log.trials] == [0, 1]
+    assert log.header["incomplete"] is True
+    assert log.header["api_failures"] == 6
+    calls = method.calls
+    assert run_search(spec("s", budget=8), Flaky(raws, {}), FakeEvaluator(), tmp_path) == path
+    assert len(read_log(path).trials) == 2 and calls == method.calls  # stays incomplete
+
+
+def test_five_api_failures_are_tolerated(tmp_path):
+    raws = [raw_of(i) for i in range(1, 4)]
+    path = run_search(spec("s", budget=3), Flaky(raws, {0: 5}), FakeEvaluator(), tmp_path)
+    log = read_log(path)
+    assert len(log.trials) == 3 and "incomplete" not in log.header
+    assert log.trials[0].meta["api_failures"] == 5
+
+
+def test_an_agent_invalid_marker_logs_the_agents_error(tmp_path):
+    marker = {"__invalid__": "reply is not JSON: expecting value"}
+    path = run_search(spec("s", budget=1), Scripted([marker]), FakeEvaluator(), tmp_path)
+    (line,) = trial_lines(path)
+    assert line["status"] == "invalid"
+    assert line["meta"]["error"] == "reply is not JSON: expecting value"
+
+
+def test_agent_run_ids_refuse_unsafe_model_ids():
+    for bad in ("a/b", "a b", "../x", "m:1", ""):
+        with pytest.raises(ValueError, match="model id"):
+            make_run_id("agent", "gemm", model=bad, round_=1)
+    assert make_run_id("agent", "gemm", model="a.b_c-1", round_=1) == "agent-gemm-a.b_c-1-r1"
