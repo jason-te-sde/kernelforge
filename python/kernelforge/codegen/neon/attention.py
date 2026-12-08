@@ -19,7 +19,7 @@ from __future__ import annotations
 from kernelforge.codegen.neon.common import (
     GENERATOR_VERSIONS,
     block,
-    check_flaw,
+    check_kind_flaw,
     exports,
     indent,
     info_block,
@@ -274,6 +274,10 @@ ENTRY = block(
 )
 
 
+# The flaws that live in softmax.h and break this kernel.
+FLAWS = ("softmax_no_rescale", "causal_off_by_one")
+
+
 def _bool(value: bool) -> str:
     return "true" if value else "false"
 
@@ -319,7 +323,7 @@ def generate_attention(vs: ValidatedSchedule, flaw: str | None = None) -> str:
     The two attention flaws, softmax_no_rescale and causal_off_by_one, live in the kernel
     headers and are switched on by the compiler flag alone, so `flaw` does not change the text.
     """
-    check_flaw(flaw)
+    check_kind_flaw(flaw, FLAWS, "attention")
     s = vs.schedule
     assert isinstance(s, AttentionSchedule)
     banner = [

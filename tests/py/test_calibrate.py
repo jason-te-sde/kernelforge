@@ -91,3 +91,42 @@ def test_the_report_names_every_case(tmp_path: Path):
         "seed": 1,
         "max_abs_err": 1e-7,
     }
+
+
+def fake_bench(monkeypatch, status, max_abs_err):
+    from types import SimpleNamespace
+
+    result = calibrate.BenchResult(
+        status, {"ok": status == "ok", "max_abs_err": max_abs_err}, None, None, 0, None, {}, 0, 1
+    )
+    monkeypatch.setattr(calibrate, "run_bench", lambda *args, **kwargs: result)
+    return SimpleNamespace(build=lambda source, flags: Path("lib.so"))
+
+
+@pytest.mark.parametrize("max_abs_err", [0.0, 3e-7])
+def test_a_non_ok_outcome_fails_the_gross_check_whatever_error_it_reports(
+    monkeypatch, tmp_path, max_abs_err
+):
+    # A non-finite output makes kf-bench stop at the NaN, so the error it reports is only the
+    # largest one before it: 0 when the NaN comes first.
+    cache = fake_bench(monkeypatch, "incorrect", max_abs_err)
+    validate = calibrate._validate_with_bench(Path("bench"), cache, tmp_path, tmp_path)
+    raw = calibrate.calibration_schedule(16, 16, "libm")
+    with pytest.raises(calibrate.GrossCheckFailed, match="incorrect"):
+        validate(raw, AttentionProblem(1, 17, 64, False), 1)
+
+
+def test_an_ok_outcome_returns_its_error(monkeypatch, tmp_path):
+    cache = fake_bench(monkeypatch, "ok", 3e-7)
+    validate = calibrate._validate_with_bench(Path("bench"), cache, tmp_path, tmp_path)
+    raw = calibrate.calibration_schedule(16, 16, "libm")
+    assert validate(raw, AttentionProblem(1, 17, 64, False), 1) == 3e-7
+
+
+def test_the_flaw_measurement_may_see_an_incorrect_outcome(monkeypatch, tmp_path):
+    cache = fake_bench(monkeypatch, "incorrect", 1.04)
+    validate = calibrate._validate_with_bench(
+        Path("bench"), cache, tmp_path, tmp_path, flaw="softmax_no_rescale", strict=False
+    )
+    raw = calibrate.calibration_schedule(16, 16, "libm")
+    assert validate(raw, AttentionProblem(3, 130, 64, False), 1) == 1.04

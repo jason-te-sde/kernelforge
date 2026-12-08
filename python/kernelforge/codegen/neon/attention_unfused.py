@@ -16,7 +16,7 @@ from __future__ import annotations
 from kernelforge.codegen.neon.common import (
     GENERATOR_VERSIONS,
     block,
-    check_flaw,
+    check_kind_flaw,
     exports,
     info_block,
 )
@@ -119,6 +119,11 @@ ENTRY = block(
 )
 
 
+# The one flaw that breaks this kernel: each row is one softmax block, so there is nothing to
+# rescale.
+FLAWS = ("causal_off_by_one",)
+
+
 def _includes_and_products(s: UnfusedAttentionSchedule) -> list[str]:
     scores_schedule = s.gemm.model_copy(update={"pack_a": True, "pack_b": True})
     sections: list[str] = []
@@ -138,7 +143,7 @@ def generate_attention_unfused(vs: ValidatedSchedule, flaw: str | None = None) -
     The one flaw this kernel can carry, causal_off_by_one, lives in softmax.h and is switched on
     by the compiler flag alone, so `flaw` does not change the text.
     """
-    check_flaw(flaw)
+    check_kind_flaw(flaw, FLAWS, "attention_unfused")
     s = vs.schedule
     assert isinstance(s, UnfusedAttentionSchedule)
     banner = [

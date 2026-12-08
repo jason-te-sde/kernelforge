@@ -101,8 +101,8 @@ Meanings fixed here:
   and `pack_b`. A tile that is not whole (a block edge, a head dimension that is not a multiple of
   `nr`) is computed by plain loops from the raw operands, so the packed panels only ever hold whole
   tiles.
-- `kv_prefetch` asks for the first line of every row of the next key and value block while the
-  current block is computed. `k_unroll` is the micro-kernel's.
+- `kv_prefetch` asks for every 128-byte line of the next key and value block (two per row at
+  `d = 64`) while the current block is computed. `k_unroll` is the micro-kernel's.
 - The workspace of one task is `br*bc + br*d + 2*br + 2*bc*d` floats (scores, accumulator, row max
   and sum, packed K and V), rounded up to 128 bytes and not shared with another task (rule R7),
   plus 128 bytes of alignment slack in all.

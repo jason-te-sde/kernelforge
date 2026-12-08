@@ -36,6 +36,16 @@ def check_flaw(flaw: str | None) -> None:
         raise ValueError(f"unknown flaw {flaw!r}: expected one of {', '.join(KNOWN_FLAWS)}")
 
 
+def check_kind_flaw(flaw: str | None, applicable: tuple[str, ...], kind: str) -> None:
+    """Rejects an unknown flaw, and a known one that `kind`'s kernel does not contain: it would
+    leave the kernel correct under a banner that says it is wrong."""
+    check_flaw(flaw)
+    if flaw is not None and flaw not in applicable:
+        raise ValueError(
+            f"flaw {flaw!r} is not in a {kind} kernel: expected one of {', '.join(applicable)}"
+        )
+
+
 def block(text: str) -> str:
     """A static piece of emitted code: dedented, with the surrounding blank lines removed."""
     return textwrap.dedent(text).strip("\n")

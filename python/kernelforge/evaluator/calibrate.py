@@ -112,8 +112,16 @@ def derive_tau(rows: Sequence[dict[str, Any]]) -> float:
 
 
 def _validate_with_bench(
-    exe: Path, cache: KernelCache, tolerances: Path, reference_cache: Path, flaw: str | None = None
+    exe: Path,
+    cache: KernelCache,
+    tolerances: Path,
+    reference_cache: Path,
+    flaw: str | None = None,
+    strict: bool = True,
 ) -> Validate:
+    """A validator of one case. `strict` makes any outcome but `ok` a gross-check failure: a
+    kernel that outputs NaN or inf stops kf-bench at the first bad element, so the error it
+    reports (0 when that is element 0) says nothing. The flaw measurement is not strict."""
     flags = default_flags(repo_root(), flaw=flaw)
 
     def validate(raw: dict[str, Any], problem: AttentionProblem, seed: int) -> float:
@@ -133,6 +141,11 @@ def _validate_with_bench(
         if isinstance(outcome, BenchCrash):
             raise RuntimeError(f"kf-bench failed on {problem_id(problem)}: {outcome.stderr_tail}")
         assert isinstance(outcome, BenchResult)
+        if strict and outcome.status != "ok":
+            raise GrossCheckFailed(
+                f"{problem_id(problem)} seed {seed} with {raw['exp_impl']} exp: status "
+                f"{outcome.status}, {outcome.verdict.get('reason')}"
+            )
         # An `incorrect` verdict still carries the error of the shape that failed.
         return float(outcome.verdict["max_abs_err"])
 
@@ -161,7 +174,9 @@ def calibrate_attention(out: Path | None = None) -> dict[str, Any]:
             flaw_errors = {}
             for flaw, causal in FLAWS.items():
                 problem = AttentionProblem(*FLAW_SHAPE, PRIMARY["attention"].head_dim, causal)  # type: ignore[union-attr]
-                validate = _validate_with_bench(exe, cache, tolerances, reference_cache, flaw)
+                validate = _validate_with_bench(
+                    exe, cache, tolerances, reference_cache, flaw, strict=False
+                )
                 flaw_errors[flaw] = validate(
                     calibration_schedule(16, 16, "libm"), problem, SEEDS[0]
                 )

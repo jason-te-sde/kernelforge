@@ -126,12 +126,15 @@ def code_of(source):
     return [line for line in source.splitlines() if not line.startswith("//")]
 
 
-@pytest.mark.parametrize("raw", [FUSED, UNFUSED])
-def test_the_two_attention_flaws_change_only_the_banner_of_the_source(raw):
-    # Both flaws live in softmax.h and are switched on by the compiler flag.
+@pytest.mark.parametrize(
+    ("raw", "flaws"),
+    [(FUSED, ("softmax_no_rescale", "causal_off_by_one")), (UNFUSED, ("causal_off_by_one",))],
+)
+def test_the_attention_flaws_change_only_the_banner_of_the_source(raw, flaws):
+    # The flaws live in softmax.h and are switched on by the compiler flag.
     vs = validated(raw)
     plain = generate(vs)
-    for flaw in ("softmax_no_rescale", "causal_off_by_one"):
+    for flaw in flaws:
         flawed = generate(vs, flaw=flaw)
         assert f"DELIBERATE FLAW: {flaw}" in flawed
         assert code_of(flawed) == code_of(plain)
@@ -241,3 +244,20 @@ def test_flaw_causal_off_by_one_is_caught_in_the_unfused_kernel(bench_exe, build
     lib = build_kernel(UNFUSED, CAUSAL_TARGET, flaw="causal_off_by_one")
     flawed = bench(bench_exe, lib, CAUSAL_TARGET, tmp_path)
     assert isinstance(flawed, BenchResult) and flawed.status == "incorrect", flawed
+
+
+GEMM_FLAWS = ["gemm_drop_k_tail", "gemm_edge_tile_skip", "pack_b_stride_slip", "partition_overlap"]
+OTHER_FLAWS = ["gelu_wrong_constant", "moe_drop_overflow_tokens", "topk_unstable_tie"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "flaw"),
+    [(FUSED, flaw) for flaw in [*GEMM_FLAWS, *OTHER_FLAWS]]
+    # The unfused softmax pass sees each row in one block, so the rescale flaw changes nothing
+    # there: it is not one of that kernel's flaws.
+    + [(UNFUSED, flaw) for flaw in [*GEMM_FLAWS, *OTHER_FLAWS, "softmax_no_rescale"]],
+)
+def test_a_flaw_the_kind_does_not_contain_is_refused(raw, flaw):
+    # Otherwise the kernel would be correct and still carry a DELIBERATE FLAW banner.
+    with pytest.raises(ValueError, match=flaw):
+        generate(validated(raw), flaw=flaw)
