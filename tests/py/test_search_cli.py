@@ -184,3 +184,26 @@ def test_agent_search_runs_rounds_and_writes_logs_and_the_ledger(root, monkeypat
     assert backend.count == 200
     assert (root / "results" / "agent" / "spend.jsonl").is_file()
     assert (root / "results" / "agent" / "agent-gemm-qwen3.8-max-r1.jsonl").is_file()
+
+
+def test_agent_search_reports_rounds_completed_after_a_pause(root, monkeypatch, capsys):
+    from agent_fakes import GeneratingBackend
+
+    class Pausing(FakeEvaluator):
+        def evaluate(self, vs, **kw):
+            if len(self.calls) == 130:
+                raise PausedOutsideWindow("busy")
+            return super().evaluate(vs, **kw)
+
+    backend = GeneratingBackend()
+    monkeypatch.setattr(cli, "_make_agent_backend", lambda: backend)
+    argv = [*AGENT_ARGV[:-1], "2", "--models", "qwen3.8-max"]
+    use_evaluator(monkeypatch, Pausing)
+    assert cli.main(argv) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["paused"] is True and out["rounds_completed"] == 1
+    use_evaluator(monkeypatch, FakeEvaluator)
+    assert cli.main(argv) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["paused"] is False and out["rounds_completed"] == 2
+    assert len(out["logs"]) == 2

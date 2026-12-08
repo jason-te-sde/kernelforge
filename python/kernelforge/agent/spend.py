@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
-import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from kernelforge.agent.client import ChatReply
 from kernelforge.agent.pricing import CONSERVATIVE_PER_PROPOSAL, cost_usd
+from kernelforge.jsonl import append_line
 
 CAP_USD = 45.0
 MEASURED_AFTER = 50  # proposals of a model needed before its measured cost replaces the assumption
@@ -18,16 +18,6 @@ SAFETY = 1.1
 
 class SpendCapReached(RuntimeError):
     """The next call could take the total past the cap."""
-
-
-def append_line(path: Path, record: dict[str, Any]) -> None:
-    """Appends one JSON line and flushes it to disk, so a killed process leaves whole lines."""
-    line = json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "ab") as out:
-        out.write(line.encode("utf-8"))
-        out.flush()
-        os.fsync(out.fileno())
 
 
 def read_lines(path: Path) -> list[dict[str, Any]]:
@@ -48,15 +38,16 @@ class SpendLedger:
     def _records(self) -> list[dict[str, Any]]:
         return read_lines(self.path)
 
+    def has_charged(self, response_id: str) -> bool:
+        return any(r["response_id"] == response_id for r in self._records())
+
     def total(self) -> float:
         return sum(r["cost_usd"] for r in self._records())
 
     def charge(self, reply: ChatReply, run_id: str, purpose: str) -> float:
         """Records the cost of `reply` and returns it, or returns 0.0 for a reply already charged
         (the same `response_id`), which is what lets a resumed run re-read its transcript."""
-        if reply.response_id and any(
-            r["response_id"] == reply.response_id for r in self._records()
-        ):
+        if reply.response_id and self.has_charged(reply.response_id):
             return 0.0
         cost = cost_usd(reply.model, reply.prompt_tokens, reply.completion_tokens)
         append_line(

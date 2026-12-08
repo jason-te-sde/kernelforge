@@ -55,3 +55,13 @@ def test_parse_reply_rejects_wrong_types_and_broken_json():
         parse_reply(json.dumps({**BODY, "rationale": 3}))
     with pytest.raises(ReplyFormatError, match="JSON"):
         parse_reply('{"schedule": {')
+
+
+def test_parse_reply_allows_braces_in_trailing_prose():
+    text = f"{TEXT}\nThe {{kc}} block size matters most, and {{ this }} is just prose."
+    assert parse_reply(text).rationale == "wide tiles"
+
+
+def test_parse_reply_rejects_a_second_object_after_brace_prose():
+    with pytest.raises(ReplyFormatError, match="more than one"):
+        parse_reply(f"{TEXT}\nsee {{kc}} and then {TEXT}")

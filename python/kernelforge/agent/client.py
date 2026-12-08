@@ -121,7 +121,9 @@ class LiveBackend:
                 if response.status_code == 200:
                     return self._reply(response, model)
                 if response.status_code != 429 and response.status_code < 500:
-                    raise ApiError(f"HTTP {response.status_code}: {response.text[:200]}")
+                    raise ApiError(
+                        f"HTTP {response.status_code}: {response.text.replace(key, '***')[:200]}"
+                    )
                 failure = f"HTTP {response.status_code}"
             delay = float(2**attempt)
             if attempt == self.max_retries or waited + delay > self.max_wait_s:
@@ -139,9 +141,13 @@ class LiveBackend:
             choice = data["choices"][0]["message"]
             usage = data["usage"]
             created = datetime.fromtimestamp(int(data["created"]), UTC)
+            response_id = data.get("id")
+            if not isinstance(response_id, str) or not response_id:
+                # The ledger refuses to charge an id twice, so every reply needs its own.
+                raise ApiError("HTTP 200 without a usable response id")
             return ChatReply(
                 text=choice.get("content") or "",
-                response_id=str(data["id"]),
+                response_id=response_id,
                 prompt_tokens=int(usage["prompt_tokens"]),
                 completion_tokens=int(usage["completion_tokens"]),
                 model=model,  # the id the call was priced under, whatever alias the API echoes

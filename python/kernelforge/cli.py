@@ -228,8 +228,7 @@ def _agent_search_command(args: argparse.Namespace) -> int:
     from kernelforge.evaluator.evaluator import PausedOutsideWindow
     from kernelforge.evaluator.store import MeasurementStore
     from kernelforge.problems import PRIMARY, problem_id
-    from kernelforge.search.agent_search import run_agent_rounds
-    from kernelforge.search.runner import read_log
+    from kernelforge.search.agent_search import completed_rounds, run_agent_rounds
 
     if not args.models:
         raise SystemExit("kf search: --method agent needs --models (comma-separated model ids)")
@@ -245,7 +244,8 @@ def _agent_search_command(args: argparse.Namespace) -> int:
     root = paths.repo_root()
     ledger = SpendLedger(root / AGENT_DIR / "spend.jsonl")
     log_dir = root / "results" / "search" / problem_id(PRIMARY[args.problem])
-    evaluator, sampler = _make_evaluator(MeasurementStore(root), quiet_gate=not args.no_quiet_gate)
+    store = MeasurementStore(root)
+    evaluator, sampler = _make_evaluator(store, quiet_gate=not args.no_quiet_gate)
     paused = False
     produced: list[Path] = []
     try:
@@ -259,18 +259,18 @@ def _agent_search_command(args: argparse.Namespace) -> int:
             backend=backend,
             experiment=True,
             hw_summary=prompt.load_hw_summary(root),
+            store=store,
         )
     except PausedOutsideWindow as error:
         paused = True
         print(f"kf search: paused: {error}", file=sys.stderr)
     finally:
         sampler.stop()
-    kept = [p for p in produced if not read_log(p).header.get("discarded")]
     print(
         json.dumps(
             {
-                "logs": [_shown(p) for p in produced],
-                "rounds_completed": len(kept) // len(models),
+                "logs": [_shown(p) for p in produced if p.is_file()],
+                "rounds_completed": completed_rounds(models, args.problem, args.rounds, log_dir),
                 "spend_usd": round(ledger.total(), 4),
                 "paused": paused,
             }

@@ -6,7 +6,12 @@ from agent_fakes import GeneratingBackend
 from kernelforge.agent.client import ChatReply
 from kernelforge.agent.pricing import CONSERVATIVE_PER_PROPOSAL, cost_usd
 from kernelforge.agent.spend import SpendLedger
-from kernelforge.search.agent_search import run_agent_rounds, select_followup_model
+from kernelforge.evaluator.evaluator import PausedOutsideWindow
+from kernelforge.search.agent_search import (
+    completed_rounds,
+    run_agent_rounds,
+    select_followup_model,
+)
 from kernelforge.search.runner import make_run_id, read_log
 from search_fakes import FakeEvaluator
 
@@ -116,3 +121,81 @@ def test_select_followup_model():
     assert select_followup_model(tie) == "deepseek-v4-pro-0813"
     with pytest.raises(ValueError, match="no models"):
         select_followup_model({})
+
+
+class PausingEvaluator(FakeEvaluator):
+    """Raises PausedOutsideWindow on its n-th evaluation, once."""
+
+    def __init__(self, at: int):
+        super().__init__()
+        self.at = at
+        self.fired = False
+
+    def evaluate(self, vs, **kw):
+        if len(self.calls) == self.at and not self.fired:
+            self.fired = True
+            raise PausedOutsideWindow("window closed")
+        return super().evaluate(vs, **kw)
+
+
+def test_resume_does_not_regate_finished_rounds_and_discards_a_refused_started_round(tmp_path):
+    ledger_path = tmp_path / "agent" / "spend.jsonl"
+    backend = GeneratingBackend()
+    evaluator = PausingEvaluator(350)  # round 1 is 300 evaluations; pause 50 trials into round 2
+    with pytest.raises(PausedOutsideWindow):
+        run_agent_rounds(
+            MODELS,
+            "gemm",
+            2,
+            SpendLedger(ledger_path, cap_usd=45.0),
+            evaluator,
+            tmp_path / "logs",
+            backend=backend,
+        )
+    spent = SpendLedger(ledger_path).total()
+    # Headroom for a couple of calls, not for the rest of round 2 (and far below a full round).
+    tight = SpendLedger(ledger_path, cap_usd=spent + 0.5)
+    calls_before = backend.count
+    paths = run_agent_rounds(
+        MODELS, "gemm", 2, tight, evaluator, tmp_path / "logs", backend=backend
+    )
+    assert backend.count == calls_before  # refused at the gate: no call was made
+    names = [p.name for p in paths]
+    assert names[:3] == [f"{r}.jsonl" for r in run_ids(MODELS, [1])]
+    discarded = [p for p in paths if read_log(p).header.get("discarded")]
+    assert [p.name for p in discarded] == ["agent-gemm-kimi-k3.1-pro-r2.jsonl"]
+    assert len(kept(paths)) == 3  # every model has exactly one non-discarded run
+
+
+def test_resume_gates_only_the_remaining_trials(tmp_path):
+    ledger_path = tmp_path / "agent" / "spend.jsonl"
+    backend = GeneratingBackend()
+    evaluator = PausingEvaluator(350)
+    with pytest.raises(PausedOutsideWindow):
+        run_agent_rounds(
+            MODELS,
+            "gemm",
+            2,
+            SpendLedger(ledger_path),
+            evaluator,
+            tmp_path / "logs",
+            backend=backend,
+        )
+    spent = SpendLedger(ledger_path).total()
+    # The rest of round 2 is estimated at 4.24 and a whole round at 5.56: $5 of headroom allows
+    # the first and refuses the second.
+    roomy = SpendLedger(ledger_path, cap_usd=spent + 5.0)
+    paths = run_agent_rounds(
+        MODELS, "gemm", 2, roomy, evaluator, tmp_path / "logs", backend=backend
+    )
+    assert len(kept(paths)) == 6
+
+
+def test_completed_rounds_counts_only_finished_undiscarded_rounds(tmp_path):
+    ledger = SpendLedger(tmp_path / "agent" / "spend.jsonl")
+    evaluator = PausingEvaluator(350)
+    with pytest.raises(PausedOutsideWindow):
+        run_agent_rounds(
+            MODELS, "gemm", 2, ledger, evaluator, tmp_path / "logs", backend=GeneratingBackend()
+        )
+    assert completed_rounds(MODELS, "gemm", 2, tmp_path / "logs") == 1

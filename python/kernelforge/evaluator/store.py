@@ -152,6 +152,14 @@ class MeasurementStore:
                 found.append(effective)
         return found
 
+    def by_record_id(self, problem_id: str, record_id: str) -> MeasurementRecord | None:
+        """The record with this id, whether or not it is the effective one of its key."""
+        for slot in self._load(problem_id).values():
+            for rec in slot:
+                if rec is not None and rec.record_id == record_id:
+                    return rec
+        return None
+
     def append(self, rec: MeasurementRecord) -> None:
         """Adds a record. Raises DirtyTreeError for a headline record on a dirty tree, and
         AbsolutePathError when the record holds an absolute home path."""

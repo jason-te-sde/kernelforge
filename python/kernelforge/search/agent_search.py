@@ -23,11 +23,12 @@ from kernelforge.agent.pricing import CONSERVATIVE_PER_PROPOSAL, cost_usd
 from kernelforge.agent.spend import (
     SpendCapReached,
     SpendLedger,
-    append_line,
     per_call_estimate,
     read_lines,
 )
-from kernelforge.problems import PRIMARY
+from kernelforge.evaluator.store import MeasurementStore
+from kernelforge.jsonl import append_line
+from kernelforge.problems import PRIMARY, problem_id
 from kernelforge.schedule.validate import ScheduleError, validate_schedule
 from kernelforge.search.runner import RunSpec, make_run_id, mark_log, read_log, run_search
 from kernelforge.search.state import INVALID_PROPOSAL, SearchState
@@ -37,6 +38,15 @@ BUDGET = 100  # trials per run (pre-registered)
 
 class ExperimentRequiresLiveModel(ValueError):
     """An experiment run was given a replay backend: its numbers would not be the model's."""
+
+
+class DuplicateResponseId(AssertionError):
+    """The backend returned a response id the ledger has already charged.
+
+    The ledger charges each id once, so an id seen twice on the live path would be free and the
+    spend cap would stop meaning anything. Either the provider reuses ids or something is wrong
+    with the backend; both are stopped here.
+    """
 
 
 class AgentProposer:
@@ -62,6 +72,7 @@ class AgentProposer:
         kind: str = "gemm",
         hw_summary: dict[str, Any] | None = None,
         transcript_dir: Path | str | None = None,
+        store: MeasurementStore | None = None,
     ) -> None:
         if experiment and isinstance(backend, ReplayBackend):
             raise ExperimentRequiresLiveModel(
@@ -78,25 +89,22 @@ class AgentProposer:
         self.schema = prompt.schedule_schema(kind)
         self.prompt_hash = prompt.prompt_hash()
         self.transcript = Path(transcript_dir or ledger.path.parent) / f"{run_id}.jsonl"
+        self.store = store
         self.last_meta: dict[str, Any] = {}
 
     def _recorded(self, index: int) -> dict[int, dict[str, Any]]:
         return {r["attempt"]: r for r in read_lines(self.transcript) if r.get("trial") == index}
 
     def _best_profile(self, state: SearchState) -> dict[str, Any] | None:
-        from kernelforge.model.hardware import Hardware
-
         measured = [t for t in state.trials if t.status == "ok" and t.median_ns is not None]
         if not measured:
             return None
         best = min(measured, key=lambda t: (t.median_ns, t.index))
-        profile = prompt.trial_profile(state.problem, Hardware.from_dict(self.hw_summary), best)
-        return {
-            "index": best.index,
-            "schedule": best.raw,
-            "median_ns": best.median_ns,
-            **(profile or {}),
-        }
+        timing = None
+        if self.store is not None and best.record_id is not None:
+            record = self.store.by_record_id(problem_id(state.problem), best.record_id)
+            timing = record.timing if record is not None else None
+        return prompt.best_profile(state.problem, self.hw_summary, best, timing)
 
     def _exchange(
         self, index: int, attempt: int, messages: list[dict], recorded: dict[int, dict]
@@ -124,6 +132,11 @@ class AgentProposer:
             return reply
         self.ledger.ensure_headroom(per_call_estimate(self.model, self.ledger))
         reply = self.backend.complete(messages, model=self.model)
+        if self.ledger.has_charged(reply.response_id):
+            raise DuplicateResponseId(
+                f"{self.run_id}: the backend returned response id {reply.response_id!r}, which "
+                "the ledger has already charged"
+            )
         append_line(
             self.transcript,
             {
@@ -165,12 +178,7 @@ class AgentProposer:
                 messages = [
                     *messages,
                     {"role": "assistant", "content": reply.text},
-                    {
-                        "role": "user",
-                        "content": f"That reply was rejected: {error}\n"
-                        "Reply again with exactly one JSON object with the keys schedule, "
-                        "rationale and expected_effect.",
-                    },
+                    {"role": "user", "content": prompt.reask_message(error)},
                 ]
                 continue
             self.last_meta = self._meta(replies, parsed.rationale, parsed.expected_effect)
@@ -191,6 +199,31 @@ class AgentProposer:
         }
 
 
+def _finished(path: Path) -> bool:
+    """A run that needs no more trials: its budget is spent, or it ended as incomplete."""
+    if not path.is_file():
+        return False
+    log = read_log(path)
+    return len(log.trials) >= BUDGET or bool(log.header.get("incomplete"))
+
+
+def completed_rounds(
+    models: Sequence[str], problem_key: str, rounds: int, log_dir: Path | str
+) -> int:
+    """How many rounds, counted from round 1, have a finished run that is not discarded for every
+    model."""
+    done = 0
+    for round_ in range(1, rounds + 1):
+        logs = [
+            Path(log_dir) / f"{make_run_id('agent', problem_key, model=m, round_=round_)}.jsonl"
+            for m in models
+        ]
+        if not all(_finished(p) and not read_log(p).header.get("discarded") for p in logs):
+            break
+        done += 1
+    return done
+
+
 def run_agent_rounds(
     models: Sequence[str],
     problem_key: str,
@@ -202,31 +235,58 @@ def run_agent_rounds(
     backend: ChatBackend,
     experiment: bool = True,
     hw_summary: dict[str, Any] | None = None,
+    store: MeasurementStore | None = None,
 ) -> list[Path]:
     """Round r runs run r of every model, in the order given, so the models stay level.
 
-    Before a round, the ledger must have headroom for 100 proposals of every model; otherwise the
-    function stops and returns the logs written so far. A round that the cap interrupts is marked
-    `discarded` in the header of each of its logs, so that every model keeps the same number of
-    runs and the discarded runs stay out of the verdict. The returned paths include them.
+    A round that is already finished is skipped. Before the others, the ledger must have headroom
+    for the trials that remain in the round (100 per model, less what is already logged);
+    otherwise the function stops and returns the logs so far. If the round had already started,
+    its logs are marked `discarded`, as they are when the cap interrupts the round: every model
+    keeps the same number of runs, and the discarded runs stay out of the verdict. The returned
+    paths include the finished, the discarded and the unfinished logs.
     """
     if problem_key not in PRIMARY:
         raise ValueError(f"unknown problem {problem_key!r}: one of {sorted(PRIMARY)}")
     hw_summary = hw_summary or prompt.load_hw_summary(paths.repo_root())
     produced: list[Path] = []
+
+    def discard(round_paths: list[Path]) -> None:
+        for path in round_paths:
+            if path.is_file():
+                mark_log(path, discarded=True, discard_reason="spend cap reached")
+        produced.extend(p for p in round_paths if p.is_file() and p not in produced)
+
     for round_ in range(1, rounds + 1):
         ids = [make_run_id("agent", problem_key, model=m, round_=round_) for m in models]
-        for run_id in ids:
-            existing = Path(log_dir) / f"{run_id}.jsonl"
-            if existing.is_file() and read_log(existing).header.get("discarded"):
-                raise ValueError(f"{existing.name} is a discarded run: move it aside to run again")
+        logs = [Path(log_dir) / f"{run_id}.jsonl" for run_id in ids]
+        for path in logs:
+            if path.is_file() and read_log(path).header.get("discarded"):
+                raise ValueError(
+                    f"{path.name} is a discarded run: remove it (its transcript stays in "
+                    "results/agent) to run the round again"
+                )
+        if all(_finished(p) for p in logs):
+            produced.extend(logs)
+            continue
+        remaining = [
+            0 if _finished(p) else BUDGET - (len(read_log(p).trials) if p.is_file() else 0)
+            for p in logs
+        ]
         try:
-            ledger.ensure_headroom(sum(per_call_estimate(m, ledger) * BUDGET for m in models))
+            ledger.ensure_headroom(
+                sum(
+                    per_call_estimate(m, ledger) * n for m, n in zip(models, remaining, strict=True)
+                )
+            )
         except SpendCapReached:
+            discard(logs)
             break
-        round_paths: list[Path] = []
         try:
-            for model, run_id in zip(models, ids, strict=True):
+            for model, run_id, path in zip(models, ids, logs, strict=True):
+                if _finished(path):
+                    produced.append(path)
+                    continue
                 method = AgentProposer(
                     backend,
                     model,
@@ -234,19 +294,13 @@ def run_agent_rounds(
                     run_id,
                     experiment=experiment,
                     hw_summary=hw_summary,
+                    store=store,
                 )
                 spec = RunSpec(run_id, "agent", problem_key, None, model, BUDGET)
-                round_paths.append(run_search(spec, method, evaluator, log_dir))
+                produced.append(run_search(spec, method, evaluator, log_dir))
         except SpendCapReached:
-            for run_id in ids:
-                path = Path(log_dir) / f"{run_id}.jsonl"
-                if path.is_file():
-                    mark_log(path, discarded=True, discard_reason="spend cap reached")
-                    if path not in round_paths:
-                        round_paths.append(path)
-            produced.extend(round_paths)
+            discard(logs)
             break
-        produced.extend(round_paths)
     return produced
 
 

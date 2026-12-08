@@ -175,3 +175,73 @@ def test_spend_cap_stops_the_proposer_before_any_call(tmp_path):
     with pytest.raises(SpendCapReached):
         method.propose(*_fresh_state())
     assert backend.calls == []
+
+
+def test_a_live_reply_with_an_id_already_charged_is_refused(tmp_path):
+    from kernelforge.search.agent_search import DuplicateResponseId
+
+    backend = ScriptedBackend([reply_text(1), reply_text(2)])  # ids resp-0, resp-1
+    method = proposer(backend, tmp_path)
+    method.propose(*_fresh_state())
+    backend.script = [reply_text(3)]
+    backend.calls.clear()  # the next reply is resp-0 again
+    with pytest.raises(AssertionError) as caught:
+        method.propose(*_fresh_state_at(1))
+    assert isinstance(caught.value, DuplicateResponseId)
+    assert method.ledger.total() == pytest.approx(cost_usd(MODEL, 1000, 500))  # never charged twice
+
+
+def _fresh_state_at(n):
+    state, rng = _fresh_state()
+    from kernelforge.search.state import Trial
+
+    for i in range(n):
+        state.add(Trial(i, None, "invalid", None, None, None, {}))
+    return state, rng
+
+
+def test_a_transcript_append_after_a_cut_off_line_keeps_it_readable(tmp_path):
+    first = proposer(ScriptedBackend([reply_text(1)], prefix="a"), tmp_path)
+    first.propose(*_fresh_state())
+    path = tmp_path / f"{RUN_ID}.jsonl"
+    with open(path, "ab") as out:
+        out.write(b'{"run_id": "cut')
+    proposer(ScriptedBackend([reply_text(2)], prefix="b"), tmp_path).propose(*_fresh_state_at(1))
+    assert [line["trial"] for line in transcript(tmp_path)] == [0, 1]
+
+
+def test_the_best_profile_reports_timing_from_the_store(tmp_path):
+    import dataclasses
+
+    import numpy as np
+
+    from kernelforge.evaluator.store import MeasurementStore
+    from kernelforge.problems import PRIMARY, problem_id
+    from kernelforge.schedule.space import sample_raw
+    from kernelforge.schedule.validate import validate_schedule
+    from kernelforge.search.state import SearchState, Trial
+    from search_fakes import record
+
+    raw = sample_raw("gemm", np.random.default_rng(3))
+    vs = validate_schedule(raw, PRIMARY["gemm"])
+    rec = record(problem_id(PRIMARY["gemm"]), vs.hash, 5_000_000)
+    timing = {
+        "median_ns": 5_000_000,
+        "min_ns": 4_800_000,
+        "p25_ns": 4_900_000,
+        "p75_ns": 5_300_000,
+        "cv": 0.0421,
+        "truncated": False,
+    }
+    store = MeasurementStore(tmp_path / "repo")
+    store.append(dataclasses.replace(rec, timing=timing))
+    state = SearchState(PRIMARY["gemm"])
+    state.add(Trial(0, raw, "ok", vs.hash, 5_000_000, rec.record_id, {}))
+    backend = ScriptedBackend([reply_text(1)])
+    method = AgentProposer(
+        backend, MODEL, SpendLedger(tmp_path / "spend.jsonl"), RUN_ID, experiment=True, store=store
+    )
+    method.propose(state, np.random.default_rng(0))
+    text = backend.calls[0][1]["content"]
+    for field in ('"min_ns": 4800000', '"iqr_ns"', '"cv": 0.0421', '"gb_per_s"', '"pct_neon_peak"'):
+        assert field in text

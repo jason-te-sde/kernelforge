@@ -70,8 +70,89 @@ def test_prompt_hash_depends_on_template_and_version(monkeypatch):
     assert prompt.prompt_hash() != first
 
 
-def test_schema_lists_every_parameter_of_the_space():
-    from kernelforge.schedule.space import VALUE_SETS
+def test_every_model_facing_text_is_in_the_hashed_template(monkeypatch):
+    """Changing any block of the template changes the hash, and the blocks hold the strings the
+    code used to hold: problem sentence, constraints, empty history and best, the re-ask."""
+    template = prompt._template()
+    names = prompt.block_names()
+    for needed in ("system", "user", "problem", "constraints", "no_history", "no_best", "reask"):
+        assert needed in names
+    base = prompt.prompt_hash()
+    for name in names:
+        marker = f"<!-- block: {name} -->"
+        assert marker in template
+        monkeypatch.setattr(prompt, "_template", lambda m=marker: template.replace(m, m + "\nX"))
+        assert prompt.prompt_hash() != base, name
 
-    schema = prompt.schedule_schema("gemm")
-    assert set(schema["parameters"]) == set(VALUE_SETS["gemm"])
+
+def test_the_history_settings_are_in_the_hash(monkeypatch):
+    base = prompt.prompt_hash()
+    for name, value in (("BEST_SHOWN", 4), ("RECENT_SHOWN", 14), ("ERROR_CHARS", 200)):
+        monkeypatch.setattr(prompt, name, value)
+        assert prompt.prompt_hash() != base, name
+        monkeypatch.undo()
+    monkeypatch.setattr(prompt, "ROW_FIELDS", (*prompt.ROW_FIELDS, "extra"))
+    assert prompt.prompt_hash() != base
+
+
+def test_history_rows_use_only_the_declared_fields():
+    rows = [prompt._row(PROBLEM, prompt.Hardware.from_dict(HW), t) for t in make_trials(3)]
+    for row in rows:
+        assert set(row) <= set(prompt.ROW_FIELDS)
+
+
+HW = prompt.load_hw_summary(paths.repo_root())
+
+
+def test_the_reask_text_comes_from_the_template():
+    text = prompt.reask_message("kc: not allowed")
+    assert "kc: not allowed" in text and "rationale" in text
+
+
+def test_the_schema_is_the_json_schema_of_the_schedule_model():
+    from kernelforge.schedule.types import GemmSchedule
+
+    assert prompt.schedule_schema("gemm") == GemmSchedule.model_json_schema()
+    content = build(make_trials(1))[1]["content"]
+    assert '"properties"' in content and "register" in content  # schema and the extra rules
+
+
+def test_the_hardware_summary_holds_only_measured_peaks_and_bandwidths():
+    hw = prompt.load_hw_summary(paths.repo_root())
+    assert not any("micro" in key for key in hw)
+    assert set(hw) <= {"peak_gflops", "bw_gbps", "l1d_bytes", "l2_bytes", "line_bytes", "chip"}
+    assert "peak_gflops" in hw and "bw_gbps" in hw
+
+
+def test_the_template_does_not_promise_reasons_for_incorrect_trials():
+    text = prompt._template()
+    assert "incorrect` trials say why" not in text
+    assert "only `invalid` trials" in text
+
+
+def test_best_profile_has_timing_and_roofline_fields():
+    trial = make_trials(1)[0]
+    timing = {
+        "median_ns": trial.median_ns,
+        "min_ns": trial.median_ns - 10,
+        "p25_ns": 5,
+        "p75_ns": 9,
+        "cv": 0.05,
+    }
+    best = prompt.best_profile(PROBLEM, HW, trial, timing)
+    for field in (
+        "median_ns",
+        "min_ns",
+        "iqr_ns",
+        "cv",
+        "gflops",
+        "gb_per_s",
+        "pct_neon_peak",
+        "pct_attainable",
+        "bound",
+        "dram_bytes",
+        "schedule",
+    ):
+        assert field in best
+    assert best["iqr_ns"] == [5, 9]
+    assert prompt.best_profile(PROBLEM, HW, trial, None)["median_ns"] == trial.median_ns

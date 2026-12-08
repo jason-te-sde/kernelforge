@@ -187,3 +187,25 @@ def test_replay_backend_serves_recorded_replies_in_order(tmp_path):
     assert replay.complete(MESSAGES, model="m").response_id == "r1"
     with pytest.raises(ReplayExhausted):
         replay.complete(MESSAGES, model="m")
+
+
+@pytest.mark.parametrize("bad_id", [None, "", 7, ["x"]])
+def test_a_reply_without_a_usable_id_is_refused(monkeypatch, bad_id):
+    body = ok_body()
+    body["id"] = bad_id
+    live = backend(lambda r: httpx.Response(200, json=body), monkeypatch)
+    with pytest.raises(ApiError, match="id"):
+        live.complete(MESSAGES, model="m")
+    del body["id"]
+    with pytest.raises(ApiError, match="id"):
+        live.complete(MESSAGES, model="m")
+
+
+def test_an_error_body_that_echoes_the_key_is_redacted(monkeypatch):
+    def handler(request):
+        return httpx.Response(400, text=f"bad header Authorization: Bearer {KEY} rejected")
+
+    with pytest.raises(ApiError) as caught:
+        backend(handler, monkeypatch).complete(MESSAGES, model="m")
+    assert KEY not in str(caught.value)
+    assert "***" in str(caught.value)

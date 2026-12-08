@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from kernelforge.agent.client import ChatReply
@@ -78,3 +80,23 @@ def test_per_call_estimate_counts_reasks_in_the_cost_but_not_smoke_or_other_mode
 def test_per_call_estimate_rejects_an_unknown_model(tmp_path):
     with pytest.raises(ValueError, match="unknown model"):
         per_call_estimate("gpt-x", SpendLedger(tmp_path / "spend.jsonl"))
+
+
+def test_an_append_after_a_cut_off_line_keeps_the_ledger_readable(tmp_path):
+    path = tmp_path / "spend.jsonl"
+    ledger = SpendLedger(path)
+    first = ledger.charge(reply(1), "run-a", "proposal")
+    with open(path, "ab") as out:
+        out.write(b'{"response_id": "resp-9", "cost')  # a write cut short by a kill
+    second = ledger.charge(reply(2), "run-a", "proposal")
+    assert ledger.total() == pytest.approx(first + second)
+    lines = path.read_text().split("\n")
+    assert lines[-1] == "" and all(json.loads(line) for line in lines[:-1])
+    assert len(lines) == 3
+
+
+def test_has_charged_reports_known_response_ids(tmp_path):
+    ledger = SpendLedger(tmp_path / "spend.jsonl")
+    assert not ledger.has_charged("resp-1")
+    ledger.charge(reply(1), "run-a", "proposal")
+    assert ledger.has_charged("resp-1") and not ledger.has_charged("resp-2")

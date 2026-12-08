@@ -20,6 +20,20 @@ class ParsedProposal:
     expected_effect: str
 
 
+def _holds_object(text: str, start: int) -> bool:
+    """True when a JSON object decodes anywhere after `start`; stray braces in prose do not."""
+    decoder = json.JSONDecoder()
+    position = text.find("{", start)
+    while position >= 0:
+        try:
+            decoder.raw_decode(text, position)
+        except json.JSONDecodeError:
+            position = text.find("{", position + 1)
+        else:
+            return True
+    return False
+
+
 def parse_reply(text: str) -> ParsedProposal:
     """Reads the single JSON object in `text`.
 
@@ -33,7 +47,7 @@ def parse_reply(text: str) -> ParsedProposal:
         body, end = json.JSONDecoder().raw_decode(text, start)
     except json.JSONDecodeError as error:
         raise ReplyFormatError(f"the reply is not valid JSON: {error.msg}") from None
-    if "{" in text[end:]:
+    if _holds_object(text, end):
         raise ReplyFormatError("the reply holds more than one JSON object; send exactly one")
     missing = [k for k in KEYS if k not in body]
     extra = sorted(set(body) - set(KEYS))

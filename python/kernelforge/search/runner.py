@@ -22,6 +22,7 @@ import numpy as np
 
 from kernelforge import paths
 from kernelforge.agent.client import TransientApiError
+from kernelforge.jsonl import trim_partial_line
 from kernelforge.problems import PRIMARY, problem_id
 from kernelforge.schedule.space import space_hash
 from kernelforge.schedule.validate import ScheduleError, validate_schedule
@@ -148,14 +149,6 @@ def mark_log(path: Path, **fields: Any) -> None:
     os.replace(scratch, path)
 
 
-def _trim_partial_line(path: Path) -> None:
-    data = path.read_bytes()
-    end = data.rfind(b"\n") + 1
-    if end != len(data):
-        with open(path, "r+b") as handle:
-            handle.truncate(end)
-
-
 def _header(spec: RunSpec, method: Method, pid: str, kind: str) -> dict[str, Any]:
     return {
         "run_id": spec.run_id,
@@ -255,7 +248,7 @@ def run_search(
     api_ok_calls = 0
     max_calls_per_trial = 1 + getattr(method, "max_reasks", 0)
     if log_path.exists():
-        _trim_partial_line(log_path)
+        trim_partial_line(log_path)
         existing = read_log(log_path)
         _check_header(existing.header, header, log_path)
         if existing.header.get("incomplete"):
