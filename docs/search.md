@@ -1,0 +1,139 @@
+# Search experiments: pre-registration
+
+This file is committed before the first search experiment exists. Nothing below changes after
+results exist, except the "Machine time" section, which records what the runs cost. A change to
+anything else would be a new pre-registration, committed before the runs it governs, and the
+results of the earlier plan stay in the repository.
+
+## Question
+
+On a fixed GEMM schedule space, how many trials does each method need to find a kernel within 5%
+of the best one known, and does an LLM agent need fewer than random search and cost-model search?
+
+## The space
+
+The GEMM schedule space is frozen in `results/space/gemm.json`:
+
+- kind `gemm`, rules version `1`
+- space hash `f56f3ab9a9193196fda20a48443348c479a368c3772e1ce962b08e1b61803e35`
+
+Every search log header carries the hash of the space it ran on. `kf analyze` and every analysis
+function refuse a log whose hash differs from the frozen file.
+
+## Methods
+
+- **random**: every parameter is drawn independently and uniformly from its value set, tuples over
+  the register budget are rejected, and schedules are drawn without replacement (rule R8).
+- **cost**: each trial draws 2,000 random valid schedules, drops those already measured in this
+  run, and measures the one with the lowest predicted time (ties go to the lowest schedule hash).
+  With probability 0.1 the trial is a random unseen schedule instead. Every 10 trials the two
+  model coefficients are refit on this run's own measured trials (rule R13). The model is described
+  in `docs/cost-model.md`.
+- **agent**: three models, described below. Out of scope until the agent runner exists; its plan is
+  fixed here.
+
+All three start from an empty history.
+
+## Budgets and trial accounting
+
+- One run is 100 trials. The 25- and 50-trial tiers are prefixes of the same run and cost nothing
+  extra.
+- A trial is one proposal slot, whatever happens to the proposal: measured, a repeat of a schedule
+  already tried in this run (`duplicate`, not measured), invalid, a compile error, a crash, or
+  incorrect. Wasted trials are counted by status.
+- Random and cost-model search never propose a schedule they have already tried, so they have no
+  duplicates by construction. An agent may repeat itself, and each repeat counts.
+- Provider failures (overload, timeouts) are not trials; they are retried. A run in which more
+  than 5% of calls failed is marked incomplete.
+- A run that is stopped (a closed measurement window, a pause) resumes from its log. The resumed
+  run is the run that was never stopped: the method is replayed over the logged trials and must
+  reproduce each logged proposal exactly, or the runner refuses to continue.
+
+## Experiments
+
+| Operator | Random | Cost model | Agent |
+| --- | --- | --- | --- |
+| GEMM 2048x2048x2048 (`gemm`) | seeds 0-9 | seeds 0-9 | 3 models x 3 runs |
+| Fusion pair on `gemm_mlp` (512x4096x1024, bias+GELU) | none | seed 0, `fuse_epilogue=true` and `fuse_epilogue=false` | none |
+| attention primary | seeds 0-9 | seeds 0-9 | 1 model x 3 runs |
+| MoE primary | seeds 0-9 | seeds 0-9 | 1 model x 3 runs |
+
+- Random and cost-model runs on GEMM use seeds 0 to 9, one run per seed.
+- Agent runs are round-robin: round 1 of each of the three models, then round 2 of each, then
+  round 3. If the budget runs out, the models have the same number of finished runs, give or take
+  one unstarted round. A round cut short by the spending cap is void: it is excluded from the
+  verdict and reported as such.
+- The attention and MoE agent model is chosen by a rule fixed now: the model with the smallest
+  median trials-to-within-5% (below) on the GEMM runs. A tie goes to the model with the cheaper
+  single proposal.
+- Attention and MoE agent runs are dropped if they cannot start by 2026-12-19. Attention and MoE
+  schedule spaces are frozen and pre-registered in their own tasks, before their first run.
+
+The commands are `kf search --method random|cost --problem <key> --seed <n> [--fix name=value]`;
+logs go to `results/search/<problem_id>/<run_id>.jsonl`, and run ids are
+`<method>-<problem key>-s<seed>` with `-fix-<name>-<value>` for each fixed parameter.
+
+## Definitions
+
+- **Effective time** of a schedule: the median time of its effective measurement record, where the
+  effective record of a measurement key is its latest `quiet=true` record, else its latest record
+  (rule R11). Only `status=ok`, `quiet=true` effective times enter any figure or verdict. A trial
+  whose only timing is noisy has no value until it is re-measured.
+- **Best known**: the lowest effective time among every schedule tried by any run of any method on
+  that operator and shape. Ties go to the lowest schedule hash.
+- **Curve**: the best effective time so far after each trial.
+- **Trials to within 5% (ttw)**: the number of trials after which a run's best time is at most
+  1.05 times the best known time. A run that never gets there scores the integer sentinel `101`
+  (rule R12), reported as "> 100" in prose.
+- **Tiers**: the best time after the first 25, 50 and 100 trials of each run.
+- **Rank agreement**: Spearman correlation and top-10 overlap between predicted and measured times
+  over each run's measured trials, for the frozen model (all coefficients 1) and for the model
+  refit on that run's trials.
+
+Reported for every method: the raw per-run values, the median and the quartiles of the curve
+across seeds, the wasted trials by status, the cost in money and wall-clock time. No significance
+tests are claimed; the samples are small and every raw value is listed.
+
+## Verdict: did the agent help?
+
+Judged per model and per operator, on the ttw values of that model's finished runs against the
+ttw values of the random runs and the cost-model runs. The rule is the code in
+`python/kernelforge/search/verdict.py`, quoted:
+
+> `agent_helped(agent, random, cost)` is true iff both:
+> `median(agent) < median(random)` and `median(agent) < median(cost)`;
+> and at least two agent runs are faster than the median random run:
+> `sum(a < median(random) for a in agent) >= 2`.
+
+If the rule is not met, the write-up says the agent did not help. There is no second chance, no
+different tolerance and no other metric that substitutes for it.
+
+## Noisy timings and the re-measure rule
+
+Search measurements are taken with the quiet gate on and inside measurement windows. A window can
+still yield some `quiet=false` records. Before the analysis:
+
+- every noisy `ok` record whose time is within 2x of the best known time is measured again, with
+  the truncation threshold off, until it has a quiet record or its window closes; records more than
+  2x slower cannot be the best kernel and are left alone;
+- if calibration found noise too large to judge by (`remeasure_all_noisy` in
+  `results/hardware/quiet.json`), every noisy `ok` record is measured again;
+- the best known kernel and the top five of each method are then re-measured again, interleaved,
+  in the headline windows, and the verdict uses the re-measured values.
+
+`kf analyze --problem <key> --remeasure` works through this queue.
+
+## Machine time
+
+To be filled after the runs, from the measured numbers. Planning estimate before any run:
+2,000 GEMM trials plus 2 fusion-pair runs of 100 trials, at roughly 5 to 15 seconds each (compile
+of a new kernel, validation, timing), which is 3 to 9 hours of machine time and one to three
+3-hour windows.
+
+| Item | Estimate | Measured |
+| --- | --- | --- |
+| GEMM random, 10 runs | to be filled | to be filled |
+| GEMM cost, 10 runs | to be filled | to be filled |
+| Fusion pair | to be filled | to be filled |
+| Re-measure queue | to be filled | to be filled |
+| Windows used | to be filled | to be filled |
