@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from kernelforge.evaluator.machine import load_hardware
-from kernelforge.model.hardware import Hardware
+from kernelforge.model.hardware import Hardware, MicroEfficiency
 
 
 def make_hw() -> Hardware:
@@ -58,3 +58,34 @@ def test_load_hardware_reads_the_file(tmp_path: Path):
         encoding="utf-8",
     )
     assert load_hardware(path).peak_at(8) == 90.0
+
+
+def exp_table(**rows):
+    return {"results": [], "exp": {"ns_per_element": rows}}
+
+
+def test_exp_ns_reads_the_measured_rows():
+    eff = MicroEfficiency.from_dict(exp_table(exp_libm=4.5, exp_neon_poly=0.75), make_hw())
+    assert eff.exp_ns("libm") == 4.5
+    assert eff.exp_ns("neon_poly") == 0.75
+    assert eff.exp_ns("exp_neon_poly") == 0.75
+
+
+def test_exp_ns_without_the_measurement_names_the_missing_key():
+    eff = MicroEfficiency.from_dict({"results": []}, make_hw())
+    with pytest.raises(ValueError, match=r"exp.*kf exp-throughput"):
+        eff.exp_ns("libm")
+
+
+def test_exp_ns_with_one_row_missing_names_that_row():
+    eff = MicroEfficiency.from_dict(exp_table(exp_libm=4.5), make_hw())
+    with pytest.raises(ValueError, match="exp_neon_poly"):
+        eff.exp_ns("neon_poly")
+
+
+def test_exp_ns_rejects_an_unknown_implementation_and_a_bad_value():
+    eff = MicroEfficiency.from_dict(exp_table(exp_libm=4.5, exp_neon_poly=0.0), make_hw())
+    with pytest.raises(ValueError, match="fast"):
+        eff.exp_ns("fast")
+    with pytest.raises(ValueError, match="positive"):
+        eff.exp_ns("neon_poly")

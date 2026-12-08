@@ -187,3 +187,28 @@ def test_block_extents_are_whole_tiles():
     source = generate(validate_schedule(raw, PROBLEM))
     assert "constexpr int64_t kMc = 24;" in source
     assert f"constexpr int64_t kNc = {raw['nc'] - raw['nc'] % 8};" in source
+
+
+# The GEMM measurements already committed are keyed by the generator version, the schedule hash
+# and the hash of the headers the kernel includes. A new operator must not move any of them, so
+# these values stay fixed (ruling P26): if one changes, GEMM's results no longer match its code.
+GEMM_SOURCES_SHA256 = "8add219850233dad791c14577849449f8ab7438fa9102cd92e01ad2d3e12d0d7"
+GEMM_KERNELS_HASH = "074fcf488def9f73d71bfcaee0f609f3040ed234e1fd0433a3f0e713915e2b6a"
+
+
+def test_gemm_output_is_byte_identical_to_what_the_committed_results_were_measured_with():
+    import hashlib
+
+    digest = hashlib.sha256()
+    for problem in (PROBLEM, GemmProblem(64, 64, 64, "none")):
+        for seed in range(12):
+            digest.update(generate(validated(seed, problem)).encode())
+    assert digest.hexdigest() == GEMM_SOURCES_SHA256
+    assert GENERATOR_VERSIONS["gemm"] == "1"
+
+
+def test_gemm_kernels_hash_covers_no_attention_header():
+    from kernelforge.codegen.compile import kernels_hash
+
+    source = generate(validated(0))
+    assert kernels_hash(source, repo_root() / "include") == GEMM_KERNELS_HASH

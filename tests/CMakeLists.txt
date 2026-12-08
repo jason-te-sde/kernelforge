@@ -26,8 +26,10 @@ kf_add_test(GemmMicro SOURCES cpp/gemm_micro_test.cc LIBS kf_runtime kf_kernels)
 kf_add_test(Pack SOURCES cpp/pack_test.cc LIBS kf_runtime kf_kernels)
 kf_add_test(Epilogue SOURCES cpp/epilogue_test.cc LIBS kf_runtime kf_kernels)
 kf_add_test(Exp SOURCES cpp/exp_test.cc LIBS kf_kernels)
+kf_add_test(Softmax SOURCES cpp/softmax_test.cc LIBS kf_kernels)
 kf_add_test(Reference SOURCES cpp/reference_test.cc LIBS kf_runtime)
 kf_add_test(Validate SOURCES cpp/validate_test.cc LIBS kf_runtime kf_kernels)
+kf_add_test(ProblemJson SOURCES cpp/problem_json_test.cc LIBS kf_runtime)
 
 # Stand-in generated libraries for the loader tests.
 foreach(variant IN ITEMS ok abi99 no_kernel)

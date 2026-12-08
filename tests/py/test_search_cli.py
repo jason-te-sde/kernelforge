@@ -207,3 +207,79 @@ def test_agent_search_reports_rounds_completed_after_a_pause(root, monkeypatch, 
     out = json.loads(capsys.readouterr().out)
     assert out["paused"] is False and out["rounds_completed"] == 2
     assert len(out["logs"]) == 2
+
+
+ATTENTION_PID = problem_id(PRIMARY["attention"])
+
+
+def with_exp_rows(root):
+    table = micro_table()
+    table["exp"] = {"ns_per_element": {"exp_libm": 5.0, "exp_neon_poly": 1.0}}
+    (root / "results" / "hardware" / "microkernel.json").write_text(json.dumps(table))
+
+
+def test_search_random_on_the_fused_attention_kind(root, monkeypatch, capsys):
+    use_evaluator(monkeypatch, FakeEvaluator)
+    argv = ["search", "--method", "random", "--problem", "attention", "--seed", "0"]
+    assert cli.main([*argv, "--budget", "5"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["run_id"] == "random-attention-s0"
+    assert out["log"] == f"results/search/{ATTENTION_PID}/random-attention-s0.jsonl"
+    lines = [json.loads(line) for line in (root / out["log"]).read_text().splitlines()]
+    assert lines[0]["kind"] == "attention" and lines[0]["problem_id"] == ATTENTION_PID
+    assert all(line["raw"]["kind"] == "attention" for line in lines[1:])
+
+
+def test_search_random_on_the_unfused_kind_gets_its_own_log(root, monkeypatch, capsys):
+    use_evaluator(monkeypatch, FakeEvaluator)
+    argv = ["search", "--method", "random", "--problem", "attention", "--seed", "0"]
+    assert cli.main([*argv, "--kind", "attention_unfused", "--budget", "5"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["run_id"] == "random-attention-s0-kind-attention_unfused"
+    lines = [json.loads(line) for line in (root / out["log"]).read_text().splitlines()]
+    assert lines[0]["kind"] == "attention_unfused"
+    assert (
+        lines[0]["space_hash"]
+        != json.loads((root / "results" / "space" / "gemm.json").read_text())["space_hash"]
+    )
+    assert all(line["raw"]["kind"] == "attention_unfused" for line in lines[1:])
+    assert all("gemm" in line["raw"] for line in lines[1:])
+    # The fused run of the same seed has another log: the two never collide.
+    assert cli.main([*argv, "--budget", "2"]) == 0
+    assert capsys.readouterr().out.count("random-attention-s0.jsonl") == 1
+
+
+def test_search_cost_on_attention_needs_the_exp_rows(root, monkeypatch):
+    use_evaluator(monkeypatch, FakeEvaluator)
+    argv = ["search", "--method", "cost", "--problem", "attention", "--seed", "0", "--budget", "2"]
+    with pytest.raises(ValueError, match="exp"):
+        cli.main(argv)
+
+
+def test_search_cost_on_attention_with_the_exp_rows(root, monkeypatch, capsys):
+    with_exp_rows(root)
+    use_evaluator(monkeypatch, FakeEvaluator)
+    argv = ["search", "--method", "cost", "--problem", "attention", "--seed", "0", "--budget", "3"]
+    assert cli.main(argv) == 0
+    assert json.loads(capsys.readouterr().out)["trials"] == 3
+
+
+def test_search_rejects_a_kind_that_does_not_tune_the_problem(root, monkeypatch):
+    use_evaluator(monkeypatch, FakeEvaluator)
+    argv = ["search", "--method", "random", "--problem", "gemm", "--seed", "0"]
+    with pytest.raises(SystemExit, match="tuned by"):
+        cli.main([*argv, "--kind", "attention"])
+    with pytest.raises(SystemExit, match="tuned by"):
+        cli.main(
+            [
+                "search",
+                "--method",
+                "random",
+                "--problem",
+                "attention",
+                "--seed",
+                "0",
+                "--kind",
+                "gemm",
+            ]
+        )

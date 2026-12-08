@@ -81,6 +81,18 @@ TEST(ToolsSmokeTest, MicrokernelTimesEveryCell) {
   EXPECT_EQ(cells, 160U) << out;  // ten tiles x four unrolls x four packing choices
 }
 
+TEST(ToolsSmokeTest, MicrokernelExpModeTimesOnlyExp) {
+  const std::string tool = tool_path("KF_MICROKERNEL_BIN");
+  ASSERT_FALSE(tool.empty()) << "KF_MICROKERNEL_BIN is not set; run through ctest";
+  const std::string out = run(tool + " --exp --seconds 0.01 --repeats 1");
+  EXPECT_NE(out.find("\"tool\":\"kf-microkernel\""), std::string::npos) << out;
+  EXPECT_NE(out.find("\"mode\":\"exp\""), std::string::npos) << out;
+  EXPECT_GT(number_after(out, "exp_libm"), 0.0) << out;
+  EXPECT_GT(number_after(out, "exp_neon_poly"), 0.0) << out;
+  EXPECT_EQ(out.find("\"gflops\""), std::string::npos) << "the GEMM table must not be measured";
+  EXPECT_EQ(number_after(out, "threads"), 1.0) << out;
+}
+
 TEST(ToolsSmokeTest, MicrokernelRejectsAnUnknownArgument) {
   const std::string tool = tool_path("KF_MICROKERNEL_BIN");
   ASSERT_FALSE(tool.empty());

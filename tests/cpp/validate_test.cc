@@ -124,4 +124,51 @@ TEST(ValidateTest, SizeMismatchThrows) {
   EXPECT_THROW(kf::check_gemm(p.desc, short_got, p.ref, p.absprod), kf::Error);
 }
 
+TEST(CheckAttentionTest, ExactReferencePasses) {
+  const std::vector<double> ref = {0.5, -1.25, 3.0};
+  const std::vector<float> got = rounded(ref);
+  const kf::Verdict v = kf::check_attention({1, 3, 1, false}, got, ref, 1e-6);
+  EXPECT_TRUE(v.ok) << v.reason;
+  EXPECT_TRUE(v.reason.empty());
+  EXPECT_EQ(v.max_abs_err, 0.0);
+}
+
+TEST(CheckAttentionTest, TheBoundIsInclusiveAndTheRatioIsAgainstTau) {
+  const std::vector<double> ref = {1.0, 2.0};
+  const std::vector<float> at_tau = {1.0F, 2.5F};
+  const kf::Verdict at = kf::check_attention({1, 2, 1, false}, at_tau, ref, 0.5);
+  EXPECT_TRUE(at.ok) << at.reason;
+  EXPECT_EQ(at.max_abs_err, 0.5);
+  EXPECT_EQ(at.max_ratio, 1.0);
+  EXPECT_EQ(at.worst_index, 1);
+
+  const std::vector<float> over = {1.0F, 2.75F};
+  const kf::Verdict bad = kf::check_attention({1, 2, 1, false}, over, ref, 0.5);
+  EXPECT_FALSE(bad.ok);
+  EXPECT_EQ(bad.worst_index, 1);
+  EXPECT_NE(bad.reason.find("1"), std::string::npos);
+  EXPECT_EQ(bad.max_abs_err, 0.75);
+}
+
+TEST(CheckAttentionTest, NonFiniteOutputFailsAtItsIndex) {
+  const std::vector<double> ref = {1.0, 2.0, 3.0};
+  for (const float bad :
+       {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity()}) {
+    const std::vector<float> got = {1.0F, 2.0F, bad};
+    const kf::Verdict v = kf::check_attention({1, 3, 1, false}, got, ref, 1.0);
+    EXPECT_FALSE(v.ok);
+    EXPECT_EQ(v.worst_index, 2);
+    EXPECT_NE(v.reason.find("non-finite at 2"), std::string::npos) << v.reason;
+  }
+}
+
+TEST(CheckAttentionTest, SizeMismatchAndBadTauThrow) {
+  const std::vector<double> ref = {1.0, 2.0};
+  const std::vector<float> got = {1.0F};
+  EXPECT_THROW(kf::check_attention({1, 2, 1, false}, got, ref, 1.0), kf::Error);
+  const std::vector<float> ok = {1.0F, 2.0F};
+  EXPECT_THROW(kf::check_attention({1, 2, 1, false}, ok, ref, 0.0), kf::Error);
+  EXPECT_THROW(kf::check_attention({1, 2, 1, false}, ok, ref, -1.0), kf::Error);
+}
+
 }  // namespace

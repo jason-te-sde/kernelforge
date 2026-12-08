@@ -278,3 +278,26 @@ def test_agent_run_ids_refuse_unsafe_model_ids():
         with pytest.raises(ValueError, match="model id"):
             make_run_id("agent", "gemm", model=bad, round_=1)
     assert make_run_id("agent", "gemm", model="a.b_c-1", round_=1) == "agent-gemm-a.b_c-1-r1"
+
+
+def test_a_run_may_search_the_unfused_kind_of_an_attention_problem(tmp_path):
+    from kernelforge.search.random_search import RandomSearch
+    from kernelforge.search.state import kind_of, kinds_of
+
+    assert kinds_of(PRIMARY["attention"]) == ("attention", "attention_unfused")
+    assert kind_of(PRIMARY["attention"]) == "attention"
+    assert kinds_of(PRIMARY["gemm"]) == ("gemm",)
+    spec = RunSpec("run", "random", "attention", 0, None, 4, None, kind="attention_unfused")
+    path = run_search(spec, RandomSearch("attention_unfused"), FakeEvaluator(), tmp_path)
+    assert read_log(path).header["kind"] == "attention_unfused"
+    wrong = RunSpec("run2", "random", "gemm", 0, None, 4, None, kind="attention_unfused")
+    with pytest.raises(ValueError, match="tuned by"):
+        run_search(wrong, RandomSearch("attention_unfused"), FakeEvaluator(), tmp_path)
+
+
+def test_run_ids_carry_a_non_default_kind():
+    assert make_run_id("random", "attention", seed=0) == "random-attention-s0"
+    assert (
+        make_run_id("random", "attention", seed=0, kind="attention_unfused")
+        == "random-attention-s0-kind-attention_unfused"
+    )

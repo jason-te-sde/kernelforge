@@ -1,4 +1,5 @@
-"""kf-ref-dump's fp64 GEMM reference against an independent float64 computation in PyTorch."""
+"""kf-ref-dump's fp64 references (GEMM and attention) against independent float64 computations in
+PyTorch."""
 
 import json
 import os
@@ -83,3 +84,63 @@ def test_unknown_epilogue_is_rejected(tmp_path: Path):
     )
     assert result.returncode != 0
     assert "relu" in result.stderr
+
+
+ATTENTION_SHAPES = [(1, 1, 64), (2, 17, 64), (3, 130, 64)]
+
+
+def run_attention_dump(tmp_path: Path, heads: int, length: int, dim: int, causal: bool) -> Path:
+    problem = json.dumps(
+        {"op": "attention", "heads": heads, "seq_len": length, "head_dim": dim, "causal": causal}
+    )
+    out = tmp_path / f"attention-{heads}x{length}x{dim}-{causal}"
+    subprocess.run(
+        [str(ref_dump_binary()), "--problem", problem, "--seed", "5", "--out", str(out)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return out
+
+
+@pytest.mark.parametrize("causal", [False, True])
+@pytest.mark.parametrize(("heads", "length", "dim"), ATTENTION_SHAPES)
+def test_attention_reference_vs_torch(
+    tmp_path: Path, heads: int, length: int, dim: int, causal: bool
+):
+    out = run_attention_dump(tmp_path, heads, length, dim, causal)
+    q, k, v = (np.load(out / f"{name}.npy") for name in ("q", "k", "v"))
+    for array in (q, k, v):
+        assert array.dtype == np.float32 and array.shape == (heads, length, dim)
+    ref = np.load(out / "ref.npy")
+    assert ref.dtype == np.float64 and ref.shape == (heads, length, dim)
+
+    expected = torch.nn.functional.scaled_dot_product_attention(
+        torch.from_numpy(q).double(),
+        torch.from_numpy(k).double(),
+        torch.from_numpy(v).double(),
+        is_causal=causal,
+    )
+    assert np.allclose(ref, expected.numpy(), rtol=0, atol=1e-12)
+
+
+def test_attention_inputs_are_standard_normal_and_seeded(tmp_path: Path):
+    out = run_attention_dump(tmp_path, 4, 128, 64, False)
+    for name in ("q", "k", "v"):
+        array = np.load(out / f"{name}.npy")
+        assert abs(array.mean()) < 0.02 and abs(array.std() - 1.0) < 0.02
+    again = run_attention_dump(tmp_path / "again", 4, 128, 64, False)
+    assert np.array_equal(np.load(out / "q.npy"), np.load(again / "q.npy"))
+    # The three tensors come from different streams.
+    assert not np.array_equal(np.load(out / "q.npy"), np.load(out / "k.npy"))
+
+
+def test_attention_problem_without_a_mask_field_is_rejected(tmp_path: Path):
+    problem = json.dumps({"op": "attention", "heads": 1, "seq_len": 4, "head_dim": 4})
+    result = subprocess.run(
+        [str(ref_dump_binary()), "--problem", problem, "--seed", "1", "--out", str(tmp_path / "x")],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0
+    assert "causal" in result.stderr

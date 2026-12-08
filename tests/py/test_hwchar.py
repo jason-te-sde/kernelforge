@@ -159,3 +159,94 @@ def test_diagnose_reports_excess_over_the_reference():
         "other_cores": 2.0,
         "excess": -0.5,
     }
+
+
+GEMM_TABLE = (
+    '{"tool":"kf-microkernel","threads":1,"kc":256,"seconds":0.2,"repeats":3,"results":['
+    '{"mr":4,"nr":4,"k_unroll":1,"pack_a":true,"pack_b":true,"gflops":20},'
+    '{"mr":4,"nr":8,"k_unroll":2,"pack_a":false,"pack_b":true,"gflops":6.00862}]}\n'
+)
+EXP_OUTPUT = {
+    "tool": "kf-microkernel",
+    "mode": "exp",
+    "threads": 1,
+    "array_floats": 1024,
+    "seconds": 0.2,
+    "repeats": 5,
+    "ns_per_element": {"exp_libm": 4.5, "exp_neon_poly": 0.75},
+}
+
+
+def test_exp_throughput_is_merged_under_its_own_key_and_the_table_keeps_its_bytes(tmp_path: Path):
+    path = tmp_path / "microkernel.json"
+    path.write_text(GEMM_TABLE, encoding="utf-8")
+    hwchar.merge_exp_throughput(path, EXP_OUTPUT)
+    merged = path.read_text(encoding="utf-8")
+    # The GEMM table is untouched, byte for byte: only text is appended before the closing brace.
+    assert merged.startswith(GEMM_TABLE.rstrip()[:-1])
+    data = json.loads(merged)
+    assert data["exp"]["ns_per_element"] == {"exp_libm": 4.5, "exp_neon_poly": 0.75}
+    assert data["results"] == json.loads(GEMM_TABLE)["results"]
+    assert merged.endswith("}\n")
+
+
+def test_merging_again_replaces_the_exp_entry_only(tmp_path: Path):
+    path = tmp_path / "microkernel.json"
+    path.write_text(GEMM_TABLE, encoding="utf-8")
+    hwchar.merge_exp_throughput(path, EXP_OUTPUT)
+    newer = {**EXP_OUTPUT, "ns_per_element": {"exp_libm": 9.0, "exp_neon_poly": 1.5}}
+    hwchar.merge_exp_throughput(path, newer)
+    merged = path.read_text(encoding="utf-8")
+    assert merged.count('"exp":') == 1
+    assert json.loads(merged)["exp"]["ns_per_element"]["exp_libm"] == 9.0
+    assert merged.startswith(GEMM_TABLE.rstrip()[:-1])
+
+
+def test_merging_needs_the_gemm_table_first(tmp_path: Path):
+    with pytest.raises(FileNotFoundError, match="microkernel.json"):
+        hwchar.merge_exp_throughput(tmp_path / "microkernel.json", EXP_OUTPUT)
+
+
+def test_merging_rejects_output_that_is_not_exp_mode(tmp_path: Path):
+    path = tmp_path / "microkernel.json"
+    path.write_text(GEMM_TABLE, encoding="utf-8")
+    with pytest.raises(ValueError, match="exp_libm"):
+        hwchar.merge_exp_throughput(path, {"tool": "kf-microkernel", "mode": "exp"})
+    assert path.read_text(encoding="utf-8") == GEMM_TABLE
+
+
+def test_exp_throughput_command_runs_only_the_exp_mode(tmp_path: Path):
+    path = tmp_path / "microkernel.json"
+    path.write_text(GEMM_TABLE, encoding="utf-8")
+    calls: list[list[str]] = []
+
+    def runner(command: list[str]) -> dict:
+        calls.append(command)
+        return EXP_OUTPUT
+
+    entry = hwchar.exp_throughput_command(path, 0.3, 4, tool_dir=tmp_path, runner=runner)
+    assert len(calls) == 1
+    assert Path(calls[0][0]).name == "kf-microkernel"
+    assert calls[0][1:] == ["--exp", "--seconds", "0.3", "--repeats", "4"]
+    assert entry == EXP_OUTPUT
+    assert json.loads(path.read_text(encoding="utf-8"))["exp"] == EXP_OUTPUT
+
+
+def test_exp_throughput_subcommand_is_registered():
+    args = cli.build_parser().parse_args(["exp-throughput", "--seconds", "0.5"])
+    assert args.command == "exp-throughput" and args.seconds == 0.5 and args.repeats == 5
+
+
+def test_exp_throughput_with_the_real_tool_into_a_temporary_file(tmp_path: Path):
+    from kernelforge.evaluator.bench import bench_binary
+    from kernelforge.model.hardware import Hardware, MicroEfficiency
+
+    path = tmp_path / "microkernel.json"
+    path.write_text(GEMM_TABLE, encoding="utf-8")
+    entry = hwchar.exp_throughput_command(path, 0.01, 1, tool_dir=bench_binary().parent)
+    assert entry["mode"] == "exp" and entry["threads"] == 1
+    merged = path.read_text(encoding="utf-8")
+    assert merged.startswith(GEMM_TABLE.rstrip()[:-1])
+    hw = Hardware(peak_gflops={1: 100.0}, bw_gbps={"dram": {1: 60.0}})
+    efficiency = MicroEfficiency.from_dict(json.loads(merged), hw)
+    assert efficiency.exp_ns("libm") > 0.0 and efficiency.exp_ns("neon_poly") > 0.0
