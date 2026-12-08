@@ -1,0 +1,97 @@
+{
+  "frozen_at": "2026-12-08T02:25:31Z",
+  "kind": "gemm",
+  "repo_commit": "622575ccba45764cd510d9da9cc33c27e13ec39b",
+  "rules_version": "1",
+  "space_hash": "f56f3ab9a9193196fda20a48443348c479a368c3772e1ce962b08e1b61803e35",
+  "value_sets": {
+    "fuse_epilogue": [
+      true,
+      false
+    ],
+    "inner_order": [
+      "jr_ir",
+      "ir_jr"
+    ],
+    "k_unroll": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "kc": [
+      64,
+      128,
+      192,
+      256,
+      384,
+      512
+    ],
+    "mc": [
+      32,
+      64,
+      96,
+      128,
+      192,
+      256
+    ],
+    "mr": [
+      4,
+      8,
+      12,
+      16
+    ],
+    "nc": [
+      256,
+      512,
+      1024,
+      2048,
+      4096
+    ],
+    "nr": [
+      4,
+      8,
+      12,
+      16
+    ],
+    "outer_order": [
+      "jc_pc_ic",
+      "jc_ic_pc",
+      "pc_jc_ic",
+      "pc_ic_jc",
+      "ic_jc_pc",
+      "ic_pc_jc"
+    ],
+    "pack_a": [
+      true,
+      false
+    ],
+    "pack_b": [
+      true,
+      false
+    ],
+    "partition": [
+      "rows",
+      "cols",
+      "tiles2d"
+    ],
+    "prefetch": [
+      "off",
+      "a",
+      "b",
+      "ab"
+    ],
+    "prefetch_distance": [
+      1,
+      2,
+      4
+    ],
+    "threads": [
+      1,
+      2,
+      4,
+      6,
+      8
+    ]
+  }
+}
