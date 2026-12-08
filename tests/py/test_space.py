@@ -50,7 +50,12 @@ def test_sample_raw_gives_up_on_an_impossible_fixed_tuple():
 
 def test_space_hash_is_stable_and_versioned():
     assert space_hash("gemm") == space_hash("gemm")
-    assert SPACE_RULES_VERSIONS == {"gemm": "1", "attention": "1", "attention_unfused": "1"}
+    assert SPACE_RULES_VERSIONS == {
+        "gemm": "1",
+        "attention": "1",
+        "attention_unfused": "1",
+        "moe": "1",
+    }
     with pytest.raises(ValueError, match="kind"):
         space_hash("nope")
 

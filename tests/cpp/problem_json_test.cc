@@ -63,7 +63,58 @@ TEST(ProblemJsonTest, GemmStillParses) {
       kf::parse_problem("{\"op\":\"gemm\",\"m\":2,\"n\":3,\"k\":4,\"epilogue\":\"bias\"}");
   EXPECT_EQ(spec.op, KF_OP_GEMM);
   EXPECT_EQ(kf::problem_id(spec), "gemm-2x3x4-bias");
-  EXPECT_THROW(kf::parse_problem("{\"op\":\"moe\"}"), kf::Error);
+  EXPECT_THROW(kf::parse_problem("{\"op\":\"conv\"}"), kf::Error);
+}
+
+TEST(ProblemJsonTest, ParsesAMoeProblemAndWritesItBack) {
+  const std::string json =
+      "{\"op\":\"moe\",\"tokens\":1024,\"d_model\":1024,\"d_ff\":2048,\"experts\":8,"
+      "\"top_k\":2,\"skew\":\"half_to_one\"}";
+  const kf::ProblemSpec spec = kf::parse_problem(json);
+  EXPECT_EQ(spec.op, KF_OP_MOE);
+  EXPECT_EQ(spec.moe.tokens, 1024);
+  EXPECT_EQ(spec.moe.d_model, 1024);
+  EXPECT_EQ(spec.moe.d_ff, 2048);
+  EXPECT_EQ(spec.moe.experts, 8);
+  EXPECT_EQ(spec.moe.top_k, 2);
+  EXPECT_EQ(spec.moe.skew, kf::MoeSkew::kHalfToOne);
+  const kf::ProblemSpec again = kf::parse_problem(kf::problem_json(spec));
+  EXPECT_EQ(kf::problem_id(again), kf::problem_id(spec));
+  EXPECT_EQ(kf::problem_id(spec), "moe-t1024-d1024-f2048-e8-k2-half_to_one");
+}
+
+TEST(ProblemJsonTest, MoeValidationShapesKeepExpertsTopKAndSkew) {
+  const kf::ProblemSpec spec = kf::parse_problem(
+      "{\"op\":\"moe\",\"tokens\":1024,\"d_model\":1024,\"d_ff\":2048,\"experts\":8,"
+      "\"top_k\":2,\"skew\":\"none\"}");
+  const std::vector<kf::ProblemSpec> shapes = kf::validation_shapes(spec);
+  ASSERT_EQ(shapes.size(), 3U);
+  const int64_t tokens[] = {1, 7, 129};
+  const int64_t d_model[] = {16, 24, 64};
+  const int64_t d_ff[] = {32, 40, 96};
+  for (size_t i = 0; i < 3; ++i) {
+    EXPECT_EQ(shapes[i].op, KF_OP_MOE);
+    EXPECT_EQ(shapes[i].moe.tokens, tokens[i]);
+    EXPECT_EQ(shapes[i].moe.d_model, d_model[i]);
+    EXPECT_EQ(shapes[i].moe.d_ff, d_ff[i]);
+    EXPECT_EQ(shapes[i].moe.experts, 8);
+    EXPECT_EQ(shapes[i].moe.top_k, 2);
+    EXPECT_EQ(shapes[i].moe.skew, kf::MoeSkew::kNone);
+  }
+}
+
+TEST(ProblemJsonTest, MoeFieldsAreChecked) {
+  const std::string base =
+      "{\"op\":\"moe\",\"tokens\":4,\"d_model\":4,\"d_ff\":4,\"experts\":4,\"top_k\":2,";
+  EXPECT_NO_THROW(kf::parse_problem(base + "\"skew\":\"none\"}"));
+  EXPECT_THROW(kf::parse_problem(base + "\"skew\":\"lopsided\"}"), kf::Error);
+  EXPECT_THROW(kf::parse_problem(base.substr(0, base.size() - 1) + "}"), kf::Error);  // no skew
+  EXPECT_THROW(kf::parse_problem("{\"op\":\"moe\",\"tokens\":0,\"d_model\":4,\"d_ff\":4,"
+                                 "\"experts\":4,\"top_k\":2,\"skew\":\"none\"}"),
+               kf::Error);
+  EXPECT_THROW(kf::parse_problem("{\"op\":\"moe\",\"tokens\":4,\"d_model\":4,\"d_ff\":4,"
+                                 "\"experts\":2,\"top_k\":3,\"skew\":\"none\"}"),
+               kf::Error);  // top_k above the experts
 }
 
 }  // namespace

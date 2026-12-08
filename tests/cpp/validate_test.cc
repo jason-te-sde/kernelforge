@@ -171,4 +171,88 @@ TEST(CheckAttentionTest, SizeMismatchAndBadTauThrow) {
   EXPECT_THROW(kf::check_attention({1, 2, 1, false}, ok, ref, -1.0), kf::Error);
 }
 
+// check_moe: routing must match exactly, the weights to 1e-6 and the output to tau.
+kf::MoeReference small_moe_reference() {
+  kf::MoeReference ref;
+  ref.topk_idx = {1, 2, 0, 3};
+  ref.topk_w = {0.75, 0.25, 0.5, 0.5};
+  ref.y = {1.0, -2.0, 3.0, 0.5, 4.0, -1.5};  // two tokens of three
+  return ref;
+}
+
+const kf::MoeDesc kSmallMoe{2, 3, 4, 4, 2, kf::MoeSkew::kNone};
+
+TEST(CheckMoeTest, ExactMatchPassesAndReportsTheRatio) {
+  const kf::MoeReference ref = small_moe_reference();
+  const std::vector<float> y = {1.0F, -2.0F, 3.0F, 0.5F, 4.0F, -1.5F};
+  const std::vector<int32_t> idx = ref.topk_idx;
+  const std::vector<float> w = {0.75F, 0.25F, 0.5F, 0.5F};
+  const kf::Verdict v = kf::check_moe(kSmallMoe, y, idx, w, ref, 1e-5);
+  EXPECT_TRUE(v.ok) << v.reason;
+  EXPECT_EQ(v.max_abs_err, 0.0);
+}
+
+TEST(CheckMoeTest, ARoutingDifferenceNamesTheFirstTokenThatDiffers) {
+  const kf::MoeReference ref = small_moe_reference();
+  const std::vector<float> y = {1.0F, -2.0F, 3.0F, 0.5F, 4.0F, -1.5F};
+  const std::vector<int32_t> idx = {1, 2, 0, 2};  // token 1 has the wrong second expert
+  const std::vector<float> w = {0.75F, 0.25F, 0.5F, 0.5F};
+  const kf::Verdict v = kf::check_moe(kSmallMoe, y, idx, w, ref, 1.0);
+  EXPECT_FALSE(v.ok);
+  EXPECT_NE(v.reason.find("token 1"), std::string::npos) << v.reason;
+  // The other order of the same experts is also a difference.
+  const std::vector<int32_t> swapped = {2, 1, 0, 3};
+  const kf::Verdict s = kf::check_moe(kSmallMoe, y, swapped, w, ref, 1.0);
+  EXPECT_FALSE(s.ok);
+  EXPECT_NE(s.reason.find("token 0"), std::string::npos) << s.reason;
+}
+
+TEST(CheckMoeTest, WeightsAreHeldTo1e6) {
+  const kf::MoeReference ref = small_moe_reference();
+  const std::vector<float> y = {1.0F, -2.0F, 3.0F, 0.5F, 4.0F, -1.5F};
+  const std::vector<float> near = {0.75F + 5e-7F, 0.25F, 0.5F, 0.5F};
+  EXPECT_TRUE(kf::check_moe(kSmallMoe, y, ref.topk_idx, near, ref, 1.0).ok);
+  const std::vector<float> far = {0.75F, 0.25F, 0.5F, 0.5F + 2e-6F};
+  const kf::Verdict v = kf::check_moe(kSmallMoe, y, ref.topk_idx, far, ref, 1.0);
+  EXPECT_FALSE(v.ok);
+  EXPECT_NE(v.reason.find("weight"), std::string::npos) << v.reason;
+}
+
+TEST(CheckMoeTest, OutputErrorIsHeldToTau) {
+  const kf::MoeReference ref = small_moe_reference();
+  const std::vector<float> w = {0.75F, 0.25F, 0.5F, 0.5F};
+  const std::vector<float> within = {1.0F, -2.0F, 3.0F, 0.5F, 4.0F, -1.5F + 0.25F};
+  const kf::Verdict ok = kf::check_moe(kSmallMoe, within, ref.topk_idx, w, ref, 0.5);
+  EXPECT_TRUE(ok.ok) << ok.reason;
+  EXPECT_EQ(ok.max_abs_err, 0.25);
+  EXPECT_EQ(ok.max_ratio, 0.5);
+  const kf::Verdict bad = kf::check_moe(kSmallMoe, within, ref.topk_idx, w, ref, 0.1);
+  EXPECT_FALSE(bad.ok);
+  EXPECT_EQ(bad.worst_index, 5);
+}
+
+TEST(CheckMoeTest, NonFiniteValuesFail) {
+  const kf::MoeReference ref = small_moe_reference();
+  std::vector<float> y = {1.0F, -2.0F, 3.0F, 0.5F, 4.0F, -1.5F};
+  const std::vector<float> w = {0.75F, 0.25F, 0.5F, 0.5F};
+  y[3] = std::numeric_limits<float>::quiet_NaN();
+  const kf::Verdict v = kf::check_moe(kSmallMoe, y, ref.topk_idx, w, ref, 1.0);
+  EXPECT_FALSE(v.ok);
+  EXPECT_NE(v.reason.find("non-finite"), std::string::npos) << v.reason;
+  y[3] = 0.5F;
+  std::vector<float> bad_w = w;
+  bad_w[1] = std::numeric_limits<float>::infinity();
+  EXPECT_FALSE(kf::check_moe(kSmallMoe, y, ref.topk_idx, bad_w, ref, 1.0).ok);
+}
+
+TEST(CheckMoeTest, SizeMismatchAndBadTauThrow) {
+  const kf::MoeReference ref = small_moe_reference();
+  const std::vector<float> y = {1.0F, -2.0F, 3.0F, 0.5F, 4.0F, -1.5F};
+  const std::vector<float> w = {0.75F, 0.25F, 0.5F, 0.5F};
+  EXPECT_THROW(kf::check_moe(kSmallMoe, std::vector<float>(5), ref.topk_idx, w, ref, 1.0),
+               kf::Error);
+  EXPECT_THROW(kf::check_moe(kSmallMoe, y, std::vector<int32_t>(3), w, ref, 1.0), kf::Error);
+  EXPECT_THROW(kf::check_moe(kSmallMoe, y, ref.topk_idx, w, ref, 0.0), kf::Error);
+}
+
 }  // namespace
