@@ -137,4 +137,5 @@ The inputs are biased towards expert 0, so it receives far more tokens than the 
 - `kind` is the string "moe".
 - mr, nr, kc, mc, nc and k_unroll are the GEMM parameters of both expert products; both operands are always packed. The micro-kernel keeps an mr x nr tile in NEON registers: mr*nr/4 + nr/4 + ceil(mr/4) must not exceed 32 (the register budget).
 - partition "by_expert" gives expert e to task e mod threads; "by_tiles" splits the list of every (expert, m block, n block) item into contiguous runs. With threads = 1 the partition does not matter; schedules that differ only in a parameter that does not matter count as the same schedule.
-- Each fuse flag moves one step into the epilogue of the product before it (true) or leaves it as a pass of its own (false); see the schema description.
+- mc and nc are rounded down to a multiple of mr and nr (at least one tile) before use, so mc=32 with mr=12 behaves as 24.
+- fuse_gating: one pass per token computes the logits and the top-k softmax (true), instead of a pass that writes the logits and another that reads them back (false). fuse_gelu: the GELU runs in the epilogue of the first product (true), else as a pass of its own. fuse_combine: the epilogue of the second product writes the weighted row straight to its slot row (true), else a pass scales and scatters it.

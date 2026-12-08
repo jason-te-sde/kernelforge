@@ -86,9 +86,11 @@ class MoeSchedule(_Schedule):
     operands are always packed, and an item is an mc x nc block of one expert's output with the K
     loop inside it. `partition` assigns work to the `threads` tasks: whole experts (expert e to
     task e mod threads) or the flat list of every (expert, m block, n block) item split into
-    contiguous runs. Each fusion flag moves one step into the epilogue of the product before it, or
-    leaves it as a pass of its own: gating with the top-k softmax, the GELU into the first
-    product, the scaled scatter to the slot rows into the second.
+    contiguous runs. `fuse_gating`: one pass per token computes the logits and the top-k softmax,
+    instead of a pass that writes the logits and another that reads them back. `fuse_gelu`: the
+    GELU runs in the epilogue of the first product, else as a pass of its own. `fuse_combine`: the
+    second product's epilogue writes the weighted row straight to its slot row, else a pass scales
+    and scatters it.
     """
 
     kind: Literal["moe"] = "moe"

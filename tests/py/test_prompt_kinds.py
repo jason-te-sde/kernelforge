@@ -276,3 +276,32 @@ def test_rendering_is_stable_per_kind(name):
     problem = PRIMARY[name]
     history = trials(problem, name, 3)
     assert render(problem, history) == render(problem, history)
+
+
+def moe_block():
+    return prompt._blocks()["constraints@moe"]
+
+
+def test_the_moe_fusion_flags_are_described_as_the_kernel_does_them():
+    text = moe_block()
+    description = MoeSchedule.model_json_schema()["description"]
+    for words in (text, description):
+        assert "epilogue of the product before it" not in words
+        assert "logits and the top-k softmax" in words  # fuse_gating: one pass per token
+        assert "reads them back" in words  # ... instead of two passes through the workspace
+        assert "epilogue of the first product" in words  # fuse_gelu
+        assert "straight to its slot row" in words  # fuse_combine
+    assert "fuse_gating" in text and "fuse_gelu" in text and "fuse_combine" in text
+
+
+def test_the_moe_block_sizes_are_said_to_round_down():
+    text = moe_block()
+    assert "rounded down to a multiple" in text
+    assert "mc=32 with mr=12 behaves as 24" in text
+
+
+def test_the_moe_docstring_change_leaves_the_frozen_space_alone():
+    from kernelforge.schedule.space import space_hash
+
+    frozen = json.loads((paths.repo_root() / "results" / "space" / "moe.json").read_text())
+    assert frozen["space_hash"] == space_hash("moe")
