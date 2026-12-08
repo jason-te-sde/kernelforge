@@ -35,7 +35,7 @@ void attention_reference(const AttentionDesc& desc, const float* q, const float*
 
 // How the inputs are biased towards one expert. kHalfToOne adds 0.75 to the gate logit of expert 0
 // (the other biases are 0), which sends about half of the tokens to it; see docs/benchmarks.md.
-enum class MoeSkew { kNone, kHalfToOne };
+enum class MoeSkew : uint8_t { kNone, kHalfToOne };
 
 struct MoeDesc {
   int64_t tokens, d_model, d_ff, experts, top_k;

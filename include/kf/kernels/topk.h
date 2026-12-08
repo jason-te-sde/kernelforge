@@ -18,11 +18,11 @@ namespace kf::k {
 template <int K>
 inline void topk_softmax(const float* logits, int64_t experts, int32_t* idx, float* w) noexcept {
   static_assert(K >= 1 && K <= 8, "K selected experts live in a small stack array");
-  for (int s = 0; s < K; ++s) {
+  for (int64_t s = 0; s < K; ++s) {
     int64_t best = -1;
     for (int64_t j = 0; j < experts; ++j) {
       bool taken = false;
-      for (int t = 0; t < s; ++t) {
+      for (int64_t t = 0; t < s; ++t) {
         taken = taken || idx[t] == j;
       }
       if (taken) {
@@ -44,11 +44,11 @@ inline void topk_softmax(const float* logits, int64_t experts, int32_t* idx, flo
   const double top = static_cast<double>(logits[idx[0]]);
   double e[K];
   double sum = 0.0;
-  for (int s = 0; s < K; ++s) {
+  for (int64_t s = 0; s < K; ++s) {
     e[s] = std::exp(static_cast<double>(logits[idx[s]]) - top);
     sum += e[s];
   }
-  for (int s = 0; s < K; ++s) {
+  for (int64_t s = 0; s < K; ++s) {
     w[s] = static_cast<float>(e[s] / sum);
   }
 }
