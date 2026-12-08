@@ -149,9 +149,10 @@ int main(int argc, char** argv) {
     if (table.cells() != kf::k::kValidMicroShapes.size() * 16) {
       throw kf::Error("the shape list is out of step with kf::k::kValidMicroShapes");
     }
-    std::printf("{\"tool\":\"kf-microkernel\",\"threads\":1,\"kc\":%lld,\"seconds\":%.6g,"
-                "\"repeats\":%d,\"results\":[%s]}\n",
-                static_cast<long long>(kKc), seconds, config.repeats, table.text().c_str());
+    std::printf(
+        "{\"tool\":\"kf-microkernel\",\"threads\":1,\"kc\":%lld,\"seconds\":%.6g,"
+        "\"repeats\":%d,\"results\":[%s]}\n",
+        static_cast<long long>(kKc), seconds, config.repeats, table.text().c_str());
     return 0;
   } catch (const kf::tools::UsageError& e) {
     std::fprintf(stderr, "kf-microkernel: %s\n", e.what());
