@@ -35,11 +35,29 @@ def build_parser() -> argparse.ArgumentParser:
     )
     hw.add_argument("--plot", type=Path, default=None, help="also write the ceilings plot (SVG)")
 
+    exp = commands.add_parser(
+        "exp-throughput",
+        help="measure exp_libm and exp_neon_poly (ns per element) into the micro-kernel file",
+    )
+    exp.add_argument("--seconds", type=float, default=0.2, help="seconds per repeat (default 0.2)")
+    exp.add_argument("--repeats", type=int, default=5, help="repeats, median taken (default 5)")
+    exp.add_argument("--out", type=Path, default=None, help=f"default {MICROKERNEL_JSON}")
+    exp.add_argument("--tool-dir", type=Path, default=None, help="directory of kf-microkernel")
+
+    calibrate = commands.add_parser(
+        "calibrate", help="derive a tolerance from validation runs (no timing)"
+    )
+    calibrate_commands = calibrate.add_subparsers(dest="calibrate_command", required=True)
+    attention = calibrate_commands.add_parser(
+        "attention", help="tau_att: four times the largest libm error (spec 8.2)"
+    )
+    attention.add_argument("--out", type=Path, default=None, help="also write the report here")
+
     load = commands.add_parser("load", help="machine load tools")
     load_commands = load.add_subparsers(dest="load_command", required=True)
-    calibrate = load_commands.add_parser("calibrate", help="calibrate the quiet gate on idle")
-    calibrate.add_argument("--seconds", type=float, default=60.0)
-    calibrate.add_argument("--out", type=Path, default=None, help=f"default {QUIET_JSON}")
+    quiet = load_commands.add_parser("calibrate", help="calibrate the quiet gate on idle")
+    quiet.add_argument("--seconds", type=float, default=60.0)
+    quiet.add_argument("--out", type=Path, default=None, help=f"default {QUIET_JSON}")
 
     evaluate = commands.add_parser("eval", help="evaluate one schedule on a primary problem")
     evaluate.add_argument("--problem", required=True, help="a key of PRIMARY, e.g. gemm")
@@ -114,6 +132,17 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             plot_roofline_ceilings(Hardware.from_dict(result), args.plot)
         print(json.dumps({"wrote": _shown(out), "load_class": result["load_class"]}))
+    elif args.command == "calibrate":
+        from kernelforge.evaluator import calibrate
+
+        report = calibrate.calibrate_attention(args.out)
+        print(json.dumps({k: v for k, v in report.items() if k != "rows"}))
+    elif args.command == "exp-throughput":
+        from kernelforge.evaluator import hwchar
+
+        out = args.out if args.out is not None else paths.repo_root() / MICROKERNEL_JSON
+        entry = hwchar.exp_throughput_command(out, args.seconds, args.repeats, args.tool_dir)
+        print(json.dumps({"wrote": _shown(out), "ns_per_element": entry["ns_per_element"]}))
     elif args.command == "load" and args.load_command == "diagnose":
         from kernelforge.evaluator import hwchar
 
@@ -286,7 +315,7 @@ def _search_command(args: argparse.Namespace) -> int:
     from kernelforge.search.cost_search import CostModelSearch
     from kernelforge.search.random_search import RandomSearch
     from kernelforge.search.runner import RunSpec, make_run_id, read_log, run_search
-    from kernelforge.search.state import kind_of, parse_fixed
+    from kernelforge.search.state import kind_of, kinds_of, parse_fixed
 
     if args.problem not in PRIMARY:
         raise SystemExit(f"kf search: unknown problem {args.problem!r}: one of {sorted(PRIMARY)}")
@@ -295,9 +324,13 @@ def _search_command(args: argparse.Namespace) -> int:
     if args.seed is None:
         raise SystemExit(f"kf search: --method {args.method} needs --seed")
     problem = PRIMARY[args.problem]
-    kind = kind_of(problem)
-    if args.kind is not None and args.kind != kind:
-        raise SystemExit(f"kf search: problem {args.problem!r} is tuned by kind {kind!r}")
+    default_kind = kind_of(problem)
+    kind = args.kind if args.kind is not None else default_kind
+    if kind not in kinds_of(problem):
+        raise SystemExit(
+            f"kf search: problem {args.problem!r} is tuned by kind(s) "
+            f"{', '.join(kinds_of(problem))}, not {kind!r}"
+        )
     try:
         fixed = parse_fixed(kind, args.fix)
     except ValueError as error:
@@ -309,13 +342,20 @@ def _search_command(args: argparse.Namespace) -> int:
     else:
         method = RandomSearch(kind, fixed=fixed)
     spec = RunSpec(
-        make_run_id(args.method, args.problem, seed=args.seed, fixed=fixed),
+        make_run_id(
+            args.method,
+            args.problem,
+            seed=args.seed,
+            fixed=fixed,
+            kind=None if kind == default_kind else kind,
+        ),
         args.method,
         args.problem,
         args.seed,
         None,
         args.budget,
         fixed,
+        kind,
     )
     log_dir = root / "results" / "search" / problem_id(problem)
     evaluator, sampler = _make_evaluator(MeasurementStore(root), quiet_gate=not args.no_quiet_gate)

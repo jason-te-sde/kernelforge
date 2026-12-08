@@ -1,8 +1,11 @@
 #include "runtime/reference.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <string>
+#include <vector>
 
 #include "runtime/error.h"
 
@@ -58,6 +61,53 @@ void gemm_reference(const GemmDesc& desc, const float* a, const float* b, const 
         x = 0.5 * x * (1.0 + std::tanh(0.7978845608028654 * (x + 0.044715 * x * x * x)));
       }
       c[i * n + j] = x;
+    }
+  }
+}
+
+void attention_reference(const AttentionDesc& desc, const float* q, const float* k, const float* v,
+                         std::span<double> o) {
+  if (desc.heads <= 0 || desc.seq_len <= 0 || desc.head_dim <= 0) {
+    throw Error("attention shape must be positive, got heads=" + std::to_string(desc.heads) +
+                " seq_len=" + std::to_string(desc.seq_len) +
+                " head_dim=" + std::to_string(desc.head_dim));
+  }
+  const size_t heads = static_cast<size_t>(desc.heads);
+  const size_t length = static_cast<size_t>(desc.seq_len);
+  const size_t d = static_cast<size_t>(desc.head_dim);
+  if (o.size() != heads * length * d) {
+    throw Error("o has " + std::to_string(o.size()) + " elements, but heads*seq_len*head_dim is " +
+                std::to_string(heads * length * d));
+  }
+  const double scale = 1.0 / std::sqrt(static_cast<double>(desc.head_dim));
+  std::vector<double> p(length);
+  for (size_t h = 0; h < heads; ++h) {
+    const float* qh = q + h * length * d;
+    const float* kh = k + h * length * d;
+    const float* vh = v + h * length * d;
+    double* oh = o.data() + h * length * d;
+    for (size_t i = 0; i < length; ++i) {
+      const size_t visible = desc.causal ? i + 1 : length;
+      double max = -std::numeric_limits<double>::infinity();
+      for (size_t j = 0; j < visible; ++j) {
+        double dot = 0.0;
+        for (size_t c = 0; c < d; ++c) {
+          dot += static_cast<double>(qh[i * d + c]) * static_cast<double>(kh[j * d + c]);
+        }
+        p[j] = dot * scale;
+        max = std::max(max, p[j]);
+      }
+      double sum = 0.0;
+      for (size_t j = 0; j < visible; ++j) {
+        p[j] = std::exp(p[j] - max);
+        sum += p[j];
+      }
+      double* row = oh + i * d;
+      for (size_t c = 0; c < d; ++c) row[c] = 0.0;
+      for (size_t j = 0; j < visible; ++j) {
+        for (size_t c = 0; c < d; ++c) row[c] += p[j] * static_cast<double>(vh[j * d + c]);
+      }
+      for (size_t c = 0; c < d; ++c) row[c] /= sum;
     }
   }
 }

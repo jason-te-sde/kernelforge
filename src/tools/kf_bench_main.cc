@@ -44,19 +44,38 @@ int64_t positive(const kf::tools::Args& args, const std::string& name, int64_t f
   return value;
 }
 
-// The tolerance an operator other than GEMM is judged by lives in the tolerances file under
-// "<op>_max_ratio". GEMM's bound is derived from K and needs no file.
+// The tolerance key an operator other than GEMM is judged by in the tolerances file: attention
+// reads "attention_tau", any other operator "<op>_max_ratio". GEMM's bound is derived from K and
+// needs no file.
+std::string tolerance_key(const std::string& op) {
+  return op == "attention" ? "attention_tau" : op + "_max_ratio";
+}
+
 kf::Tolerances tolerances_for(const std::string& problem, const kf::tools::Args& args) {
   const auto fields = kf::parse_flat_object(problem);
   const auto op = fields.find("op");
   if (op == fields.end() || op->second == "gemm") return {};
+  const std::string key = tolerance_key(op->second);
   if (!args.has("tolerances")) {
     throw kf::Error("--tolerances FILE is required for op " + op->second + ": it holds the key \"" +
-                    op->second + "_max_ratio\"");
+                    key + "\"");
   }
   kf::Tolerances tolerances = kf::Tolerances::load(args.text("tolerances"));
-  tolerances.get(op->second + "_max_ratio");
+  tolerances.get(key);
   return tolerances;
+}
+
+// Useful FLOPs of one run, for the GFLOP/s figure: 2MNK for GEMM, 4 h L^2 d for attention (half
+// of it under a causal mask, since a fully masked block is never computed).
+double problem_flops(const kf::ProblemSpec& spec) {
+  if (spec.op == KF_OP_ATTENTION) {
+    const kf::AttentionDesc& a = spec.attention;
+    const double full = 4.0 * static_cast<double>(a.heads) * static_cast<double>(a.seq_len) *
+                        static_cast<double>(a.seq_len) * static_cast<double>(a.head_dim);
+    return a.causal ? full / 2.0 : full;
+  }
+  return 2.0 * static_cast<double>(spec.gemm.m) * static_cast<double>(spec.gemm.n) *
+         static_cast<double>(spec.gemm.k);
 }
 
 std::optional<std::map<std::string, uint64_t>> count_one_run(
@@ -132,9 +151,7 @@ int run(int argc, char** argv) {
       }
       const kf::TimingStats stats = kf::time_kernel(validated, pool, timing);
       result.timing = stats;
-      const double flops = 2.0 * static_cast<double>(spec.gemm.m) *
-                           static_cast<double>(spec.gemm.n) * static_cast<double>(spec.gemm.k);
-      result.gflops = flops / static_cast<double>(stats.median_ns);  // flops per ns = GFLOP/s
+      result.gflops = problem_flops(spec) / static_cast<double>(stats.median_ns);  // = GFLOP/s
       if (args.has("counters")) result.counters = count_one_run(validated, pool);
     }
   }

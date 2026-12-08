@@ -31,6 +31,14 @@ double gemm_error_bound(const GemmDesc& desc, double absprod, double ref);
 Verdict check_gemm(const GemmDesc& desc, std::span<const float> got, std::span<const double> ref,
                    std::span<const double> absprod);
 
+// The attention check: the largest |got - ref| over all elements must not exceed `tau`
+// (results/tolerances.json, key attention_tau; ADR 0003). The first non-finite element fails with
+// reason "non-finite at <i>". max_ratio is max_abs_err / tau and worst_index is the element with
+// the largest error. Throws kf::Error when the sizes differ from heads*seq_len*head_dim or tau is
+// not positive.
+Verdict check_attention(const AttentionDesc& desc, std::span<const float> got,
+                        std::span<const double> ref, double tau);
+
 }  // namespace kf
 
 #endif  // KF_RUNTIME_VALIDATE_H

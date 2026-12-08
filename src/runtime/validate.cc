@@ -60,4 +60,46 @@ Verdict check_gemm(const GemmDesc& desc, std::span<const float> got, std::span<c
   return verdict;
 }
 
+Verdict check_attention(const AttentionDesc& desc, std::span<const float> got,
+                        std::span<const double> ref, double tau) {
+  const size_t want = static_cast<size_t>(desc.heads) * static_cast<size_t>(desc.seq_len) *
+                      static_cast<size_t>(desc.head_dim);
+  if (got.size() != want || ref.size() != want) {
+    std::ostringstream message;
+    message << "check_attention needs heads*seq_len*head_dim=" << want
+            << " elements in each of got and ref, got " << got.size() << " and " << ref.size();
+    throw Error(message.str());
+  }
+  if (!(tau > 0.0)) {
+    std::ostringstream message;
+    message << "check_attention needs a positive tolerance, got " << tau;
+    throw Error(message.str());
+  }
+  Verdict verdict{true, 0.0, 0.0, 0, ""};
+  for (size_t i = 0; i < want; ++i) {
+    const double value = static_cast<double>(got[i]);
+    if (!std::isfinite(value)) {
+      verdict.ok = false;
+      verdict.worst_index = static_cast<int64_t>(i);
+      verdict.reason = "non-finite at " + std::to_string(i);
+      return verdict;
+    }
+    const double err = std::fabs(value - ref[i]);
+    if (err > verdict.max_abs_err) {
+      verdict.max_abs_err = err;
+      verdict.worst_index = static_cast<int64_t>(i);
+    }
+  }
+  verdict.max_ratio = verdict.max_abs_err / tau;
+  if (!(verdict.max_abs_err <= tau)) {
+    const size_t at = static_cast<size_t>(verdict.worst_index);
+    std::ostringstream message;
+    message << "max abs error " << verdict.max_abs_err << " exceeds tau " << tau << " at " << at
+            << ": got " << static_cast<double>(got[at]) << ", reference " << ref[at];
+    verdict.ok = false;
+    verdict.reason = message.str();
+  }
+  return verdict;
+}
+
 }  // namespace kf

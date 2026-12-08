@@ -40,6 +40,15 @@ const char* epilogue_name(kf_epilogue epi) {
   return "?";
 }
 
+bool to_bool(const std::map<std::string, std::string>& fields, const std::string& key,
+             const std::string& json) {
+  const auto it = fields.find(key);
+  if (it == fields.end()) throw Error("problem has no field \"" + key + "\": " + json);
+  if (it->second == "true") return true;
+  if (it->second == "false") return false;
+  throw Error("problem field \"" + key + "\" must be true or false, got: " + it->second);
+}
+
 }  // namespace
 
 std::map<std::string, std::string> parse_flat_object(const std::string& text) {
@@ -104,14 +113,25 @@ ProblemSpec parse_problem(const std::string& json) {
   const auto fields = parse_flat_object(json);
   const auto op = fields.find("op");
   if (op == fields.end()) throw Error("problem has no field \"op\": " + json);
+  if (op->second == "attention") {
+    ProblemSpec spec{};
+    spec.op = KF_OP_ATTENTION;
+    spec.attention = {to_int(fields, "heads", json), to_int(fields, "seq_len", json),
+                      to_int(fields, "head_dim", json), to_bool(fields, "causal", json)};
+    if (spec.attention.heads <= 0 || spec.attention.seq_len <= 0 || spec.attention.head_dim <= 0) {
+      throw Error("attention shape must be positive: " + json);
+    }
+    return spec;
+  }
   if (op->second != "gemm") {
-    throw Error("unsupported op \"" + op->second + "\": this build handles gemm");
+    throw Error("unsupported op \"" + op->second + "\": this build handles gemm and attention");
   }
   const auto epilogue = fields.find("epilogue");
   if (epilogue == fields.end()) throw Error("problem has no field \"epilogue\": " + json);
-  ProblemSpec spec{KF_OP_GEMM,
-                   {to_int(fields, "m", json), to_int(fields, "n", json), to_int(fields, "k", json),
-                    parse_epilogue(epilogue->second)}};
+  ProblemSpec spec{};
+  spec.op = KF_OP_GEMM;
+  spec.gemm = {to_int(fields, "m", json), to_int(fields, "n", json), to_int(fields, "k", json),
+               parse_epilogue(epilogue->second)};
   if (spec.gemm.m <= 0 || spec.gemm.n <= 0 || spec.gemm.k <= 0) {
     throw Error("gemm shape must be positive: " + json);
   }
@@ -119,21 +139,45 @@ ProblemSpec parse_problem(const std::string& json) {
 }
 
 std::string problem_json(const ProblemSpec& spec) {
+  if (spec.op == KF_OP_ATTENTION) {
+    const AttentionDesc& a = spec.attention;
+    return "{\"op\":\"attention\",\"heads\":" + std::to_string(a.heads) +
+           ",\"seq_len\":" + std::to_string(a.seq_len) +
+           ",\"head_dim\":" + std::to_string(a.head_dim) +
+           ",\"causal\":" + (a.causal ? "true" : "false") + "}";
+  }
   return "{\"op\":\"gemm\",\"m\":" + std::to_string(spec.gemm.m) +
          ",\"n\":" + std::to_string(spec.gemm.n) + ",\"k\":" + std::to_string(spec.gemm.k) +
          ",\"epilogue\":\"" + epilogue_name(spec.gemm.epi) + "\"}";
 }
 
 std::string problem_id(const ProblemSpec& spec) {
+  if (spec.op == KF_OP_ATTENTION) {
+    const AttentionDesc& a = spec.attention;
+    return "attention-h" + std::to_string(a.heads) + "-l" + std::to_string(a.seq_len) + "-d" +
+           std::to_string(a.head_dim) + (a.causal ? "-causal" : "-noncausal");
+  }
   return "gemm-" + std::to_string(spec.gemm.m) + "x" + std::to_string(spec.gemm.n) + "x" +
          std::to_string(spec.gemm.k) + "-" + epilogue_name(spec.gemm.epi);
 }
 
 std::vector<ProblemSpec> validation_shapes(const ProblemSpec& spec) {
-  const int64_t shapes[3][3] = {{1, 1, 1}, {7, 13, 5}, {129, 67, 300}};
   std::vector<ProblemSpec> out;
+  if (spec.op == KF_OP_ATTENTION) {
+    const int64_t shapes[3][2] = {{1, 1}, {2, 17}, {3, 130}};
+    for (const auto& shape : shapes) {
+      ProblemSpec small = spec;
+      small.attention.heads = shape[0];
+      small.attention.seq_len = shape[1];
+      out.push_back(small);
+    }
+    return out;
+  }
+  const int64_t shapes[3][3] = {{1, 1, 1}, {7, 13, 5}, {129, 67, 300}};
   for (const auto& shape : shapes) {
-    out.push_back({spec.op, {shape[0], shape[1], shape[2], spec.gemm.epi}});
+    ProblemSpec small = spec;
+    small.gemm = {shape[0], shape[1], shape[2], spec.gemm.epi};
+    out.push_back(small);
   }
   return out;
 }

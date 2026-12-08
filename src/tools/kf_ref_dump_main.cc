@@ -4,8 +4,10 @@
 // float64 .npy files into DIR, so that Python never regenerates inputs. Supported ops:
 //   gemm  {"op":"gemm","m":M,"n":N,"k":K,"epilogue":"none"|"bias"|"bias_gelu"}
 //         writes a.npy, b.npy, bias.npy (unless the epilogue is none), ref.npy and absprod.npy.
+//   attention  {"op":"attention","heads":H,"seq_len":L,"head_dim":D,"causal":true|false}
+//         writes q.npy, k.npy, v.npy and ref.npy, each [H, L, D].
 // Inputs follow rule R4: A ~ N(0,1) on stream 1, B ~ N(0,1/sqrt(K)) on stream 2, bias ~ N(0,1) on
-// stream 3.
+// stream 3; Q, K and V ~ N(0,1) on streams 1, 2 and 3.
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -46,6 +48,20 @@ void dump_gemm(const std::string& problem, uint64_t seed, const std::filesystem:
   kf::write_npy(out / "absprod.npy", absprod, {desc.m, desc.n});
 }
 
+void dump_attention(const std::string& problem, uint64_t seed, const std::filesystem::path& out) {
+  const kf::AttentionDesc desc = kf::parse_problem(problem).attention;
+  const kf::AttentionInputs inputs = kf::make_attention_inputs(desc, seed);
+  std::vector<double> ref(inputs.q.size());
+  kf::attention_reference(desc, inputs.q.data(), inputs.k.data(), inputs.v.data(), ref);
+
+  const std::vector<int64_t> shape = {desc.heads, desc.seq_len, desc.head_dim};
+  std::filesystem::create_directories(out);
+  kf::write_npy(out / "q.npy", inputs.q, shape);
+  kf::write_npy(out / "k.npy", inputs.k, shape);
+  kf::write_npy(out / "v.npy", inputs.v, shape);
+  kf::write_npy(out / "ref.npy", ref, shape);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -54,7 +70,11 @@ int main(int argc, char** argv) {
     const std::string problem = args.text("problem");
     const int64_t seed = args.integer("seed");
     const std::filesystem::path out = args.text("out");
-    dump_gemm(problem, static_cast<uint64_t>(seed), out);
+    if (kf::parse_problem(problem).op == KF_OP_ATTENTION) {
+      dump_attention(problem, static_cast<uint64_t>(seed), out);
+    } else {
+      dump_gemm(problem, static_cast<uint64_t>(seed), out);
+    }
     return 0;
   } catch (const std::exception& error) {
     std::fprintf(stderr, "kf-ref-dump: %s\n", error.what());

@@ -36,10 +36,26 @@ VALUE_SETS: dict[str, dict[str, tuple]] = {
         "partition": ("rows", "cols", "tiles2d"),
         "fuse_epilogue": (True, False),
     },
+    "attention": {
+        "br": (8, 16, 32, 64, 128),
+        "bc": (16, 32, 64, 128, 256),
+        "mr": (4, 8, 12, 16),
+        "nr": (4, 8, 12, 16),
+        "exp_impl": ("libm", "neon_poly"),
+        "k_unroll": (1, 2, 4),
+        "kv_prefetch": (False, True),
+        "threads": (1, 2, 4, 6, 8),
+        "partition": ("heads", "q_blocks", "heads_x_q_blocks"),
+    },
+}
+# The unfused baseline searches the GEMM parameters (its products have no epilogue, so the flag is
+# not one of them); a raw schedule nests them under "gemm".
+VALUE_SETS["attention_unfused"] = {
+    name: values for name, values in VALUE_SETS["gemm"].items() if name != "fuse_epilogue"
 }
 
 # Bumped only when the rules that interpret a kind's value sets change; never for a frozen kind.
-SPACE_RULES_VERSIONS: dict[str, str] = {"gemm": "1"}
+SPACE_RULES_VERSIONS: dict[str, str] = {"gemm": "1", "attention": "1", "attention_unfused": "1"}
 
 _MAX_DRAWS = 1000
 
@@ -94,13 +110,23 @@ def sample_raw(
                 raw[name] = fixed[name]
             else:
                 raw[name] = values[int(rng.integers(len(values)))]
+        if register_vectors(int(raw["mr"]), int(raw["nr"])) > 32:  # type: ignore[call-overload]
+            continue
         if kind == "gemm":
-            if register_vectors(int(raw["mr"]), int(raw["nr"])) > 32:  # type: ignore[call-overload]
-                continue
             if raw["prefetch"] == "off":
                 raw["prefetch_distance"] = 1
             if raw["threads"] == 1:
                 raw["partition"] = "rows"
+        elif kind == "attention":
+            if raw["threads"] == 1:
+                raw["partition"] = "heads"
+        else:
+            raw.pop("kind")
+            if raw["prefetch"] == "off":
+                raw["prefetch_distance"] = 1
+            if raw["threads"] == 1:
+                raw["partition"] = "rows"
+            return {"kind": kind, "gemm": {"kind": "gemm", **raw, "fuse_epilogue": True}}
         return raw
     raise ValueError(
         f"no schedule within the register budget after {_MAX_DRAWS} draws with fixed={fixed}"

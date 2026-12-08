@@ -17,9 +17,10 @@ import numpy as np
 from scipy.optimize import minimize
 
 from kernelforge.model.hardware import Hardware, MicroEfficiency
+from kernelforge.model.traffic_attention import traffic_attention
 from kernelforge.model.traffic_gemm import Traffic, gemm_traffic
-from kernelforge.problems import GemmProblem
-from kernelforge.schedule.types import GemmSchedule
+from kernelforge.problems import AttentionProblem, GemmProblem
+from kernelforge.schedule.types import AttentionSchedule, GemmSchedule, UnfusedAttentionSchedule
 from kernelforge.schedule.validate import ValidatedSchedule
 
 COEFF_BOUNDS = (0.1, 10.0)
@@ -54,9 +55,22 @@ def terms(
         traffic = gemm_traffic(s, p, hw)
         efficiency = eff.lookup(s.mr, s.nr, s.k_unroll, s.pack_a, s.pack_b)
         threads = s.threads
+        exp_ns = 0.0
+    elif isinstance(s, AttentionSchedule) and isinstance(p, AttentionProblem):
+        traffic = traffic_attention(s, p, hw)
+        efficiency = eff.lookup(s.mr, s.nr, s.k_unroll, False, True)  # Q raw, packed K and V
+        threads = s.threads
+        exp_ns = eff.exp_ns(s.exp_impl)
+    elif isinstance(s, UnfusedAttentionSchedule) and isinstance(p, AttentionProblem):
+        traffic = traffic_attention(s, p, hw)
+        g = s.gemm
+        efficiency = eff.lookup(g.mr, g.nr, g.k_unroll, g.pack_a, g.pack_b)
+        threads = s.threads
+        exp_ns = eff.exp_ns("libm")
     else:
         raise ValueError(f"no cost model for a {s.kind!r} schedule yet")
     t_compute = traffic.flops / (hw.peak_at(threads) * 1e9 * efficiency)
+    t_compute += traffic.exp_count * exp_ns * 1e-9 / threads
     t_dram = traffic.dram_bytes / (hw.bw_at("dram", threads) * 1e9)
     t_l2 = (traffic.l2_bytes + traffic.pack_bytes) / (hw.bw_at("l2", threads) * 1e9)
     return t_compute, t_dram, t_l2, traffic

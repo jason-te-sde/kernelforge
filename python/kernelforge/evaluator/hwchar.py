@@ -102,6 +102,59 @@ def characterise(
     }
 
 
+EXP_KEY = "exp"
+
+
+def merge_exp_throughput(path: Path, measured: dict[str, Any]) -> None:
+    """Puts the output of `kf-microkernel --exp` under the key "exp" of the GEMM table at `path`.
+
+    The merge is textual: the file is a single JSON object, and the new entry is written just
+    before its closing brace, so the GEMM table keeps its bytes. An earlier "exp" entry, which is
+    always the last, is replaced.
+    """
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"{path.name} does not exist: write the GEMM table first "
+            f"(`kf-microkernel > {path.name}`)"
+        )
+    rows = measured.get("ns_per_element", {})
+    for name in ("exp_libm", "exp_neon_poly"):
+        if not isinstance(rows.get(name), int | float):
+            raise ValueError(f"the exp output has no number for {name!r}: {measured}")
+    text = path.read_text(encoding="utf-8")
+    if json.loads(text).get(EXP_KEY) is not None:
+        text = text[: text.rindex(f',"{EXP_KEY}":')] + "}"
+    body = text.rstrip()
+    if not body.endswith("}"):
+        raise ValueError(f"{path.name} is not a JSON object")
+    entry = json.dumps(measured, separators=(",", ":"))
+    path.write_text(f'{body[:-1]},"{EXP_KEY}":{entry}}}\n', encoding="utf-8")
+
+
+def exp_throughput_command(
+    out: Path,
+    seconds: float = 0.2,
+    repeats: int = 5,
+    tool_dir: Path | None = None,
+    runner: Runner | None = None,
+) -> dict[str, Any]:
+    """Measures exp_libm and exp_neon_poly (ns per element, one thread, L1) and merges them into
+    the micro-kernel file at `out`. It is a measurement: run it in a quiet window."""
+    tool_dir = tool_dir if tool_dir is not None else default_tool_dir()
+    run = runner if runner is not None else run_tool
+    command = [
+        str(tool_dir / "kf-microkernel"),
+        "--exp",
+        "--seconds",
+        str(seconds),
+        "--repeats",
+        str(repeats),
+    ]
+    measured = run(command)
+    merge_exp_throughput(out, measured)
+    return measured
+
+
 def load_thresholds(quiet_path: Path) -> load.QuietThresholds:
     """The calibrated thresholds when `quiet_path` exists, else the defaults."""
     if not quiet_path.is_file():

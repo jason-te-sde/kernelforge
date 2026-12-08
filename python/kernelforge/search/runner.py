@@ -27,7 +27,14 @@ from kernelforge.problems import PRIMARY, problem_id
 from kernelforge.schedule.space import space_hash
 from kernelforge.schedule.validate import ScheduleError, validate_schedule
 from kernelforge.search.budget import Budget
-from kernelforge.search.state import INVALID_PROPOSAL, Method, SearchState, Trial, kind_of
+from kernelforge.search.state import (
+    INVALID_PROPOSAL,
+    Method,
+    SearchState,
+    Trial,
+    kind_of,
+    kinds_of,
+)
 
 # Header fields that identify a run. The others (commit, start time) legitimately differ when a
 # run is resumed in a later window.
@@ -63,6 +70,7 @@ class RunSpec:
     model: str | None
     budget: int = 100
     fixed: dict[str, Any] | None = None
+    kind: str | None = None  # the schedule kind searched; None is the problem's default
 
 
 @dataclass(frozen=True)
@@ -80,9 +88,11 @@ def make_run_id(
     model: str | None = None,
     round_: int | None = None,
     fixed: Mapping[str, Any] | None = None,
+    kind: str | None = None,
 ) -> str:
-    """`<method>-<problem_key>-s<seed>` plus `-fix-<k>-<v>` per fixed parameter, or
-    `agent-<problem_key>-<model>-r<round>` for an agent run."""
+    """`<method>-<problem_key>-s<seed>` plus `-kind-<kind>` when the run searches a kind other
+    than the problem's default (so the logs of two kinds never collide) and `-fix-<k>-<v>` per
+    fixed parameter, or `agent-<problem_key>-<model>-r<round>` for an agent run."""
     if method == "agent":
         if model is None or round_ is None:
             raise ValueError("an agent run id needs a model and a round")
@@ -95,6 +105,8 @@ def make_run_id(
         if seed is None:
             raise ValueError(f"a {method} run id needs a seed")
         base = f"{method}-{problem_key}-s{seed}"
+    if kind is not None:
+        base += f"-kind-{kind}"
     for name in sorted(fixed or {}):
         value = str(fixed[name]).lower()  # type: ignore[index]
         base += f"-fix-{name}-{value}"
@@ -230,7 +242,12 @@ def run_search(
         raise ValueError(f"unknown problem {spec.problem_key!r}: one of {sorted(PRIMARY)}")
     problem = PRIMARY[spec.problem_key]
     pid = problem_id(problem)
-    kind = kind_of(problem)
+    kind = spec.kind if spec.kind is not None else kind_of(problem)
+    if kind not in kinds_of(problem):
+        raise ValueError(
+            f"{spec.run_id}: problem {spec.problem_key!r} is tuned by kinds "
+            f"{list(kinds_of(problem))}, not {kind!r}"
+        )
     method_kind = getattr(method, "kind", kind)
     if method_kind != kind:
         raise ValueError(

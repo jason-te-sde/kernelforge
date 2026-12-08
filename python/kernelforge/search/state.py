@@ -8,7 +8,14 @@ from typing import Any, Literal, Protocol
 
 import numpy as np
 
-from kernelforge.problems import PRIMARY, SUPPLEMENTARY, GemmProblem, Problem, problem_id
+from kernelforge.problems import (
+    PRIMARY,
+    SUPPLEMENTARY,
+    AttentionProblem,
+    GemmProblem,
+    Problem,
+    problem_id,
+)
 from kernelforge.schedule.space import sample_raw
 from kernelforge.schedule.validate import ValidatedSchedule, validate_schedule
 
@@ -58,11 +65,22 @@ class Method(Protocol):
     def propose(self, state: SearchState, rng: np.random.Generator) -> dict[str, Any]: ...
 
 
-def kind_of(problem: Problem) -> str:
-    """The schedule kind that tunes `problem`."""
+def kinds_of(problem: Problem) -> tuple[str, ...]:
+    """The schedule kinds that tune `problem`, the one it is searched with first.
+
+    Attention has two: the fused kernel, and the unfused baseline whose own GEMM schedule is
+    searched on the same problem (rule R6).
+    """
     if isinstance(problem, GemmProblem):
-        return "gemm"
+        return ("gemm",)
+    if isinstance(problem, AttentionProblem):
+        return ("attention", "attention_unfused")
     raise ValueError(f"no search is defined for {type(problem).__name__} yet")
+
+
+def kind_of(problem: Problem) -> str:
+    """The schedule kind that tunes `problem` by default."""
+    return kinds_of(problem)[0]
 
 
 def problem_for_id(pid: str) -> Problem:

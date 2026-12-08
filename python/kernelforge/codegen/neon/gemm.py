@@ -66,6 +66,8 @@ PC_HEADER_DROP_K_TAIL = block(
 
 PACK_A = "k::pack_a<kMr>(mc, kc, g.a + ic * g.k + pc, g.k, a_blk);"
 PACK_B = "k::pack_b<kNr>(kc, nc, g.b + pc * g.n + jc, g.n, b_blk);"
+# S = Q K^T reads B = K^T from K as stored: bt is the n x k matrix with leading dimension k.
+PACK_B_TRANSPOSED = "k::pack_b_transposed<kNr>(kc, nc, g.b + jc * g.k + pc, g.k, b_blk);"
 RAW_A = "const float* a_blk = g.a + ic * g.k + pc;"
 RAW_B = "const float* b_blk = g.b + pc * g.n + jc;"
 
@@ -146,7 +148,7 @@ def _parameters(s: GemmSchedule) -> str:
     )
 
 
-def _schedule_comment(s: GemmSchedule) -> str:
+def schedule_comment(s: GemmSchedule) -> str:
     lines = [
         f"mr={s.mr} nr={s.nr} k_unroll={s.k_unroll} prefetch={s.prefetch}"
         f" distance={s.prefetch_distance}",
@@ -309,7 +311,7 @@ def _kernels(s: GemmSchedule) -> str:
     return "\n\n".join(out)
 
 
-def _run_block(s: GemmSchedule, flaw: str | None) -> str:
+def _run_block(s: GemmSchedule, flaw: str | None, transposed_b: bool = False) -> str:
     order = s.outer_order.split("_")
     depth_of = {name: i for i, name in enumerate(order)}
     pack_b_at = max(depth_of["jc"], depth_of["pc"])
@@ -324,7 +326,7 @@ def _run_block(s: GemmSchedule, flaw: str | None) -> str:
         assert header is not None
         lines.append(indent(header, depth + 1))
         if s.pack_b and depth == pack_b_at:
-            lines.append(indent(PACK_B, depth + 2))
+            lines.append(indent(PACK_B_TRANSPOSED if transposed_b else PACK_B, depth + 2))
         if s.pack_a and depth == pack_a_at:
             lines.append(indent(PACK_A, depth + 2))
     body = 4
@@ -429,6 +431,25 @@ def _entry(s: GemmSchedule) -> str:
     return "\n".join(lines)
 
 
+def gemm_sections(s: GemmSchedule, transposed_b: bool = False) -> list[str]:
+    """The parameter block, task partition, micro-kernel glue, loop nest and driver of `s`, in
+    order, for a translation unit that embeds a GEMM as a building block (the unfused attention).
+
+    With `transposed_b`, B is read as the transpose of the matrix `b` points at, which holds n
+    rows of k floats; that product needs `pack_b` on. `s` must also pack A: a partial tile of
+    unpacked operands is computed from raw row-major B, which a transposed B is not.
+    """
+    if transposed_b and not (s.pack_a and s.pack_b):
+        raise ValueError("a transposed B needs pack_a and pack_b: partial tiles read packed panels")
+    return [
+        _parameters(s),
+        _task_block(None),
+        _kernels(s),
+        _run_block(s, None, transposed_b),
+        _driver(s),
+    ]
+
+
 def generate_gemm(vs: ValidatedSchedule, flaw: str | None = None) -> str:
     """The source text of the kernel for a validated GEMM schedule.
 
@@ -451,7 +472,7 @@ def generate_gemm(vs: ValidatedSchedule, flaw: str | None = None) -> str:
         "//",
         "// Schedule:",
     ]
-    banner.append(_schedule_comment(s))
+    banner.append(schedule_comment(s))
     if flaw is not None:
         banner += ["//", f"// DELIBERATE FLAW: {flaw}. This kernel is wrong on purpose."]
     sections = [

@@ -28,8 +28,16 @@ struct GemmInputs {
 };
 GemmInputs make_gemm_inputs(const GemmDesc& desc, uint64_t seed);
 
+// The seeded inputs of an attention problem (rule R4): Q, K and V ~ N(0,1) on streams 1, 2 and 3,
+// each [heads][seq_len][head_dim].
+struct AttentionInputs {
+  std::vector<float> q, k, v;
+};
+AttentionInputs make_attention_inputs(const AttentionDesc& desc, uint64_t seed);
+
 // Per-operator tolerances, read from a flat JSON object of numbers. GEMM does not use them (its
-// bound is derived in validate.h); attention and MoE look their keys up here.
+// bound is derived in validate.h); attention reads "attention_tau" and MoE will look its key up
+// here.
 class Tolerances {
  public:
   Tolerances() = default;
@@ -70,6 +78,17 @@ struct GemmRun {
   kf_args args(const GemmDesc& desc);
 };
 
+// The same for attention: Q, K, V and the output O.
+struct AttentionRun {
+  AttentionInputs inputs;
+  std::vector<float> o;
+  std::unique_ptr<float, AlignedFree> workspace;
+  int64_t workspace_bytes = 0;
+
+  void reset_outputs();
+  kf_args args(const AttentionDesc& desc);
+};
+
 struct Rejected {
   Verdict verdict;
   std::string problem_json;  // the shape that failed
@@ -97,7 +116,7 @@ class ValidatedKernel {
   const LoadedKernel& kernel() const { return kernel_; }
   const ProblemSpec& problem() const { return spec_; }
   const Verdict& verdict() const { return verdict_; }  // of the target shape
-  int64_t workspace_bytes() const { return run_.workspace_bytes; }
+  int64_t workspace_bytes() const;
 
  private:
   friend std::variant<ValidatedKernel, Rejected> validate_kernel(
@@ -105,7 +124,8 @@ class ValidatedKernel {
       const std::filesystem::path& reference_cache, const Tolerances& tolerances);
   friend void run_validated(const ValidatedKernel& validated, ThreadPool& pool);
 
-  ValidatedKernel(LoadedKernel kernel, const ProblemSpec& spec, GemmRun run, Verdict verdict)
+  ValidatedKernel(LoadedKernel kernel, const ProblemSpec& spec,
+                  std::variant<GemmRun, AttentionRun> run, Verdict verdict)
       : kernel_(std::move(kernel)),
         spec_(spec),
         run_(std::move(run)),
@@ -113,7 +133,8 @@ class ValidatedKernel {
 
   LoadedKernel kernel_;
   ProblemSpec spec_;
-  mutable GemmRun run_;  // running the kernel overwrites its output buffer
+  // Running the kernel overwrites its output buffer.
+  mutable std::variant<GemmRun, AttentionRun> run_;
   Verdict verdict_;
 };
 

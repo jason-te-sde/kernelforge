@@ -61,10 +61,20 @@ def info_block(op: str, schedule_hash: str, generator_version: str) -> str:
     )
 
 
-EXPORTS = block(
-    """
-    extern "C" const kf_kernel_info* kf_kernel_info_v1(void) { return &kInfo; }
+def exports(workspace_bytes: str, reads_args: bool = True) -> str:
+    """The two exports every kernel has besides the entry point; `workspace_bytes` is the C++
+    expression of the workspace size, which reads `args` (the problem's shape) when `reads_args`."""
+    parameter = "const kf_args* args" if reads_args else "const kf_args*"
+    signature = f'extern "C" int64_t kf_workspace_bytes_v1({parameter})'
+    one_line = f"{signature} {{ return {workspace_bytes}; }}"
+    # clang-format keeps a short body on the signature's line and breaks a long one.
+    workspace = (
+        one_line if len(one_line) <= 100 else f"{signature} {{\n  return {workspace_bytes};\n}}"
+    )
+    return (
+        'extern "C" const kf_kernel_info* kf_kernel_info_v1(void) { return &kInfo; }\n\n'
+        + workspace
+    )
 
-    extern "C" int64_t kf_workspace_bytes_v1(const kf_args*) { return kWorkspaceBytes; }
-    """
-)
+
+EXPORTS = exports("kWorkspaceBytes", reads_args=False)

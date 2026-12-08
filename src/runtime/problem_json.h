@@ -17,10 +17,13 @@ std::map<std::string, std::string> parse_flat_object(const std::string& text);
 
 // A problem as the Python side writes it, e.g.
 //   {"op": "gemm", "m": 2048, "n": 2048, "k": 2048, "epilogue": "bias_gelu"}
-// Only GEMM is supported so far: another op throws kf::Error naming it.
+//   {"op": "attention", "heads": 8, "seq_len": 2048, "head_dim": 64, "causal": false}
+// Only GEMM and attention are supported so far: another op throws kf::Error naming it. The member
+// that matches `op` is the one that holds the problem.
 struct ProblemSpec {
   kf_op op;
-  GemmDesc gemm;
+  GemmDesc gemm{};
+  AttentionDesc attention{};
 };
 
 ProblemSpec parse_problem(const std::string& json);
@@ -28,7 +31,8 @@ ProblemSpec parse_problem(const std::string& json);
 // The problem as JSON text that parse_problem reads back.
 std::string problem_json(const ProblemSpec& spec);
 
-// A file-name-safe id that matches kernelforge.problems.problem_id: gemm-<m>x<n>x<k>-<epilogue>.
+// A file-name-safe id that matches kernelforge.problems.problem_id: gemm-<m>x<n>x<k>-<epilogue> or
+// attention-h<heads>-l<seq_len>-d<head_dim>-<causal|noncausal>.
 std::string problem_id(const ProblemSpec& spec);
 
 // The three small shapes every kernel must also get right (the same as the Python

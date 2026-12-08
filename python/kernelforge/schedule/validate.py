@@ -13,12 +13,19 @@ from dataclasses import InitVar, dataclass
 
 from pydantic import ValidationError
 
-from kernelforge.problems import GemmProblem, Problem
-from kernelforge.schedule.types import GemmSchedule, Schedule
+from kernelforge.problems import AttentionProblem, GemmProblem, Problem
+from kernelforge.schedule.types import (
+    AttentionSchedule,
+    GemmSchedule,
+    Schedule,
+    UnfusedAttentionSchedule,
+)
 
 # kind -> (model, the problem class it applies to)
 KINDS: dict[str, tuple[type[Schedule], type]] = {
     "gemm": (GemmSchedule, GemmProblem),
+    "attention": (AttentionSchedule, AttentionProblem),
+    "attention_unfused": (UnfusedAttentionSchedule, AttentionProblem),
 }
 
 _TOKEN = object()
@@ -51,16 +58,27 @@ def register_vectors(mr: int, nr: int) -> int:
     return mr * nr // 4 + nr // 4 + (mr + 3) // 4
 
 
-def canonicalize(s: Schedule, problem: Problem) -> Schedule:
-    """Maps schedules that compile to the same kernel onto one representative."""
+def _canonical_gemm(s: GemmSchedule) -> GemmSchedule:
     changes: dict[str, object] = {}
     if s.prefetch == "off":
         changes["prefetch_distance"] = 1
     if s.threads == 1:
         changes["partition"] = "rows"
-    if isinstance(problem, GemmProblem) and problem.epilogue == "none":
-        changes["fuse_epilogue"] = False
     return s.model_copy(update=changes) if changes else s
+
+
+def canonicalize(s: Schedule, problem: Problem) -> Schedule:
+    """Maps schedules that compile to the same kernel onto one representative."""
+    if isinstance(s, AttentionSchedule):
+        return s.model_copy(update={"partition": "heads"}) if s.threads == 1 else s
+    if isinstance(s, UnfusedAttentionSchedule):
+        # The products have no epilogue, so the flag is pinned to one value.
+        inner = _canonical_gemm(s.gemm).model_copy(update={"fuse_epilogue": True})
+        return s.model_copy(update={"gemm": inner})
+    canonical = _canonical_gemm(s)
+    if isinstance(problem, GemmProblem) and problem.epilogue == "none":
+        canonical = canonical.model_copy(update={"fuse_epilogue": False})
+    return canonical
 
 
 def schedule_hash(s: Schedule) -> str:
@@ -69,15 +87,17 @@ def schedule_hash(s: Schedule) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _register_error(field: str, mr: int, nr: int) -> list[str]:
+    needed = register_vectors(mr, nr)
+    if needed > 32:
+        return [f"{field}: the register budget is 32 vectors but mr={mr}, nr={nr} needs {needed}"]
+    return []
+
+
 def _constraint_errors(s: Schedule) -> list[str]:
-    errors: list[str] = []
-    if isinstance(s, GemmSchedule):
-        needed = register_vectors(s.mr, s.nr)
-        if needed > 32:
-            errors.append(
-                f"mr, nr: the register budget is 32 vectors but mr={s.mr}, nr={s.nr} needs {needed}"
-            )
-    return errors
+    if isinstance(s, UnfusedAttentionSchedule):
+        return _register_error("gemm.mr, gemm.nr", s.gemm.mr, s.gemm.nr)
+    return _register_error("mr, nr", s.mr, s.nr)
 
 
 def validate_schedule(raw: Mapping[str, object], problem: Problem) -> ValidatedSchedule:
