@@ -197,7 +197,7 @@ done
 
 # Rule 3. The pattern is assembled from pieces so that this file does not contain the text it
 # forbids.
-home_pattern='(/Us''ers/[^/[:space:]]+/|/ho''me/[^/[:space:]]+/|[A-Za-z]:\\Us''ers\\[^\\[:space:]]+\\)'
+home_pattern='(/Us''ers/[^/[:space:]]+/|/ho''me/[^/[:space:]]+/|/Vol''umes/[^/[:space:]]+/|[A-Za-z]:\\Us''ers\\[^\\[:space:]]+\\)'
 require_valid_pattern "the absolute-path pattern" "$home_pattern"
 scan_tracked nHIE "$home_pattern" .
 [ -n "$hits" ] && report "$hits" "absolute home path found in tracked files (see above)"

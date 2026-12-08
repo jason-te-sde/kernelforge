@@ -24,6 +24,8 @@ _HOME_PATH = re.compile(
     + "ers/|"
     + "/ho"
     + "me/|"
+    + "/Vol"
+    + "umes/|"
     + "/pri"
     + "vate/|"
     + "/var/"

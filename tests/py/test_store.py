@@ -16,6 +16,7 @@ from kernelforge.evaluator.store import (
 # Spelled in pieces so that the repository hygiene scan does not take the test for a leak.
 MAC_HOME = "/Us" + "ers/"
 LINUX_HOME = "/ho" + "me/"
+VOLUME = "/Vol" + "umes/"
 PID = "gemm-64x64x64-none"
 LOAD = LoadSnapshot(0.1, 0.5, 0, "normal", True, False, "nominal")
 
@@ -102,6 +103,8 @@ def test_store_lines_have_no_absolute_paths(tmp_path: Path):
         store.append(
             rec(status="crash", median=None, verdict={"stderr": f"in {LINUX_HOME}runner/w"})
         )
+    with pytest.raises(AbsolutePathError):
+        store.append(rec(status="crash", median=None, verdict={"stderr": f"in {VOLUME}Drive/w"}))
     lines = (tmp_path / "results" / "measurements" / f"{PID}.jsonl").read_text().splitlines()
     assert len(lines) == 1
     for line in lines:

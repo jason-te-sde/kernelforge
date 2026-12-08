@@ -105,6 +105,11 @@ printf '// see /Us''ers/someone/x\n' >"$dir/path.cc"
 commit_all "$dir" "add a file"
 expect_status "absolute home path in a tracked file fails" "$dir" 1
 
+dir="$(make_repo abs-path-volumes)"
+printf '// see /Vol''umes/Drive/x\n' >"$dir/path.cc"
+commit_all "$dir" "add a file"
+expect_status "absolute external-volume path in a tracked file fails" "$dir" 1
+
 dir="$(make_repo abs-path-message)"
 commit_all "$dir" "read /ho""me/someone/x"
 expect_status "absolute home path in a commit message fails" "$dir" 1

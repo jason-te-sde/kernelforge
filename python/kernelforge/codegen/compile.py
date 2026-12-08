@@ -35,7 +35,7 @@ _WARNINGS = (
 )
 
 _TEMP_PATH = re.compile("(?:/pri" + "vate)?/(?:var/" + "folders|t" + "mp)/[^\\s:'\"]*")
-_HOME_PATH = re.compile("/(?:Us" + "ers|ho" + "me)/[^/\\s:'\"]+")
+_HOME_PATH = re.compile("/(?:Us" + "ers|ho" + "me|Vol" + "umes)/[^/\\s:'\"]+")
 
 _INCLUDE = re.compile(r'^\s*#\s*include\s*"(kf/[^"]+)"', re.MULTILINE)
 

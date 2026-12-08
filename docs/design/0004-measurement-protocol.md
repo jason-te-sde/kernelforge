@@ -143,4 +143,27 @@ band was empty or inverted. Ruling P16 fixes this:
 - `QuietThresholds` raises `ValueError` when `quiet_max >= blocked_above`;
 - `quiet.json` records both `idle_p95_1s` and `idle_p95_10s`.
 
-Quiet-gate thresholds: filled after re-calibration
+### Quiet-gate thresholds
+
+Final calibration: 150 s on 2026-12-08, AC power, `results/hardware/quiet.json`.
+
+| Quantity | Cores |
+| --- | --- |
+| `idle_p95_1s` (reference only) | 2.342 |
+| `idle_p95_10s` (the gate's statistic) | 1.962 |
+| `quiet_max_other_cores` | 2.212 |
+| `blocked_above_other_cores` | 3.212 |
+
+`remeasure_all_noisy` is false.
+
+Finding from the load-sampler diagnosis (`kf load diagnose`): this desktop's idle floor is
+genuinely about 1-3 cores of other load (WindowServer, the UI, and kernel time that `ps` does not
+attribute to any process). The sampler agrees with psutil's whole-machine reading within 0.01 cores
+per sample, so the figures are not an artefact.
+
+Consequences:
+
+- The quiet gate accepts up to about 2.2 cores of background load.
+- 8-thread results include that contention: the noise check measured 1.30x with two busy processes.
+- Headline numbers therefore rely on medians, interleaved re-measurement and three windows on
+  different days.
