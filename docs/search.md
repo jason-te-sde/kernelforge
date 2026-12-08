@@ -79,6 +79,14 @@ logs go to `results/search/<problem_id>/<run_id>.jsonl`, and run ids are
   effective record of a measurement key is its latest `quiet=true` record, else its latest record
   (rule R11). Only `status=ok`, `quiet=true` effective times enter any figure or verdict. A trial
   whose only timing is noisy has no value until it is re-measured.
+  *Amended 2026-12-08 before any experiment: the sentence "Only `status=ok`, `quiet=true`
+  effective times enter any figure or verdict" is replaced by the rule of the measurement protocol
+  (design section 3.3). The best known time is computed from quiet records only. A trial's value is
+  then its effective quiet time when it has one; otherwise its noisy `ok` time when that time is
+  more than 2x the best known time (the load it was measured under cannot move it within 5% of the
+  best), flagged noisy in the summary; otherwise it has no value. A noisy time within 2x of the
+  best known time must be measured again first, and a summary written while any such record is
+  unresolved is marked incomplete (`complete: false`, with the count).*
 - **Best known**: the lowest effective time among every schedule tried by any run of any method on
   that operator and shape. Ties go to the lowest schedule hash.
 - **Curve**: the best effective time so far after each trial.
