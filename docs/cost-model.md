@@ -77,3 +77,29 @@ deterministic, so a logged run replays to the same proposals.
 `kf analyze` reports, for every run, the Spearman correlation and the top-10 overlap between
 predicted and measured times, for the frozen model and for the refit one. A refit on a run's own
 trials is in-sample, so its correlation is an upper bound on how well it ranks unseen schedules.
+
+## Attention
+
+`kernelforge.model.traffic_attention` mirrors the two attention kernels.
+
+- **Fused.** FLOPs are `4 h L^2 d`, halved under a causal mask, and `exp_count` is `h L^2`, halved
+  likewise. The imbalance comes from the partition: each (head, q block) unit weighs the score
+  entries of the key blocks it visits (a block on the causal diagonal counts whole), the units are
+  assigned to tasks exactly as the generated kernel assigns them, and the imbalance is the busiest
+  task over the mean over all T tasks. DRAM traffic is Q and O once, and K and V once per head if
+  `2 L d 4` bytes fit a task's share of L2 (the GEMM rule), else once per q block, `ceil(L/br)`
+  times. The L2 and packing terms count the K and V rows each q block reads and packs.
+- **Unfused.** Two GEMMs per head, modelled by `gemm_traffic` for FLOPs, L2, packing and imbalance
+  (the products are computed in full even under a causal mask, so their FLOPs are not halved).
+  DRAM traffic is Q, K, V and O once per head plus `2 L^2 4` bytes for the score matrix, written by
+  the first product and read by the second. `exp_count` is `h L^2`, halved under a causal mask
+  (the softmax pass skips masked scores).
+- **Exponentials.** `t_compute` gains `exp_count * exp_ns / T`, where `exp_ns` is the measured time
+  of one exp (`exp_libm` or `exp_neon_poly`, single thread, array in L1) from the `exp` entry of
+  `results/hardware/microkernel.json`. The unfused kind always uses libm. The entry is written by
+  `kf exp-throughput` (the `--exp` mode of `kf-microkernel`), which is a measurement and belongs in
+  a quiet window; until it exists, predicting an attention schedule raises an error naming the
+  missing key rather than assuming a number.
+- **Ignored,** as in GEMM (rule R15): `kv_prefetch`, `k_unroll` beyond the efficiency lookup, and
+  anything else that changes neither bytes nor FLOPs. The fused efficiency is the micro-kernel
+  table row for the schedule's `mr`, `nr` and `k_unroll` with A unpacked and B packed.

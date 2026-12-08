@@ -71,7 +71,9 @@ All three start from an empty history.
 
 The commands are `kf search --method random|cost --problem <key> --seed <n> [--fix name=value]`;
 logs go to `results/search/<problem_id>/<run_id>.jsonl`, and run ids are
-`<method>-<problem key>-s<seed>` with `-fix-<name>-<value>` for each fixed parameter.
+`<method>-<problem key>-s<seed>` with `-kind-<kind>` when `--kind` names a kind other than the
+problem's default (the unfused attention baseline is `--problem attention --kind
+attention_unfused`) and `-fix-<name>-<value>` for each fixed parameter.
 
 ## Definitions
 

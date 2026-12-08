@@ -1,8 +1,10 @@
-# 0002: The GEMM schedule space
+# 0002: The schedule spaces
 
-Status: accepted. Frozen before the first GEMM search experiment (`results/space/gemm.json`).
+Status: accepted. The GEMM space was frozen before the first GEMM search experiment
+(`results/space/gemm.json`); the attention spaces are frozen before the first attention one
+(`results/space/attention.json`, `results/space/attention_unfused.json`).
 
-## Value sets
+## Value sets (GEMM)
 
 | parameter | values |
 | --- | --- |
@@ -67,3 +69,63 @@ caller deduplicates, which gives sampling without replacement.
 `freeze(kind, root)` writes `results/space/<kind>.json` with the value sets, the rules version and
 the space hash, and refuses to overwrite a file whose hash differs. Adding a kind adds entries and
 never touches another kind's, and a frozen kind's rules version is never bumped.
+
+## Attention
+
+The fused kernel and the unfused baseline are two kinds with their own value sets, rules version
+and frozen file. Both versions are "1".
+
+### Fused (`attention`)
+
+| parameter | values |
+| --- | --- |
+| `br` | 8, 16, 32, 64, 128 (query rows per block) |
+| `bc` | 16, 32, 64, 128, 256 (key/value rows per block) |
+| `mr`, `nr` | 4, 8, 12, 16 each, with the same register budget as GEMM |
+| `exp_impl` | `libm`, `neon_poly` |
+| `k_unroll` | 1, 2, 4 |
+| `kv_prefetch` | off, on |
+| `threads` | 1, 2, 4, 6, 8 |
+| `partition` | `heads`, `q_blocks`, `heads_x_q_blocks` |
+
+Canonicalisation: `threads == 1` sets `partition = "heads"`. The causal mask belongs to the
+problem, not the schedule: a key block that is fully masked for a q block is never visited.
+
+Meanings fixed here:
+
+- `partition`: `heads` gives head h to task `h mod T`; `q_blocks` splits the q blocks of every
+  head into T contiguous runs; `heads_x_q_blocks` numbers the (head, q block) pairs head by head
+  and splits them into T contiguous runs. A task with no work returns at once.
+- `mr` x `nr` is the register tile of both products. Q is read in place (unpacked rows of the
+  micro-kernel's A operand); K^T and V are packed into panels of `nr` columns by `pack_b_transposed`
+  and `pack_b`. A tile that is not whole (a block edge, a head dimension that is not a multiple of
+  `nr`) is computed by plain loops from the raw operands, so the packed panels only ever hold whole
+  tiles.
+- `kv_prefetch` asks for the first line of every row of the next key and value block while the
+  current block is computed. `k_unroll` is the micro-kernel's.
+- The workspace of one task is `br*bc + br*d + 2*br + 2*bc*d` floats (scores, accumulator, row max
+  and sum, packed K and V), rounded up to 128 bytes and not shared with another task (rule R7),
+  plus 128 bytes of alignment slack in all.
+- `exp_impl = neon_poly` replaces `std::exp` by the polynomial of `exp.h`, whose relative error
+  is at most 4.8e-7. Softmax is the only place either is used.
+
+### Unfused baseline (`attention_unfused`, rule R6)
+
+A schedule is `{"kind": "attention_unfused", "gemm": <GEMM schedule>}`; its space is the GEMM
+value sets without `fuse_epilogue` (the products have no epilogue, so the flag is pinned to true
+in the canonical form). The kernel runs one head at a time: `S = Q K^T`, a NEON softmax pass over
+the rows of S with libm exp, then `O = P V`, all on the `threads` tasks of the GEMM schedule. The
+blocking, loop order, k unroll and prefetch of the schedule apply to both products. The product
+`Q K^T` always packs both operands, whatever `pack_a` and `pack_b` say, because K^T is read
+through `pack_b_transposed` and a partial tile of an unpacked A would need a raw transposed B; the
+flags apply to `P V`. The workspace holds the head's L x L scores and the packing slices of both
+products.
+
+Its schedule is found by its own 100-trial random search (seed 0) on the attention problem, so the
+baseline gets the same tuning effort as one run of the fused kernel's search.
+
+### Sampling
+
+As for GEMM (rule R8), per kind: each parameter independently and uniformly, over-budget register
+tiles redrawn, canonicalisations applied. A sampled unfused schedule nests its GEMM parameters
+under `gemm`.

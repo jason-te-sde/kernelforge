@@ -1,6 +1,7 @@
-# 0003: GEMM tolerances and input scaling
+# 0003: Tolerances and input scaling
 
-Status: accepted. The attention and MoE tolerances are decided with those operators.
+Status: accepted. The GEMM bound and the attention tolerance are decided here; the MoE tolerance
+is decided with that operator.
 
 ## Context
 
@@ -57,5 +58,83 @@ them back; Python never regenerates inputs.
 - A correct kernel is never rejected for its summation order: the bound covers every order.
 - The bound grows with K, so it is loosest for the longest reductions. The validation shapes
   include K larger than every candidate `kc`, so a kc-blocking bug is still visible.
-- The attention and MoE tolerances come with those operators and are recorded in their own
-  decisions.
+- The MoE tolerance comes with that operator and is recorded here when it exists.
+
+# Attention
+
+## The check
+
+The attention kernels are checked against the fp64 reference of `attention_reference` (a two-pass
+softmax per head, accumulated in double) by the largest absolute difference:
+
+    max_ij |O_ij - ref_ij| <= tau_att        (results/tolerances.json, key attention_tau)
+
+The first non-finite output fails with `non-finite at <i>`, so a kernel that never writes a row
+(the workspace and the output start as NaN) cannot pass. The verdict's `max_ratio` is the error
+over tau. Inputs are Q, K, V ~ N(0, 1), one seeded stream each (rule R4): with `d = 64` the scores
+`q.k / sqrt(d)` have unit variance and the outputs are weighted means of values of unit variance,
+so absolute and relative errors are the same order and one absolute bound is meaningful. Unlike
+GEMM there is no forward-error bound to derive: the fp32 error depends on the softmax, whose
+condition number depends on the inputs, so tau is calibrated on the kernels rather than
+derived from K.
+
+## Calibration (spec 8.2)
+
+`kf calibrate attention` compiles and validates, under the machine lock and without timing, every
+`(br, bc)` in {16, 64} x {16, 128} with `exp_impl = libm`, `mr = nr = 8`, `k_unroll = 2` and one
+thread, on the three validation shapes `(h, L) = (1, 1), (2, 17), (3, 130)` and the primary shape
+`(8, 2048)`, with `d = 64`, each without and with the causal mask, for the input seeds 1, 2 and 3
+(seed 1 is the one every search validates with). The same set with `exp_impl = neon_poly` is run
+alongside. Every one of the 192 cases must stay under the gross check, `max_abs_err <= 1e-3`: one
+above it is a wrong kernel and stops the derivation instead of raising a bound.
+
+The largest error of a libm case is `1.0454e-6`, so
+
+    tau_att = 4 * 1.0454413378324645e-6 = 4.181765351329858e-6
+
+Largest error over the three seeds, libm:
+
+| problem | br=16 bc=16 | br=16 bc=128 | br=64 bc=16 | br=64 bc=128 |
+| --- | --- | --- | --- | --- |
+| `h1 L1 noncausal` | 0 | 0 | 0 | 0 |
+| `h1 L1 causal` | 0 | 0 | 0 | 0 |
+| `h2 L17 noncausal` | 7.95e-07 | 7.95e-07 | 7.95e-07 | 7.95e-07 |
+| `h2 L17 causal` | 4.31e-07 | 4.31e-07 | 4.31e-07 | 4.31e-07 |
+| `h3 L130 noncausal` | 5.45e-07 | 5.56e-07 | 5.45e-07 | 5.56e-07 |
+| `h3 L130 causal` | 6.40e-07 | 6.72e-07 | 6.40e-07 | 6.72e-07 |
+| `h8 L2048 noncausal` | 2.63e-07 | 2.85e-07 | 2.63e-07 | 2.85e-07 |
+| `h8 L2048 causal` | 9.86e-07 | 1.05e-06 | 9.86e-07 | 1.05e-06 |
+
+The errors hardly move with the block sizes, and the largest ones are on causal rows with few
+visible keys, whose outputs are averages of few unit-variance values and so reach magnitudes of
+4 to 5: there one fp32 ulp is already `4.8e-7`. The tolerance therefore sits at about nine ulps of
+the largest outputs, which is what a correct kernel can be expected to stay inside whatever order
+it sums in. The `neon_poly` cases, whose exponential is good to 4.8e-7 relative, give the same
+largest error (1.0454e-6) and none exceeds tau: the polynomial is not an excuse for a looser
+bound, and either exponential passes.
+
+## What it must still catch (spec 8.4)
+
+Each of the two attention flaws is far above tau on the shape `(h, L) = (3, 130)` with the
+smallest blocks (`br = bc = 16`), validated with the same seed:
+
+| flaw | needs | max abs error | times tau |
+| --- | --- | --- | --- |
+| `softmax_no_rescale` | a running maximum that moves (more than one key block) | 1.04 | 2.5e5 |
+| `causal_off_by_one` | a causal problem | 2.87 | 6.9e5 |
+
+`tests/py/test_codegen_attention.py` compiles each flawed kernel and requires `incorrect`, and
+requires the same libraries to pass where the flaw has no effect (the causal flaw on a problem with
+no mask). The calibration repeats this measurement, so a change to either flaw or to tau shows up
+in the report.
+
+## Consequences
+
+- tau is absolute and was measured with `d = 64`, unit-variance inputs and `L <= 2048`. A different
+  head dimension, input scaling or a much longer sequence needs `kf calibrate attention` again
+  before its numbers are trusted: the L = 4096 supplementary problem is only checked against the
+  same tau and reports its error.
+- A kernel that is wrong by less than tau cannot be told from a correct one. At 4.2e-6 that is a
+  relative error well below anything a missing term or a wrong mask produces.
+- The kernels' own `kf-bench` check and the PyTorch check of the reference (float64, 1e-12) are
+  independent: the second one validates the oracle, the first one the kernels against it.
