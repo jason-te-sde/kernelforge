@@ -10,7 +10,8 @@
 //   {"op":"moe","tokens":T,"d_model":D,"d_ff":F,"experts":E,"top_k":K,"skew":"none"|"half_to_one"}
 //         writes x.npy [T,D], w_gate.npy [D,E], gate_bias.npy [E], w1.npy [E,D,F], w2.npy
 //         [E,F,D] (float32), ref.npy [T,D] and topk_w.npy [T,K] (float64) and topk_idx.npy [T,K]
-//         (int32), and prints {"redrawn_rows": N}: the rows of x the logit-margin guard replaced.
+//         (int32), and prints {"redrawn_rows": N, "inputs_version": V}: the rows of x the
+//         logit-margin guard replaced and the version of the input generator.
 // Inputs follow rule R4: A ~ N(0,1) on stream 1, B ~ N(0,1/sqrt(K)) on stream 2, bias ~ N(0,1) on
 // stream 3; Q, K and V ~ N(0,1) on streams 1, 2 and 3; the MoE inputs are described at
 // make_moe_inputs.
@@ -82,7 +83,8 @@ void dump_moe(const std::string& problem, uint64_t seed, const std::filesystem::
   kf::write_npy(out / "ref.npy", ref.y, {desc.tokens, desc.d_model});
   kf::write_npy(out / "topk_idx.npy", ref.topk_idx, {desc.tokens, desc.top_k});
   kf::write_npy(out / "topk_w.npy", ref.topk_w, {desc.tokens, desc.top_k});
-  std::printf("{\"redrawn_rows\": %lld}\n", static_cast<long long>(in.redrawn_rows));
+  std::printf("{\"redrawn_rows\": %lld, \"inputs_version\": %d}\n",
+              static_cast<long long>(in.redrawn_rows), kf::kMoeInputsVersion);
 }
 
 }  // namespace

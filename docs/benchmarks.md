@@ -25,7 +25,7 @@ The supplementary problem `moe_skew` adds 0.75 to the gate logit of expert 0 (`g
 | problem | tokens with expert 0 among their two | entries per expert (expert 0 first) |
 | --- | --- | --- |
 | `moe` (`skew = none`) | 27.3% | 280, 259, 243, 279, 237, 252, 240, 258 |
-| `moe_skew` (`skew = half_to_one`) | 51.2% | 524, 227, 212, 247, 198, 215, 200, 225 |
+| `moe_skew` (`skew = half_to_one`) | 51.2% | 524, 226, 213, 247, 198, 215, 200, 225 |
 
 Both come from `kf-ref-dump`, whose output also feeds the cost model (`expert_counts`).
 

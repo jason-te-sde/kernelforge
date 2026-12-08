@@ -39,10 +39,15 @@ AttentionInputs make_attention_inputs(const AttentionDesc& desc, uint64_t seed);
 // stream 2, w1 ~ N(0,1/sqrt(d)) on stream 3 and w2 ~ N(0,1/sqrt(d_ff)) on stream 4. gate_bias is
 // zero for skew none and [0.75, 0, ..., 0] for half_to_one.
 //
-// Logit-margin guard: a token whose k-th and (k+1)-th fp64 logits differ by less than `margin`
-// could be routed differently by fp32 and fp64 rounding, so its row of x is redrawn (stream 16 + n
+// Logit-margin guard: a token with two neighbouring logits among its k + 1 largest (fp64) closer
+// than `margin` could be routed or ordered differently by fp32 and fp64 rounding (the chosen
+// experts are compared slot by slot), so its row of x is redrawn (stream 16 + n
 // for the n-th redraw of the run), up to kMoeMaxRedraws times, after which kf::Error names the
 // token. Nothing is checked when top_k equals the experts: every expert is chosen.
+// The version of the input generator below, part of every cache file name that depends on its
+// output (kernelforge.evaluator.routing.INPUTS_VERSION is the same number). Bump it when
+// make_moe_inputs changes what it generates.
+inline constexpr int kMoeInputsVersion = 2;
 inline constexpr double kMoeLogitMargin = 1e-3;
 inline constexpr int kMoeMaxRedraws = 100;
 inline constexpr float kMoeSkewBias = 0.75F;

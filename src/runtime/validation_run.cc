@@ -202,7 +202,8 @@ Verdict run_and_check_moe(const LoadedKernel& kernel, ThreadPool& pool, const Pr
   run.topk_w.assign(run.topk_idx.size(), 0.0F);
   run_kernel(kernel, pool, spec, desc, run);
   const std::filesystem::path file =
-      cache_dir / (problem_id(spec) + "-seed" + std::to_string(seed) + ".ref");
+      cache_dir / (problem_id(spec) + "-inputs" + std::to_string(kMoeInputsVersion) + "-seed" +
+                   std::to_string(seed) + ".ref");
   MoeReference reference;
   if (!(use_cache && load_moe_reference(file, desc, reference))) {
     const MoeInputs& in = run.inputs;
@@ -250,10 +251,12 @@ AttentionInputs make_attention_inputs(const AttentionDesc& desc, uint64_t seed) 
 
 namespace {
 
-// The fp64 logits of row `x` against w_gate and the bias, sorted: the gap between the k-th and the
-// (k+1)-th largest.
-double logit_gap(const MoeDesc& desc, const std::vector<float>& w_gate,
-                 const std::vector<float>& gate_bias, const float* x, std::vector<double>& logits) {
+// The fp64 logits of row `x` against w_gate and the bias, sorted: the smallest gap between two
+// neighbours among the k + 1 largest. The k-th and (k+1)-th gap decides which experts are chosen;
+// the gaps above it decide their order, which the check compares slot by slot.
+double min_logit_gap(const MoeDesc& desc, const std::vector<float>& w_gate,
+                     const std::vector<float>& gate_bias, const float* x,
+                     std::vector<double>& logits) {
   const size_t d = static_cast<size_t>(desc.d_model);
   const size_t experts = static_cast<size_t>(desc.experts);
   for (size_t e = 0; e < experts; ++e) logits[e] = static_cast<double>(gate_bias[e]);
@@ -264,7 +267,9 @@ double logit_gap(const MoeDesc& desc, const std::vector<float>& w_gate,
   }
   std::sort(logits.begin(), logits.end(), std::greater<double>());
   const size_t top_k = static_cast<size_t>(desc.top_k);
-  return logits[top_k - 1] - logits[top_k];
+  double gap = logits[0] - logits[1];
+  for (size_t i = 1; i < top_k; ++i) gap = std::min(gap, logits[i] - logits[i + 1]);
+  return gap;
 }
 
 }  // namespace
@@ -302,15 +307,15 @@ MoeInputs make_moe_inputs(const MoeDesc& desc, uint64_t seed, double margin) {
   uint64_t redraw_stream = 16;
   for (size_t t = 0; t < tokens; ++t) {
     float* row = in.x.data() + t * d;
-    if (logit_gap(desc, in.w_gate, in.gate_bias, row, logits) >= margin) continue;
+    if (min_logit_gap(desc, in.w_gate, in.gate_bias, row, logits) >= margin) continue;
     bool settled = false;
     for (int attempt = 0; attempt < kMoeMaxRedraws && !settled; ++attempt) {
       fill_normal(std::span<float>(row, d), seed, redraw_stream++, 1.0);
-      settled = logit_gap(desc, in.w_gate, in.gate_bias, row, logits) >= margin;
+      settled = min_logit_gap(desc, in.w_gate, in.gate_bias, row, logits) >= margin;
     }
     if (!settled) {
       throw Error("moe inputs: token " + std::to_string(t) +
-                  " has no x row whose k-th and (k+1)-th " + "logits differ by at least " +
+                  " has no x row whose k + 1 largest logits all differ by at least " +
                   std::to_string(margin) + " after " + std::to_string(kMoeMaxRedraws) + " draws");
     }
     ++in.redrawn_rows;

@@ -75,6 +75,26 @@ def test_moe_reference_vs_torch_moe(tmp_path: Path, shape: MoeProblem, skew: str
     assert np.allclose(data["topk_w"], w.numpy(), rtol=0, atol=1e-13)
 
 
+def test_the_input_generator_version_is_shared_by_the_tool_and_the_counts_cache(tmp_path: Path):
+    # Both caches (kf-bench's reference and the routing counts) are keyed by it.
+    from kernelforge.evaluator.routing import INPUTS_VERSION
+
+    _, report = dump(tmp_path, MoeProblem(4, 8, 8, 8, 2, "none"))
+    assert str(report["inputs_version"]) == INPUTS_VERSION
+
+
+def test_the_reference_cache_file_carries_the_input_version(
+    bench_exe, build_kernel, tmp_path: Path
+):
+    from kernelforge.evaluator.routing import INPUTS_VERSION
+    from test_codegen_moe import MOE, bench, expect_ok
+
+    problem = MoeProblem(9, 12, 20, 8, 2, "none")
+    expect_ok(bench(bench_exe, build_kernel(MOE, problem), problem, tmp_path, seed=4))
+    names = [p.name for p in (tmp_path / "reference").glob("*.ref")]
+    assert f"{problem_id(problem)}-inputs{INPUTS_VERSION}-seed4.ref" in names
+
+
 def test_gate_bias_follows_the_skew(tmp_path: Path):
     flat, _ = dump(tmp_path, MoeProblem(8, 16, 32, 8, 2, "none"))
     assert not np.load(flat / "gate_bias.npy").any()

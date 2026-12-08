@@ -204,7 +204,7 @@ std::string problem_id(const ProblemSpec& spec) {
 std::vector<ProblemSpec> validation_shapes(const ProblemSpec& spec) {
   std::vector<ProblemSpec> out;
   if (spec.op == KF_OP_MOE) {
-    const int64_t shapes[3][3] = {{1, 16, 32}, {7, 24, 40}, {129, 64, 96}};
+    const int64_t shapes[3][3] = {{1, 13, 19}, {7, 18, 41}, {129, 67, 300}};
     for (const auto& shape : shapes) {
       ProblemSpec small = spec;
       small.moe.tokens = shape[0];

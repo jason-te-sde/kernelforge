@@ -95,7 +95,9 @@ SUPPLEMENTARY: dict[str, Problem] = {
 def validation_shapes(p: Problem) -> tuple[Problem, ...]:
     """Small shapes that keep everything of `p` except its sizes.
 
-    They exercise partial tiles, a one-element problem and a K larger than every kc.
+    They exercise partial tiles, a one-element problem and a K larger than every kc. For MoE every
+    d and d_ff is off the register tile and the last d_ff is above the smallest nc, so partial
+    tiles, the scalar tails and experts that span several n blocks are all reached.
     """
     if isinstance(p, GemmProblem):
         return tuple(
@@ -108,6 +110,6 @@ def validation_shapes(p: Problem) -> tuple[Problem, ...]:
     if isinstance(p, MoeProblem):
         return tuple(
             replace(p, tokens=t, d_model=d, d_ff=f)
-            for t, d, f in ((1, 16, 32), (7, 24, 40), (129, 64, 96))
+            for t, d, f in ((1, 13, 19), (7, 18, 41), (129, 67, 300))
         )
     raise TypeError(f"not a problem: {p!r}")

@@ -164,16 +164,22 @@ X ~ N(0, 1), W_gate ~ N(0, 1/d), W1 ~ N(0, 1/d) and W2 ~ N(0, 1/d_ff) (standard 
 the outputs are O(1): GELU is not saturated and an error in any stage reaches `y`. The gate bias is
 zero for `skew = none` and `[0.75, 0, ..., 0]` for `half_to_one`.
 
-Routing must match exactly, so the inputs must not put the k-th and (k+1)-th logit of a token
-within the rounding error of fp32 against fp64. The generator computes each token's logits in
-double and, when the gap is below `1e-3`, draws a fresh row of X (stream `16 + n` for the n-th
-redraw), up to 100 times per token, after which it fails naming the token (`make_moe_inputs`; the
-margin is a parameter only so the tests can force redraws). With the primary problem and seed 1 it
-redraws no row for the unskewed problem and three for the skewed one. Exactly equal logits are
-the job of `TopkTest.TiesGoToLowerIndex`: the seeded inputs never produce them.
+Routing must match exactly, and `check_moe` compares the chosen experts slot by slot, so the
+inputs must not put any two neighbouring logits among a token's k + 1 largest within the rounding
+error of fp32 against fp64: a near-tie between the k-th and (k+1)-th decides which experts are
+chosen, and one between two chosen experts decides their order. The generator computes each token's
+logits in double and, when any of those k gaps is below `1e-3` (a superset of spec 8.2's rule for
+the k-th and (k+1)-th), draws a fresh row of X (stream `16 + n` for the n-th redraw), up to 100
+times per token, after which it fails naming the token (`make_moe_inputs`; the margin is a
+parameter only so the tests can force redraws). With the primary problem and seed 1 it redraws no
+row for the unskewed problem and four for the skewed one. The generator has a version
+(`kMoeInputsVersion`, `kernelforge.evaluator.routing.INPUTS_VERSION`) that is part of the name of
+every cache file whose content depends on the inputs (the fp64 reference and the routing counts);
+this guard made it 2. Exactly equal logits are the job of `TopkTest.TiesGoToLowerIndex`: the
+seeded inputs never produce them.
 
-The kernel accumulates the gating logits in fp32, like every other path (spec section 2), one
-fused multiply-add per term, in increasing k. The margin guard exists because fp32 and fp64
+The whole gating pass is fp32, like every other path (spec section 2): the logits are one fused
+multiply-add per term in increasing k, and the top-k softmax is `exp` and a sum in float. The margin guard exists because fp32 and fp64
 rounding differ. The plan's fixed weight tolerance of `1e-6` ignored that an fp32 dot product over
 d = 1024 terms is off by about that much and moves a softmax weight by a similar amount (the first
 fp32 run on the primary problem gave 0.551407 against 0.551406 at one token), so it was a defect.
@@ -185,16 +191,20 @@ fp32 PyTorch baseline lacks.
 `kf calibrate moe` compiles and validates, under the machine lock and without timing, the sixteen
 schedules `mr x nr` in {8 x 8, 4 x 16} x `partition` in {`by_expert`, `by_tiles`} x fusion (every
 flag on, or every one off) x `threads` in {1, 4}, with `kc = 64`, `mc = 32`, `nc = 256`,
-`k_unroll = 2`, on the three validation shapes `(T, d, d_ff) = (1, 16, 32), (7, 24, 40), (129, 64,
-96)` and the primary shape `(1024, 1024, 2048)`, each with `skew = none` and `half_to_one`, for the
+`k_unroll = 2`, on the three validation shapes `(T, d, d_ff) = (1, 13, 19), (7, 18, 41), (129, 67,
+300)` and the primary shape `(1024, 1024, 2048)`, each with `skew = none` and `half_to_one`, for the
 input seeds 1, 2 and 3 (seed 1 is the one every search validates with). All 384 cases pass the
 routing check (exact) and stay under the gross check, `1e-3`, for both the output error and the
 weight error: one above it is a wrong kernel and stops the derivation instead of raising a bound.
 
-The largest output error is `4.8231e-06` and the largest weight error `1.5850e-06`, so
+The largest output error is `4.9423e-06` and the largest weight error `1.6446e-06`, so
 
-    tau_moe   = 4 * 4.8231265944442825e-06 = 1.929250637777713e-05
-    w_tau_moe = 4 * 1.5850449563981073e-06 = 6.340179825592429e-06
+    tau_moe   = 4 * 4.942335883995064e-06  = 1.9769343535980255e-05
+    w_tau_moe = 4 * 1.6446496010624756e-06 = 6.578598404249902e-06
+
+The validation shapes are irregular, as spec 8.3 asks: one token, d and d_ff off the register tile
+(13/19, 18/41, 67/300) and a d_ff above the smallest nc (256), so partial tiles, the scalar tails
+of the helpers and experts that span several n blocks are all reached.
 
 Largest error over the three seeds and the sixteen schedules (the two register tiles agree to the
 digits shown, and the errors do not depend on the partition, the fusion or the thread count: the
@@ -202,26 +212,26 @@ kernels are bit-identical across them):
 
 | problem | y, 8 x 8 | y, 4 x 16 | weight, 8 x 8 | weight, 4 x 16 |
 | --- | --- | --- | --- | --- |
-| `moe-t1-d16-f32-e8-k2-none` | 1.46e-07 | 1.46e-07 | 4.07e-08 | 4.07e-08 |
-| `moe-t1-d16-f32-e8-k2-half_to_one` | 1.20e-07 | 1.20e-07 | 2.68e-08 | 2.68e-08 |
-| `moe-t7-d24-f40-e8-k2-none` | 3.21e-07 | 3.21e-07 | 5.68e-08 | 5.68e-08 |
-| `moe-t7-d24-f40-e8-k2-half_to_one` | 3.71e-07 | 3.71e-07 | 8.93e-08 | 8.93e-08 |
-| `moe-t129-d64-f96-e8-k2-none` | 1.07e-06 | 1.07e-06 | 3.30e-07 | 3.30e-07 |
-| `moe-t129-d64-f96-e8-k2-half_to_one` | 8.33e-07 | 8.33e-07 | 2.62e-07 | 2.62e-07 |
-| `moe-t1024-d1024-f2048-e8-k2-none` | 4.08e-06 | 4.08e-06 | 1.26e-06 | 1.26e-06 |
-| `moe-t1024-d1024-f2048-e8-k2-half_to_one` | 4.82e-06 | 4.82e-06 | 1.59e-06 | 1.59e-06 |
+| `moe-t1-d13-f19-e8-k2-none` | 9.96e-08 | 9.96e-08 | 3.76e-08 | 3.76e-08 |
+| `moe-t1-d13-f19-e8-k2-half_to_one` | 1.09e-07 | 1.09e-07 | 3.76e-08 | 3.76e-08 |
+| `moe-t7-d18-f41-e8-k2-none` | 3.53e-07 | 3.53e-07 | 6.33e-08 | 6.33e-08 |
+| `moe-t7-d18-f41-e8-k2-half_to_one` | 3.53e-07 | 3.53e-07 | 5.42e-08 | 5.42e-08 |
+| `moe-t129-d67-f300-e8-k2-none` | 7.42e-07 | 7.42e-07 | 2.29e-07 | 2.29e-07 |
+| `moe-t129-d67-f300-e8-k2-half_to_one` | 1.08e-06 | 1.08e-06 | 3.34e-07 | 3.34e-07 |
+| `moe-t1024-d1024-f2048-e8-k2-none` | 4.02e-06 | 4.02e-06 | 1.23e-06 | 1.23e-06 |
+| `moe-t1024-d1024-f2048-e8-k2-half_to_one` | 4.94e-06 | 4.94e-06 | 1.64e-06 | 1.64e-06 |
 
 The errors grow with d, as an fp32 sum of d terms does.
 
 ## What it must still catch (spec 8.4)
 
-On `(T, d, d_ff) = (129, 64, 96)` with the skew, one 8 x 8 schedule, seed 1:
+On `(T, d, d_ff) = (129, 67, 300)` with the skew, one 8 x 8 schedule, seed 1:
 
 | flaw | max abs error | times tau |
 | --- | --- | --- |
-| `moe_drop_overflow_tokens` | 1.52 | 7.9e4 |
-| `gelu_wrong_constant` | 0.147 | 7.6e3 |
-| `pack_b_stride_slip` | 0.900 | 4.7e4 |
+| `moe_drop_overflow_tokens` | 2.32 | 1.2e5 |
+| `gelu_wrong_constant` | 0.143 | 7.2e3 |
+| `pack_b_stride_slip` | 0.962 | 4.9e4 |
 
 `topk_unstable_tie` changes nothing on inputs without equal logits, so validation cannot see it;
 `TopkTest.TiesGoToLowerIndex` built with the flaw does. `tests/py/test_codegen_moe.py` compiles

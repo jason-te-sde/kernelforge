@@ -116,6 +116,11 @@ int run(int argc, char** argv) {
   if (mode != "validate" && mode != "validate-time") {
     throw UsageError("--mode must be validate or validate-time, got: " + mode);
   }
+  if (mode == "validate-time" && args.has("dump-outputs")) {
+    throw UsageError(
+        "--dump-outputs is for validation runs: it writes files, which the timing path must not "
+        "do");
+  }
   const std::string problem = args.text("problem");
   const uint64_t seed = static_cast<uint64_t>(args.integer("seed"));
   const std::filesystem::path out = args.text("out");

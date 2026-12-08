@@ -49,7 +49,7 @@ FLAW_SHAPE = (3, 130)
 Validate = Callable[[dict[str, Any], Any, int], float]
 # The flaws tau_moe has to catch, each on a problem where it shows: dropped tokens need a skew.
 MOE_FLAWS = ("moe_drop_overflow_tokens", "gelu_wrong_constant", "pack_b_stride_slip")
-MOE_FLAW_SHAPE = (129, 64, 96)
+MOE_FLAW_SHAPE = (129, 67, 300)
 MOE_PARTITIONS = ("by_expert", "by_tiles")
 MOE_TILES = ((8, 8), (4, 16))
 MOE_THREADS = (1, 4)

@@ -14,7 +14,8 @@ namespace kf::k {
 // `idx` receives the selected expert numbers, the largest logit first. Equal logits go to the
 // lower expert number, so the choice does not depend on how the scan is organised. `w` receives
 // exp(l_s - l_0) / sum_t exp(l_t - l_0) for the selected logits l_0 >= l_1 >= ...: the weights
-// are computed in double and rounded once, and they sum to 1 whatever the logits' magnitude.
+// are fp32 throughout, and they sum to 1 to within rounding whatever the logits' magnitude (the
+// largest term is exp(0) = 1).
 // Needs experts >= K; the caller checks.
 template <int K>
 inline void topk_softmax(const float* logits, int64_t experts, int32_t* idx, float* w) noexcept {
@@ -42,15 +43,15 @@ inline void topk_softmax(const float* logits, int64_t experts, int32_t* idx, flo
     }
     idx[s] = static_cast<int32_t>(best);
   }
-  const double top = static_cast<double>(logits[idx[0]]);
-  double e[static_cast<std::size_t>(K)];
-  double sum = 0.0;
+  const float top = logits[idx[0]];
+  float e[static_cast<std::size_t>(K)];
+  float sum = 0.0F;
   for (int64_t s = 0; s < K; ++s) {
-    e[s] = std::exp(static_cast<double>(logits[idx[s]]) - top);
+    e[s] = std::exp(logits[idx[s]] - top);
     sum += e[s];
   }
   for (int64_t s = 0; s < K; ++s) {
-    w[s] = static_cast<float>(e[s] / sum);
+    w[s] = e[s] / sum;
   }
 }
 

@@ -164,7 +164,7 @@ Meanings fixed here:
 - **Gating** is `logits = x W_gate + bias` in fp32, one fused multiply-add per term with the k
   loop in increasing order; the top k by
   value, ties to the lower expert number; weights `exp(l_s - l_0) / sum_t exp(l_t - l_0)` over
-  the chosen logits, computed in double and rounded once. The entry point instantiates `top_k` of
+  the chosen logits, in fp32. The entry point instantiates `top_k` of
   1 to 4 and returns status 3 for any other (and for more than 64 experts or `top_k > experts`).
 - **Routing** is one task: a counting sort of the `(token, slot)` entries by expert, stable by
   token index. Expert e owns rows `offsets[e] .. offsets[e + 1]` of the grouped matrices.

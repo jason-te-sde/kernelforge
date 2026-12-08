@@ -216,7 +216,7 @@ def test_the_moe_report_names_every_case():
     schedules = calibrate.moe_calibration_schedules()[:2]
     rows = calibrate.run_moe_cases(schedules, (problem,), (1, 2), fake_validate)
     assert len(rows) == 4 and json.dumps(rows)
-    assert rows[0]["problem"] == "moe-t7-d24-f40-e8-k2-none"
+    assert rows[0]["problem"] == "moe-t7-d18-f41-e8-k2-none"
     assert {"mr", "nr", "partition", "threads", "fusion", "seed", "max_abs_err"} <= set(rows[0])
     assert rows[0]["max_w_err"] == 3e-8
 
