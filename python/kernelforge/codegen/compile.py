@@ -17,6 +17,9 @@ REPO_PLACEHOLDER = "<repo>"
 
 # A generated library must not create threads: it receives a pool through the ABI.
 FORBIDDEN_SYMBOLS = frozenset({"pthread_create"})
+# libstdc++ starts a std::thread out of line, so a library that uses one never names pthread_create
+# itself; libc++ calls pthread_create from an inline constructor.
+FORBIDDEN_PREFIXES = ("_ZNSt6thread15_M_start_thread",)
 
 _WARNINGS = (
     "-Wall",
@@ -124,11 +127,12 @@ def check_forbidden_symbols(lib: Path) -> None:
         parts = line.split()
         if not parts:
             continue
-        name = parts[-1].split("@")[0]
-        if name.startswith("_"):
-            name = name[1:]
+        raw = parts[-1].split("@")[0]
+        name = raw[1:] if raw.startswith("_") else raw
         if name in FORBIDDEN_SYMBOLS:
             found.add(name)
+        elif raw.startswith(FORBIDDEN_PREFIXES):
+            found.add(raw)
     if found:
         raise ForbiddenSymbol(f"{lib} references {', '.join(sorted(found))}")
 

@@ -114,9 +114,23 @@ def test_compile_error_carries_stderr(tmp_path: Path):
     assert list(tmp_path.glob("*.so")) == []
 
 
-def test_forbidden_symbol_detected(tmp_path: Path):
+THREAD_SOURCES = {
+    "std_thread": ('#include <thread>\nextern "C" void spawn() { std::thread([] {}).join(); }\n'),
+    "pthread": (
+        "#include <pthread.h>\n"
+        'extern "C" void spawn() {\n'
+        "  pthread_t t;\n"
+        "  pthread_create(&t, nullptr, [](void*) -> void* { return nullptr; }, nullptr);\n"
+        "  pthread_join(t, nullptr);\n"
+        "}\n"
+    ),
+}
+
+
+@pytest.mark.parametrize("kind", sorted(THREAD_SOURCES))
+def test_forbidden_symbol_detected(tmp_path: Path, kind: str):
     source = tmp_path / "threads.cc"
-    source.write_text('#include <thread>\nextern "C" void spawn() { std::thread([] {}).join(); }\n')
+    source.write_text(THREAD_SOURCES[kind])
     lib = tmp_path / "threads.so"
     cxx = default_flags(repo_root()).cxx
     subprocess.run(
@@ -124,7 +138,7 @@ def test_forbidden_symbol_detected(tmp_path: Path):
         check=True,
         capture_output=True,
     )
-    with pytest.raises(ForbiddenSymbol, match="pthread_create"):
+    with pytest.raises(ForbiddenSymbol):
         check_forbidden_symbols(lib)
 
 
