@@ -1,0 +1,76 @@
+{
+  "bw_gbps": {
+    "dram": {
+      "1": 59.0512,
+      "4": 64.6078,
+      "8": 64.2809
+    },
+    "l1": {
+      "1": 135.658,
+      "4": 462.53,
+      "8": 594.966
+    },
+    "l2": {
+      "1": 91.3495,
+      "4": 311.489,
+      "8": 412.826
+    }
+  },
+  "load": {
+    "load1": 8.1826171875,
+    "low_power_mode": false,
+    "memory_pressure": "normal",
+    "on_ac_power": true,
+    "other_cpu_cores": 0.8771602618520903,
+    "swap_growth_bytes": 0,
+    "thermal": "nominal"
+  },
+  "load_class": "quiet",
+  "machine": {
+    "cache_bytes": {
+      "l1d": 131072,
+      "l2": 16777216,
+      "line": 128
+    },
+    "chip": "Apple M2",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "low_power_mode": false,
+    "on_ac_power": true,
+    "os_version": "macOS 27.2.1",
+    "perflevel_cores": {
+      "efficiency": 4,
+      "logical": 8,
+      "performance": 4
+    },
+    "thermal": "nominal"
+  },
+  "peak_gflops": {
+    "1": 111.35,
+    "4": 405.929,
+    "8": 549.684
+  },
+  "runs_per_cell": 3,
+  "seconds_per_run": 3.0,
+  "triad_gbps": {
+    "dram": {
+      "1": 66.6155,
+      "4": 67.9037,
+      "8": 58.202
+    },
+    "l1": {
+      "1": 129.205,
+      "4": 424.331,
+      "8": 575.42
+    },
+    "l2": {
+      "1": 120.384,
+      "4": 198.951,
+      "8": 130.387
+    }
+  },
+  "working_set_bytes": {
+    "dram": 268435456,
+    "l1": 65536,
+    "l2": 4194304
+  }
+}

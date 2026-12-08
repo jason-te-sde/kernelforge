@@ -102,6 +102,45 @@ together, so they are not a multiple of the 4-thread cells.
 
 ## Calibration results
 
-Not yet filled. The calibration run (`kf load calibrate --seconds 60` on an idle machine, then
-`kf hw`) adds here: the idle `other_cpu_cores` distribution, `idle_p95`, the resulting
-`quiet_max_other_cores`, the measured ceilings, and the result of the artificial 2-core load check.
+Source files: `results/hardware/m2.json` (`kf hw`), `results/hardware/noise-check.json`
+(`kf noise-check`) and `docs/img/roofline-ceilings.svg`.
+
+Conditions: 2026-12-07, Apple M2 (4 performance + 4 efficiency cores), macOS 27.2.1, AC power, low
+power mode off, thermal state nominal, memory pressure normal. During `kf hw` the other load was
+0.88 cores with no swap growth, so the run is classed `quiet`. Each cell is the median of three
+runs of three seconds.
+
+| Threads | Peak (GFLOP/s) | L1 read (GB/s) | L2 read (GB/s) | DRAM read (GB/s) |
+| --- | --- | --- | --- | --- |
+| 1 | 111.4 | 135.7 | 91.3 | 59.1 |
+| 4 | 405.9 | 462.5 | 311.5 | 64.6 |
+| 8 | 549.7 | 595.0 | 412.8 | 64.3 |
+
+Triad (recorded for reference, not a ceiling): DRAM 66.6, 67.9 and 58.2 GB/s at 1, 4 and 8 threads.
+
+### Check of the 2x rule
+
+`kf noise-check` times a 2048x2048x2048 GEMM, once on a quiet machine and once with two busy
+processes running beside it:
+
+| Threads | Quiet (ms) | Two busy processes (ms) | Slowdown |
+| --- | --- | --- | --- |
+| 8 | 157.7 | 204.9 | 1.30x |
+| 1 | 697.0 | 742.2 | 1.06x |
+
+Both slowdowns are below the 2x limit, so the rule holds: an entry more than 2x off the best known
+value is not re-measured, and `remeasure_all_noisy` stays false.
+
+### First calibration attempt
+
+The first `kf load calibrate` took the 95th percentile of the single-second samples, but the gate
+classifies the mean of the last 10 seconds. Short UI spikes in single seconds raised `idle_p95` to
+1.74-1.82 cores, so `quiet_max` came out at 1.99-2.07 against `blocked_above` of 2.0: the noisy
+band was empty or inverted. Ruling P16 fixes this:
+
+- calibration uses the 95th percentile of the rolling 10-second means, the statistic the gate uses;
+- `quiet_max = max(1.0, idle_p95_10s + 0.25)` and `blocked_above = max(2.0, quiet_max + 1.0)`;
+- `QuietThresholds` raises `ValueError` when `quiet_max >= blocked_above`;
+- `quiet.json` records both `idle_p95_1s` and `idle_p95_10s`.
+
+Quiet-gate thresholds: filled after re-calibration

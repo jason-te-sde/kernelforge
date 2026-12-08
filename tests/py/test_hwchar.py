@@ -49,19 +49,48 @@ def test_characterise_covers_every_cell_with_the_median_of_runs(tmp_path: Path):
     assert sizes == {"65536", "4194304", "268435456"}
 
 
-def test_calibrate_is_max_of_floor_and_p95_plus_margin():
-    class Idle:
+def test_calibrate_uses_the_p95_of_rolling_window_means():
+    class Series:
         def __init__(self) -> None:
-            self.values = iter([(100.0 + 10.0 * i, 100.0, 0) for i in range(20)])
+            # Other cores rise 1.0, 1.1, ... 2.9 over 20 one-second samples.
+            self.values = iter([(100.0 + 10.0 * i, 0.0, 0) for i in range(20)])
 
         def sample(self) -> tuple[float, float, int]:
             return next(self.values)
 
-    result = hwchar.calibrate(Idle(), seconds=20, period_s=1.0, sleep=lambda _s: None)
-    assert result["blocked_above_other_cores"] == 2.0
+    result = hwchar.calibrate(Series(), seconds=20, period_s=1.0, sleep=lambda _s: None)
+    # 10-sample means run 1.45 .. 2.45 (11 of them): the p95 is the largest.
+    assert result["idle_p95_10s"] == pytest.approx(2.45)
+    assert result["idle_p95_1s"] == pytest.approx(2.8)
+    assert result["quiet_max_other_cores"] == pytest.approx(2.70)
+    assert result["blocked_above_other_cores"] == pytest.approx(3.70)
     assert result["remeasure_all_noisy"] is False
-    assert result["idle_p95"] == pytest.approx(1.8)
-    assert result["quiet_max_other_cores"] == pytest.approx(2.05)
+
+
+def test_calibrate_spike_is_averaged_out_by_the_window():
+    class Spiky:
+        def __init__(self) -> None:
+            self.n = 0
+
+        def sample(self) -> tuple[float, float, int]:
+            self.n += 1
+            return (300.0 if self.n % 10 == 0 else 0.0), 0.0, 0
+
+    result = hwchar.calibrate(Spiky(), seconds=60, period_s=1.0, sleep=lambda _s: None)
+    assert result["idle_p95_1s"] == 3.0
+    assert result["idle_p95_10s"] == pytest.approx(0.3)
+    assert result["quiet_max_other_cores"] == 1.0
+    assert result["blocked_above_other_cores"] == 2.0
+
+
+def test_calibrate_blocked_above_follows_quiet_max():
+    class Busy:
+        def sample(self) -> tuple[float, float, int]:
+            return 150.0, 0.0, 0
+
+    result = hwchar.calibrate(Busy(), seconds=12, period_s=1.0, sleep=lambda _s: None)
+    assert result["quiet_max_other_cores"] == pytest.approx(1.75)
+    assert result["blocked_above_other_cores"] == pytest.approx(2.75)
 
 
 def test_calibrate_never_goes_below_one_core():
@@ -70,8 +99,20 @@ def test_calibrate_never_goes_below_one_core():
             return 0.0, 0.0, 0
 
     result = hwchar.calibrate(Silent(), seconds=3, period_s=1.0, sleep=lambda _s: None)
-    assert result["idle_p95"] == 0.0
+    assert result["idle_p95_10s"] == 0.0
     assert result["quiet_max_other_cores"] == 1.0
+    assert result["blocked_above_other_cores"] == 2.0
+
+
+def test_plot_creates_a_missing_parent_directory(monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(hwchar, "run_tool", FakeTools())
+    plot = tmp_path / "new" / "dir" / "roof.svg"
+    out = tmp_path / "m2.json"
+    assert (
+        cli.main(["hw", "--seconds", "0.1", "--runs", "1", "--out", str(out), "--plot", str(plot)])
+        == 0
+    )
+    assert plot.is_file()
 
 
 def test_kf_hw_writes_a_result_that_load_hardware_reads(monkeypatch, tmp_path: Path):
@@ -99,5 +140,6 @@ def test_kf_load_calibrate_writes_the_four_keys(monkeypatch, tmp_path: Path):
         "quiet_max_other_cores",
         "blocked_above_other_cores",
         "remeasure_all_noisy",
-        "idle_p95",
+        "idle_p95_1s",
+        "idle_p95_10s",
     }

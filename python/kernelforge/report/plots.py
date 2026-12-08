@@ -41,6 +41,7 @@ def plot_roofline_ceilings(
     axes[0].set_ylabel("attainable GFLOP/s")
     axes[0].legend(loc="lower right", fontsize=8)
     fig.tight_layout()
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     with matplotlib.rc_context({"svg.hashsalt": "kernelforge"}):
         fig.savefig(Path(path), format="svg", metadata={"Date": None, "Creator": "kernelforge"})
     plt.close(fig)

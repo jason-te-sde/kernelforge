@@ -36,6 +36,14 @@ class QuietThresholds:
     quiet_max_other_cores: float = 1.0
     blocked_above_other_cores: float = 2.0
 
+    def __post_init__(self) -> None:
+        if self.quiet_max_other_cores >= self.blocked_above_other_cores:
+            raise ValueError(
+                f"quiet_max_other_cores ({self.quiet_max_other_cores}) must be below "
+                f"blocked_above_other_cores ({self.blocked_above_other_cores}): "
+                "the noisy band would be empty or inverted"
+            )
+
 
 def classify(s: LoadSnapshot, t: QuietThresholds) -> Literal["quiet", "noisy", "blocked"]:
     if s.other_cpu_cores > t.blocked_above_other_cores or s.swap_growth_bytes > 0:

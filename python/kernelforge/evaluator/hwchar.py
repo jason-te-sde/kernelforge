@@ -20,6 +20,7 @@ THREADS = (1, 4, 8)
 WORKING_SETS = {"l1": 64 * 1024, "l2": 4 * 1024 * 1024, "dram": 256 * 1024 * 1024}
 IDLE_MARGIN_CORES = 0.25
 QUIET_FLOOR_CORES = 1.0
+BAND_WIDTH_CORES = 1.0
 
 Runner = Callable[[Sequence[str]], dict[str, Any]]
 
@@ -139,16 +140,33 @@ def hw_command(
     return result
 
 
+def _p95(values: Sequence[float]) -> float:
+    """The 95th percentile by nearest rank."""
+    ordered = sorted(values)
+    rank = max(1, -(-95 * len(ordered) // 100))  # ceil(0.95 * n)
+    return ordered[rank - 1]
+
+
+def _rolling_means(values: Sequence[float], width: int) -> list[float]:
+    """Means of every `width` consecutive values; one mean over all of them when fewer exist."""
+    width = max(1, min(width, len(values)))
+    return [sum(values[i : i + width]) / width for i in range(len(values) - width + 1)]
+
+
 def calibrate(
     source: load.CpuSource,
     seconds: float,
     period_s: float = 1.0,
     sleep: Callable[[float], None] = sleep,
+    window_s: float = 10.0,
 ) -> dict[str, Any]:
-    """Records `other_cpu_cores` on an idle machine and derives the quiet threshold.
+    """Records `other_cpu_cores` on an idle machine and derives the gate thresholds.
 
-    quiet_max = max(1.0, p95 + 0.25), where p95 is the 95th percentile (nearest rank) of the
-    per-second samples.
+    The gate classifies the mean over the last `window_s` seconds, so the calibration uses the
+    same statistic: `idle_p95_10s` is the 95th percentile of the rolling `window_s` means.
+    `idle_p95_1s`, the percentile of the single-second samples, is recorded for reference only.
+
+    quiet_max = max(1.0, idle_p95_10s + 0.25); blocked_above = max(2.0, quiet_max + 1.0).
     """
     count = max(1, round(seconds / period_s))
     samples: list[float] = []
@@ -156,14 +174,17 @@ def calibrate(
         sleep(period_s)
         total, own, _swap = source.sample()
         samples.append(max(0.0, total - own) / 100.0)
-    ordered = sorted(samples)
-    rank = max(1, -(-95 * len(ordered) // 100))  # ceil(0.95 * n)
-    p95 = ordered[rank - 1]
+    p95_1s = _p95(samples)
+    p95_window = _p95(_rolling_means(samples, max(1, round(window_s / period_s))))
+    quiet_max = max(QUIET_FLOOR_CORES, p95_window + IDLE_MARGIN_CORES)
     return {
-        "quiet_max_other_cores": max(QUIET_FLOOR_CORES, p95 + IDLE_MARGIN_CORES),
-        "blocked_above_other_cores": load.QuietThresholds().blocked_above_other_cores,
+        "quiet_max_other_cores": quiet_max,
+        "blocked_above_other_cores": max(
+            load.QuietThresholds().blocked_above_other_cores, quiet_max + BAND_WIDTH_CORES
+        ),
         "remeasure_all_noisy": False,
-        "idle_p95": p95,
+        "idle_p95_1s": p95_1s,
+        "idle_p95_10s": p95_window,
     }
 
 

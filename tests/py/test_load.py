@@ -1,3 +1,5 @@
+import pytest
+
 from kernelforge.evaluator.load import (
     EnvState,
     LoadSampler,
@@ -38,6 +40,13 @@ def test_classify_honours_custom_thresholds():
     assert classify(snap(1.4), t) == "quiet"
     assert classify(snap(2.9), t) == "noisy"
     assert classify(snap(3.1), t) == "blocked"
+
+
+def test_inverted_or_empty_band_is_refused():
+    with pytest.raises(ValueError, match="quiet_max_other_cores"):
+        QuietThresholds(quiet_max_other_cores=2.0, blocked_above_other_cores=2.0)
+    with pytest.raises(ValueError, match="blocked_above_other_cores"):
+        QuietThresholds(quiet_max_other_cores=2.5, blocked_above_other_cores=2.0)
 
 
 class FakeSource:
