@@ -12,7 +12,8 @@ import resource
 import threading
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -159,19 +160,49 @@ class LoadSampler:
         self._env: EnvState | None = None
         self._ticks = 0
         self._lock = threading.Lock()
+        # One tick at a time: the source keeps unlocked state, and snapshot() may tick inline
+        # while the background thread does.
+        self._tick_lock = threading.Lock()
+        self._env_suspended = 0
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
 
+    def suspend_env_probe(self) -> None:
+        """Stops the OS probes (pmset, sysctl) from running, so that they do not disturb a timing.
+
+        The last known environment is reported meanwhile. Calls nest. The first tick still probes,
+        because a snapshot needs an environment.
+        """
+        with self._lock:
+            self._env_suspended += 1
+
+    def resume_env_probe(self) -> None:
+        with self._lock:
+            if self._env_suspended == 0:
+                raise RuntimeError("the environment probe is not suspended")
+            self._env_suspended -= 1
+
+    @contextmanager
+    def env_probe_suspended(self) -> Iterator[None]:
+        self.suspend_env_probe()
+        try:
+            yield
+        finally:
+            self.resume_env_probe()
+
     def tick(self) -> None:
         """Takes one sample. The background thread calls this once per period."""
-        sample = self._source.sample()
-        refresh = self._env is None or self._ticks % self._env_every == 0
-        env = self._env_probe() if refresh else None
-        with self._lock:
-            self._samples.append(sample)
-            if env is not None:
-                self._env = env
-            self._ticks += 1
+        with self._tick_lock:
+            sample = self._source.sample()
+            with self._lock:
+                suspended = self._env_suspended > 0
+            refresh = self._env is None or (not suspended and self._ticks % self._env_every == 0)
+            env = self._env_probe() if refresh else None
+            with self._lock:
+                self._samples.append(sample)
+                if env is not None:
+                    self._env = env
+                self._ticks += 1
 
     def sample_count(self) -> int:
         with self._lock:

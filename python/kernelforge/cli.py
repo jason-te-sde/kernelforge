@@ -5,12 +5,15 @@ from __future__ import annotations
 import argparse
 import json
 from collections.abc import Sequence
+from dataclasses import asdict
 from pathlib import Path
 
 from kernelforge import __version__, paths
+from kernelforge.schedule.space import VALUE_SETS
 
 HARDWARE_JSON = "results/hardware/m2.json"
 QUIET_JSON = "results/hardware/quiet.json"
+NOISE_JSON = "results/hardware/noise-check.json"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,6 +37,29 @@ def build_parser() -> argparse.ArgumentParser:
     calibrate = load_commands.add_parser("calibrate", help="calibrate the quiet gate on idle")
     calibrate.add_argument("--seconds", type=float, default=60.0)
     calibrate.add_argument("--out", type=Path, default=None, help=f"default {QUIET_JSON}")
+
+    evaluate = commands.add_parser("eval", help="evaluate one schedule on a primary problem")
+    evaluate.add_argument("--problem", required=True, help="a key of PRIMARY, e.g. gemm")
+    evaluate.add_argument("--schedule", type=Path, required=True, help="a schedule JSON file")
+    evaluate.add_argument("--headline", action="store_true", help="quiet loads and clean tree only")
+    evaluate.add_argument("--no-quiet-gate", action="store_true", help="CI only: do not gate")
+    evaluate.add_argument("--force", action="store_true", help="measure again even if stored")
+
+    window = commands.add_parser("window", help="measurement windows")
+    window_commands = window.add_subparsers(dest="window_command", required=True)
+    opened = window_commands.add_parser("open", help="open a window (at most 3 hours)")
+    opened.add_argument("--hours", type=float, default=3.0)
+    window_commands.add_parser("close", help="close the window")
+    window_commands.add_parser("status", help="show the open window, if any")
+
+    noise = commands.add_parser("noise-check", help="slowdown of a kernel beside busy processes")
+    noise.add_argument("--problem", default="gemm", help="a key of PRIMARY (default gemm)")
+    noise.add_argument("--out", type=Path, default=None, help=f"default {NOISE_JSON}")
+
+    space = commands.add_parser("space", help="schedule spaces")
+    space_commands = space.add_subparsers(dest="space_command", required=True)
+    freeze = space_commands.add_parser("freeze", help="write results/space/<kind>.json")
+    freeze.add_argument("--kind", required=True, choices=sorted(VALUE_SETS))
     return parser
 
 
@@ -56,6 +82,120 @@ def main(argv: Sequence[str] | None = None) -> int:
         out = args.out if args.out is not None else paths.repo_root() / QUIET_JSON
         result = hwchar.calibrate_command(out, args.seconds)
         print(json.dumps({"wrote": _shown(out), **result}))
+    elif args.command == "eval":
+        return _eval_command(args)
+    elif args.command == "window":
+        return _window_command(args)
+    elif args.command == "noise-check":
+        return _noise_command(args)
+    elif args.command == "space":
+        from kernelforge.schedule.space import freeze
+
+        print(json.dumps({"wrote": _shown(freeze(args.kind, paths.repo_root()))}))
+    return 0
+
+
+def _make_evaluator(store, quiet_gate: bool):  # noqa: ANN001, ANN202
+    """An Evaluator on the real machine, with its load sampler running (the caller stops it)."""
+    import time
+
+    from kernelforge.codegen.compile import KernelCache, default_flags
+    from kernelforge.evaluator import hwchar
+    from kernelforge.evaluator.bench import bench_binary
+    from kernelforge.evaluator.evaluator import Evaluator
+    from kernelforge.evaluator.load import LoadSampler
+
+    root = paths.repo_root()
+    sampler = LoadSampler()
+    sampler.start()
+    if quiet_gate:
+        time.sleep(3.0)  # let the ring buffer hold a few samples before the first judgement
+    evaluator = Evaluator(
+        store,
+        sampler,
+        KernelCache.default(),
+        default_flags(root),
+        bench_binary(),
+        root,
+        quiet_gate=quiet_gate,
+        thresholds=hwchar.load_thresholds(root / QUIET_JSON),
+    )
+    return evaluator, sampler
+
+
+def _eval_command(args: argparse.Namespace) -> int:
+    from kernelforge.evaluator.store import MeasurementStore
+    from kernelforge.problems import PRIMARY
+    from kernelforge.schedule.validate import validate_schedule
+
+    if args.problem not in PRIMARY:
+        raise SystemExit(f"kf eval: unknown problem {args.problem!r}: one of {sorted(PRIMARY)}")
+    raw = json.loads(args.schedule.read_text(encoding="utf-8"))
+    vs = validate_schedule(raw, PRIMARY[args.problem])
+    evaluator, sampler = _make_evaluator(
+        MeasurementStore(paths.repo_root()), quiet_gate=not args.no_quiet_gate
+    )
+    try:
+        result = evaluator.evaluate(vs, headline=args.headline, force_remeasure=args.force)
+    finally:
+        sampler.stop()
+    print(json.dumps(asdict(result)))
+    return 0
+
+
+def _window_command(args: argparse.Namespace) -> int:
+    from kernelforge.evaluator import window
+
+    if args.window_command == "open":
+        window.open_window(args.hours)
+    elif args.window_command == "close":
+        window.close_window()
+    current = window.current_window()
+    print(
+        json.dumps(
+            {"open": current is not None}
+            if current is None
+            else {
+                "open": True,
+                "id": current.id,
+                "expires_at": current.expires_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            }
+        )
+    )
+    return 0
+
+
+def _noise_command(args: argparse.Namespace) -> int:
+    import tempfile
+
+    from kernelforge.evaluator.noise import NOISE_SCHEDULE, busy_loops, noise_check
+    from kernelforge.evaluator.store import MeasurementStore
+    from kernelforge.problems import PRIMARY, problem_id
+    from kernelforge.schedule.validate import validate_schedule
+
+    root = paths.repo_root()
+    problem = PRIMARY[args.problem]
+    out = args.out if args.out is not None else root / NOISE_JSON
+    # A scratch store: these timings are not search data and must not enter the real one.
+    with tempfile.TemporaryDirectory(prefix="kf-noise-") as scratch:
+        store = MeasurementStore(Path(scratch))
+        quiet_eval, sampler = _make_evaluator(store, quiet_gate=True)
+        loaded_eval, loaded_sampler = _make_evaluator(store, quiet_gate=False)
+
+        def measure(threads: int, loaded: bool) -> int:
+            vs = validate_schedule({**NOISE_SCHEDULE, "threads": threads}, problem)
+            evaluator = loaded_eval if loaded else quiet_eval
+            result = evaluator.evaluate(vs, truncate=False, force_remeasure=True)
+            if result.median_ns is None:
+                raise SystemExit(f"kf noise-check: the noise schedule gave {result.status}")
+            return result.median_ns
+
+        try:
+            record = noise_check(measure, busy_loops, out, root / QUIET_JSON, problem_id(problem))
+        finally:
+            sampler.stop()
+            loaded_sampler.stop()
+    print(json.dumps({"wrote": _shown(out), "remeasure_all_noisy": record["remeasure_all_noisy"]}))
     return 0
 
 

@@ -45,3 +45,23 @@ def test_cache_dir_honours_the_environment(monkeypatch, tmp_path: Path):
     assert paths.cache_dir() == tmp_path
     monkeypatch.delenv("KF_CACHE_DIR")
     assert paths.cache_dir() == Path.home() / ".cache" / "kernelforge"
+
+
+def test_window_commands_round_trip(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("KF_CACHE_DIR", str(tmp_path))
+    monkeypatch.delenv("KF_WINDOW_NOTE_DIR", raising=False)
+    assert main(["window", "status"]) == 0
+    assert '"open": false' in capsys.readouterr().out
+    assert main(["window", "open", "--hours", "1"]) == 0
+    assert '"open": true' in capsys.readouterr().out
+    assert main(["window", "status"]) == 0
+    assert '"open": true' in capsys.readouterr().out
+    assert main(["window", "close"]) == 0
+    assert main(["window", "status"]) == 0
+    assert '"open": false' in capsys.readouterr().out
+
+
+def test_space_freeze_refuses_unknown_kind():
+    with pytest.raises(SystemExit) as exit_info:
+        main(["space", "freeze", "--kind", "nope"])
+    assert exit_info.value.code == 2

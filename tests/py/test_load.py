@@ -119,3 +119,72 @@ def test_stop_is_idempotent():
     sampler.start()
     sampler.stop()
     sampler.stop()
+
+
+def test_concurrent_ticks_do_not_interleave_the_source():
+    import threading
+    import time
+
+    class Probe:
+        def __init__(self) -> None:
+            self.inflight = 0
+            self.overlapped = False
+
+        def sample(self) -> tuple[float, float, int]:
+            self.inflight += 1
+            if self.inflight > 1:
+                self.overlapped = True
+            time.sleep(0.05)
+            self.inflight -= 1
+            return 100.0, 0.0, 0
+
+    probe = Probe()
+    sampler = LoadSampler(cpu_source=probe, env_probe=fake_env)
+    threads = [threading.Thread(target=sampler.tick) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not probe.overlapped
+    assert sampler.sample_count() == 2
+
+
+def test_env_probe_can_be_suspended_and_resumed():
+    calls: list[int] = []
+
+    def probe() -> EnvState:
+        calls.append(1)
+        return fake_env()
+
+    sampler = LoadSampler(cpu_source=FakeSource(100.0, 0.0), env_probe=probe, env_every=1)
+    sampler.tick()  # the first tick has no environment yet, so it probes
+    assert len(calls) == 1
+    with sampler.env_probe_suspended():
+        for _ in range(3):
+            sampler.tick()
+        assert len(calls) == 1
+        with sampler.env_probe_suspended():  # nests
+            sampler.tick()
+        sampler.tick()
+        assert len(calls) == 1
+    sampler.tick()
+    assert len(calls) == 2
+    sampler.suspend_env_probe()
+    sampler.tick()
+    sampler.resume_env_probe()
+    assert len(calls) == 2
+    assert sampler.snapshot().other_cpu_cores == 1.0
+
+
+def test_first_tick_probes_even_when_suspended():
+    calls: list[int] = []
+
+    def probe() -> EnvState:
+        calls.append(1)
+        return fake_env()
+
+    sampler = LoadSampler(cpu_source=FakeSource(100.0, 0.0), env_probe=probe, env_every=1)
+    sampler.suspend_env_probe()
+    sampler.tick()
+    assert len(calls) == 1
+    sampler.snapshot()
