@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from kernelforge.model.hardware import Hardware
+from kernelforge.model.hardware import Hardware, MicroEfficiency
 
 
 def run_text(command: Sequence[str]) -> str:
@@ -111,3 +111,9 @@ def load_hardware(path: Path | str) -> Hardware:
     """
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     return Hardware.from_dict(data)
+
+
+def load_micro_efficiency(path: Path | str, hw: Hardware) -> MicroEfficiency:
+    """Reads the file `kf-microkernel` printed (results/hardware/microkernel.json)."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return MicroEfficiency.from_dict(data, hw)

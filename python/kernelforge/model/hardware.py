@@ -24,13 +24,6 @@ def _interpolate(points: Mapping[int, float], x: float) -> float:
 
 
 @dataclass(frozen=True)
-class MicroEfficiency:
-    """How close a micro-kernel gets to the peak, by kernel name. Task 6 fills it."""
-
-    by_kernel: Mapping[str, float] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
 class Hardware:
     peak_gflops: Mapping[int, float]
     bw_gbps: Mapping[str, Mapping[int, float]]
@@ -65,3 +58,42 @@ class Hardware:
             },
             **extra,
         )
+
+
+MicroKey = tuple[int, int, int, bool, bool]
+
+
+@dataclass(frozen=True)
+class MicroEfficiency:
+    """How close each micro-kernel configuration gets to the single-thread peak.
+
+    The key is (mr, nr, k_unroll, pack_a, pack_b); the value is the measured GFLOP/s of that
+    configuration with kc = 256 and every operand resident in L1, divided by `peak_at(1)`.
+    """
+
+    by_config: Mapping[MicroKey, float] = field(default_factory=dict)
+
+    def lookup(self, mr: int, nr: int, k_unroll: int, pack_a: bool, pack_b: bool) -> float:
+        key = (mr, nr, k_unroll, bool(pack_a), bool(pack_b))
+        if key not in self.by_config:
+            raise ValueError(
+                f"no micro-kernel timing for mr={mr} nr={nr} k_unroll={k_unroll} "
+                f"pack_a={pack_a} pack_b={pack_b}"
+            )
+        return self.by_config[key]
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any], hw: Hardware) -> MicroEfficiency:
+        """Reads the object that `kf-microkernel` prints, dividing by the one-thread peak."""
+        peak = hw.peak_at(1)
+        table: dict[MicroKey, float] = {}
+        for row in data["results"]:
+            key = (
+                int(row["mr"]),
+                int(row["nr"]),
+                int(row["k_unroll"]),
+                bool(row["pack_a"]),
+                bool(row["pack_b"]),
+            )
+            table[key] = float(row["gflops"]) / peak
+        return cls(by_config=table)

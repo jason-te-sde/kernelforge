@@ -27,6 +27,10 @@ add_executable(kf-stream tools/kf_stream_main.cc)
 target_link_libraries(kf-stream PRIVATE kf_runtime)
 kf_set_warnings(kf-stream)
 
+add_executable(kf-microkernel tools/kf_microkernel_main.cc)
+target_link_libraries(kf-microkernel PRIVATE kf_runtime kf_kernels)
+kf_set_warnings(kf-microkernel)
+
 # Seeded inputs and fp64 references for the Python tests.
 add_executable(kf-ref-dump tools/kf_ref_dump_main.cc)
 target_link_libraries(kf-ref-dump PRIVATE kf_runtime)

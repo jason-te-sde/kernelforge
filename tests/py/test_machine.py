@@ -87,3 +87,16 @@ def test_machine_record_shape_and_no_local_paths():
         assert key in record
     assert "/Users/" not in repr(record)
     assert "/home/" not in repr(record)
+
+
+def test_load_micro_efficiency_divides_by_the_single_thread_peak(tmp_path):
+    from kernelforge.evaluator.machine import load_micro_efficiency
+    from kernelforge.model.hardware import Hardware
+
+    hw = Hardware(peak_gflops={1: 100.0}, bw_gbps={"dram": {1: 1.0}})
+    path = tmp_path / "microkernel.json"
+    path.write_text(
+        '{"results":[{"mr":8,"nr":8,"k_unroll":4,"pack_a":true,"pack_b":false,"gflops":90.0}]}'
+    )
+    eff = load_micro_efficiency(path, hw)
+    assert eff.lookup(8, 8, 4, True, False) == 0.9

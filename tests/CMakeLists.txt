@@ -47,8 +47,9 @@ set_tests_properties(Loader_test PROPERTIES ENVIRONMENT
 # The smoke test runs the built tools, so it depends on them and learns their paths from the
 # environment.
 kf_add_test(ToolsSmoke SOURCES cpp/tools_smoke_test.cc LIBS kf_runtime)
-add_dependencies(ToolsSmoke_test kf-peak kf-stream)
-set(KF_SMOKE_ENV "KF_PEAK_BIN=$<TARGET_FILE:kf-peak>" "KF_STREAM_BIN=$<TARGET_FILE:kf-stream>")
+add_dependencies(ToolsSmoke_test kf-peak kf-stream kf-microkernel)
+set(KF_SMOKE_ENV "KF_PEAK_BIN=$<TARGET_FILE:kf-peak>" "KF_STREAM_BIN=$<TARGET_FILE:kf-stream>"
+  "KF_MICROKERNEL_BIN=$<TARGET_FILE:kf-microkernel>")
 if(APPLE)
   add_dependencies(ToolsSmoke_test kf-counters-probe)
   list(APPEND KF_SMOKE_ENV "KF_COUNTERS_PROBE_BIN=$<TARGET_FILE:kf-counters-probe>")

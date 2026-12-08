@@ -67,6 +67,28 @@ TEST(ToolsSmokeTest, StreamTriadReportsPositiveBandwidth) {
   EXPECT_GT(number_after(out, "gbps"), 0.0) << out;
 }
 
+TEST(ToolsSmokeTest, MicrokernelTimesEveryCell) {
+  const std::string tool = tool_path("KF_MICROKERNEL_BIN");
+  ASSERT_FALSE(tool.empty()) << "KF_MICROKERNEL_BIN is not set; run through ctest";
+  const std::string out = run(tool + " --seconds 0.005 --repeats 1");
+  EXPECT_NE(out.find("\"tool\":\"kf-microkernel\""), std::string::npos) << out;
+  size_t cells = 0;
+  for (size_t at = out.find("\"gflops\":"); at != std::string::npos;
+       at = out.find("\"gflops\":", at + 1)) {
+    EXPECT_GT(std::strtod(out.c_str() + at + 9, nullptr), 0.0) << out;
+    ++cells;
+  }
+  EXPECT_EQ(cells, 160U) << out;  // ten tiles x four unrolls x four packing choices
+}
+
+TEST(ToolsSmokeTest, MicrokernelRejectsAnUnknownArgument) {
+  const std::string tool = tool_path("KF_MICROKERNEL_BIN");
+  ASSERT_FALSE(tool.empty());
+  const std::string out = run(tool + " --bogus 1 2>&1; echo rc=$?");
+  EXPECT_NE(out.find("rc=2"), std::string::npos) << out;
+  EXPECT_NE(out.find("bogus"), std::string::npos) << out;
+}
+
 TEST(ToolsSmokeTest, StreamRejectsAnUnknownKernel) {
   const std::string tool = tool_path("KF_STREAM_BIN");
   ASSERT_FALSE(tool.empty());
