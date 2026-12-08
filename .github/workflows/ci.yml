@@ -113,7 +113,7 @@ jobs:
         run: cmake --build build/ci
 
       - name: Check the binaries for vendor libraries
-        run: bash scripts/check-objects.sh build/ci/tests/ThreadPool_test build/ci/tests/Timer_test build/ci/tests/Inputs_test build/ci/src/kf-peak build/ci/src/kf-stream build/ci/src/kf-ref-dump build/ci/src/kf-bench
+        run: bash scripts/check-objects.sh build/ci/tests/ThreadPool_test build/ci/tests/Timer_test build/ci/tests/Inputs_test build/ci/src/kf-peak build/ci/src/kf-stream build/ci/src/kf-ref-dump build/ci/src/kf-bench build/ci/src/kf-microkernel
 
       - name: Test
         run: ctest --test-dir build/ci --output-on-failure --no-tests=error

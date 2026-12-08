@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
@@ -14,6 +15,7 @@ from kernelforge.schedule.space import VALUE_SETS
 HARDWARE_JSON = "results/hardware/m2.json"
 QUIET_JSON = "results/hardware/quiet.json"
 NOISE_JSON = "results/hardware/noise-check.json"
+MICROKERNEL_JSON = "results/hardware/microkernel.json"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -60,6 +62,30 @@ def build_parser() -> argparse.ArgumentParser:
     space_commands = space.add_subparsers(dest="space_command", required=True)
     freeze = space_commands.add_parser("freeze", help="write results/space/<kind>.json")
     freeze.add_argument("--kind", required=True, choices=sorted(VALUE_SETS))
+    search = commands.add_parser("search", help="run one search on a primary problem")
+    search.add_argument("--method", required=True, choices=["random", "cost", "agent"])
+    search.add_argument("--problem", required=True, help="a key of PRIMARY, e.g. gemm")
+    search.add_argument("--kind", default=None, help="schedule kind (default: the problem's)")
+    search.add_argument("--seed", type=int, default=None, help="random and cost runs: 0-9")
+    search.add_argument(
+        "--fix", action="append", default=[], metavar="NAME=VALUE", help="hold a parameter fixed"
+    )
+    search.add_argument(
+        "--models", default=None, help="agent runs: three model ids, comma-separated"
+    )
+    search.add_argument("--rounds", type=int, default=None, help="agent runs: rounds per model")
+    search.add_argument("--budget", type=int, default=100, help="trials (pre-registered: 100)")
+    search.add_argument("--no-quiet-gate", action="store_true", help="CI only: do not gate")
+
+    analyze = commands.add_parser("analyze", help="summarise the search runs of a problem")
+    analyze.add_argument("--problem", required=True, help="a key of PRIMARY, e.g. gemm")
+    analyze.add_argument(
+        "--remeasure",
+        action="store_true",
+        help="measure again the noisy records within 2x of the best known (no summary)",
+    )
+    analyze.add_argument("--no-quiet-gate", action="store_true", help="CI only: do not gate")
+
     diagnose = load_commands.add_parser(
         "diagnose",
         help="print the sampler's load figures next to psutil's whole-machine busy cores",
@@ -104,6 +130,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _window_command(args)
     elif args.command == "noise-check":
         return _noise_command(args)
+    elif args.command == "search":
+        return _search_command(args)
+    elif args.command == "analyze":
+        return _analyze_command(args)
     elif args.command == "space":
         from kernelforge.schedule.space import freeze
 
@@ -156,6 +186,112 @@ def _eval_command(args: argparse.Namespace) -> int:
     finally:
         sampler.stop()
     print(json.dumps(asdict(result)))
+    return 0
+
+
+def _model_inputs(root: Path):  # noqa: ANN202
+    """The measured hardware and micro-kernel efficiencies the cost model needs."""
+    from kernelforge.evaluator.machine import load_hardware, load_micro_efficiency
+
+    for name in (HARDWARE_JSON, MICROKERNEL_JSON):
+        if not (root / name).is_file():
+            raise SystemExit(
+                f"kf: {name} is missing: run `kf hw` and `kf-microkernel` (see docs/cost-model.md)"
+            )
+    hw = load_hardware(root / HARDWARE_JSON)
+    return hw, load_micro_efficiency(root / MICROKERNEL_JSON, hw)
+
+
+def _search_command(args: argparse.Namespace) -> int:
+    from kernelforge.evaluator.evaluator import PausedOutsideWindow
+    from kernelforge.evaluator.store import MeasurementStore
+    from kernelforge.problems import PRIMARY, problem_id
+    from kernelforge.search.cost_search import CostModelSearch
+    from kernelforge.search.random_search import RandomSearch
+    from kernelforge.search.runner import RunSpec, make_run_id, read_log, run_search
+    from kernelforge.search.state import kind_of, parse_fixed
+
+    if args.problem not in PRIMARY:
+        raise SystemExit(f"kf search: unknown problem {args.problem!r}: one of {sorted(PRIMARY)}")
+    if args.method == "agent":
+        raise SystemExit("kf search: --method agent is not available in this build")
+    if args.seed is None:
+        raise SystemExit(f"kf search: --method {args.method} needs --seed")
+    problem = PRIMARY[args.problem]
+    kind = kind_of(problem)
+    if args.kind is not None and args.kind != kind:
+        raise SystemExit(f"kf search: problem {args.problem!r} is tuned by kind {kind!r}")
+    try:
+        fixed = parse_fixed(kind, args.fix)
+    except ValueError as error:
+        raise SystemExit(f"kf search: {error}") from None
+    root = paths.repo_root()
+    if args.method == "cost":
+        hw, eff = _model_inputs(root)
+        method = CostModelSearch(hw, eff, kind, fixed=fixed)
+    else:
+        method = RandomSearch(kind, fixed=fixed)
+    spec = RunSpec(
+        make_run_id(args.method, args.problem, seed=args.seed, fixed=fixed),
+        args.method,
+        args.problem,
+        args.seed,
+        None,
+        args.budget,
+        fixed,
+    )
+    log_dir = root / "results" / "search" / problem_id(problem)
+    evaluator, sampler = _make_evaluator(MeasurementStore(root), quiet_gate=not args.no_quiet_gate)
+    paused = False
+    try:
+        log_path = run_search(spec, method, evaluator, log_dir)
+    except PausedOutsideWindow as error:
+        paused = True
+        log_path = log_dir / f"{spec.run_id}.jsonl"
+        print(f"kf search: paused: {error}", file=sys.stderr)
+    finally:
+        sampler.stop()
+    done = len(read_log(log_path).trials) if log_path.is_file() else 0
+    print(
+        json.dumps(
+            {"run_id": spec.run_id, "log": _shown(log_path), "trials": done, "paused": paused}
+        )
+    )
+    return 0
+
+
+def _analyze_command(args: argparse.Namespace) -> int:
+    from kernelforge.evaluator.evaluator import PausedOutsideWindow
+    from kernelforge.evaluator.store import MeasurementStore
+    from kernelforge.problems import PRIMARY
+    from kernelforge.search import analysis
+
+    if args.problem not in PRIMARY:
+        raise SystemExit(f"kf analyze: unknown problem {args.problem!r}: one of {sorted(PRIMARY)}")
+    root = paths.repo_root()
+    store = MeasurementStore(root)
+    try:
+        if args.remeasure:
+            evaluator, sampler = _make_evaluator(store, quiet_gate=not args.no_quiet_gate)
+            try:
+                report = analysis.remeasure(
+                    store,
+                    args.problem,
+                    lambda vs: evaluator.evaluate(vs, truncate=False, force_remeasure=True),
+                )
+            except PausedOutsideWindow as error:
+                print(f"kf analyze: paused: {error}", file=sys.stderr)
+                report = {"paused": True}
+            finally:
+                sampler.stop()
+            print(json.dumps({"remeasure": report}))
+            return 0
+        hw, eff = _model_inputs(root)
+        summary = analysis.summarize(store, args.problem, hw, eff)
+    except ValueError as error:
+        raise SystemExit(f"kf analyze: {error}") from None
+    out = analysis.write_summary(store, args.problem, summary)
+    print(json.dumps({"wrote": _shown(out), "best_known": summary["best_known"]}))
     return 0
 
 

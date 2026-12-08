@@ -46,3 +46,16 @@ def test_model_imports_only_allowed_modules_and_does_no_io():
             ):
                 problems.append(f"{path.name}:{node.lineno}: calls {node.func.id}()")
     assert not problems, "\n".join(problems)
+
+
+def test_search_never_imports_codegen():
+    search_dir = MODEL_DIR.parent / "search"
+    files = sorted(search_dir.glob("*.py"))
+    assert files, f"no search sources under {search_dir}"
+    problems = [
+        f"{path.name}: imports {module}"
+        for path in files
+        for module in imported_modules(ast.parse(path.read_text(encoding="utf-8")))
+        if module == "kernelforge.codegen" or module.startswith("kernelforge.codegen.")
+    ]
+    assert not problems, "\n".join(problems)
