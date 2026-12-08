@@ -1,0 +1,73 @@
+{
+  "frozen_at": "2026-12-08T17:11:19Z",
+  "kind": "moe",
+  "repo_commit": "f3891da8d257b41ee8850e270143e71c2447006c",
+  "rules_version": "1",
+  "space_hash": "7fc49882456b3c5616bb4a5552267bbe7099d7fcb1966b0ffe70ff95da9396b6",
+  "value_sets": {
+    "fuse_combine": [
+      true,
+      false
+    ],
+    "fuse_gating": [
+      true,
+      false
+    ],
+    "fuse_gelu": [
+      true,
+      false
+    ],
+    "k_unroll": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "kc": [
+      64,
+      128,
+      192,
+      256,
+      384,
+      512
+    ],
+    "mc": [
+      32,
+      64,
+      96,
+      128,
+      192,
+      256
+    ],
+    "mr": [
+      4,
+      8,
+      12,
+      16
+    ],
+    "nc": [
+      256,
+      512,
+      1024,
+      2048,
+      4096
+    ],
+    "nr": [
+      4,
+      8,
+      12,
+      16
+    ],
+    "partition": [
+      "by_expert",
+      "by_tiles"
+    ],
+    "threads": [
+      1,
+      2,
+      4,
+      6,
+      8
+    ]
+  }
+}
