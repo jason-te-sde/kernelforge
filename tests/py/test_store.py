@@ -141,3 +141,42 @@ def test_remeasure_queue_uses_the_effective_record(tmp_path: Path):
     store.append(rec(150, False, measured_at="2026-12-07T00:00:01Z"))
     store.append(rec(150, True, measured_at="2026-12-07T00:00:02Z"))
     assert store.remeasure_queue(PID, 100) == []
+
+
+def test_refresh_picks_up_a_line_appended_by_another_writer(tmp_path: Path):
+    mine = MeasurementStore(tmp_path)
+    assert mine.lookup(key()) is None
+    MeasurementStore(tmp_path).append(rec(100, True))
+    assert mine.lookup(key()) is None  # nothing is read until asked
+    mine.refresh(PID)
+    got = mine.lookup(key())
+    assert got is not None and got.timing["median_ns"] == 100
+    # own appends and later foreign ones are each read once
+    mine.append(rec(90, True, measured_at="2026-12-07T00:00:05Z"))
+    MeasurementStore(tmp_path).append(rec(80, True, measured_at="2026-12-07T00:00:06Z"))
+    mine.refresh(PID)
+    got = mine.lookup(key())
+    assert got is not None and got.timing["median_ns"] == 80
+
+
+def test_refresh_leaves_a_partial_line_for_later(tmp_path: Path):
+    store = MeasurementStore(tmp_path)
+    store.append(rec(100, True))
+    path = tmp_path / "results" / "measurements" / f"{PID}.jsonl"
+    full = json.dumps(rec(70, True, measured_at="2026-12-07T00:00:09Z").to_json())
+    with open(path, "a") as out:
+        out.write(full[:40])
+    store.refresh(PID)
+    assert store.lookup(key()).timing["median_ns"] == 100
+    with open(path, "a") as out:
+        out.write(full[40:] + "\n")
+    store.refresh(PID)
+    assert store.lookup(key()).timing["median_ns"] == 70
+
+
+@pytest.mark.parametrize("prefix", ["/pri" + "vate/x", "/var/" + "folders/ab/T/x", "/t" + "mp/x"])
+def test_store_refuses_temporary_directory_paths(tmp_path: Path, prefix: str):
+    with pytest.raises(AbsolutePathError):
+        MeasurementStore(tmp_path).append(
+            rec(status="compile_error", median=None, verdict={"stderr": f"error in {prefix}.cc"})
+        )

@@ -40,7 +40,9 @@ DEFAULT_TIMING: dict[str, Any] = {"min_repeats": 10, "min_seconds": 0.2, "max_re
 LOAD_WINDOW_S = 10.0
 # Kernels slower than this multiple of the best quiet time are cut short: they cannot win.
 TRUNCATE_FACTOR = 2
-TOLERANCES_FILE = Path("results") / "hardware" / "tolerances.json"
+TOLERANCES_FILE = Path("results") / "tolerances.json"
+# Inputs to the protocol: a headline run with these uncommitted is not reproducible.
+PROTOCOL_FILES = ("results/tolerances.json", "results/hardware/quiet.json")
 
 
 class PausedOutsideWindow(RuntimeError):
@@ -172,6 +174,12 @@ class Evaluator:
                 return _evaluation(hit)
         pid = key.problem_id
         with MachineLock():
+            # Another process may have measured this key while we waited for the lock.
+            self.store.refresh(pid)
+            if not force_remeasure:
+                hit = self.store.lookup(key)
+                if hit is not None and not (headline and hit.quiet is False):
+                    return _evaluation(hit)
             with self.sampler.env_probe_suspended():
                 try:
                     lib = self.cache.build(source, self.flags)
@@ -186,9 +194,11 @@ class Evaluator:
                         None,
                         0,
                         self.sampler.snapshot(LOAD_WINDOW_S),
+                        timed=False,
                     )
             snapshot = self._wait_for_load(headline)
             timing = dict(self.timing)
+            self.store.refresh(pid)  # the truncation threshold uses what others measured meanwhile
             best = best_quiet_ns(self.store, pid)
             if truncate and best is not None:
                 timing["truncate_above_ns"] = TRUNCATE_FACTOR * best
@@ -235,7 +245,8 @@ class Evaluator:
     def _wait_for_load(self, headline: bool) -> LoadSnapshot:
         """The load snapshot to measure under, taken right before timing.
 
-        Blocked loads wait, polling, while a window is open; outside one they raise.
+        Blocked loads wait, polling, while a window is open; outside one they raise. The wait
+        deliberately holds the machine lock: a busy machine should not compile either.
         """
         while True:
             snapshot = self.sampler.snapshot(LOAD_WINDOW_S)
@@ -259,6 +270,9 @@ class Evaluator:
         are written, so they cannot count). Without git there is no proof of a clean tree."""
         commit = _git(self.repo_root, "rev-parse", "HEAD")
         changes = _git(self.repo_root, "status", "--porcelain", "--", ".", ":(exclude)results")
+        protocol = _git(self.repo_root, "status", "--porcelain", "--", *PROTOCOL_FILES)
+        if changes is not None and protocol:
+            changes += protocol
         return (
             commit.strip() if commit else "unknown",
             True if changes is None else bool(changes.strip()),
@@ -285,8 +299,12 @@ class Evaluator:
         gflops: float | None,
         workspace_bytes: int,
         snapshot: LoadSnapshot,
+        timed: bool = True,
     ) -> Evaluation:
-        quiet = classify(snapshot, self.thresholds) == "quiet" if self.quiet_gate else None
+        # An outcome that was never timed (a compile error) has no quiet mark.
+        quiet = (
+            classify(snapshot, self.thresholds) == "quiet" if self.quiet_gate and timed else None
+        )
         commit, dirty = self._tree_state()
         window = current_window()
         rec = MeasurementRecord(

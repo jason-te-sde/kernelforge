@@ -1,3 +1,4 @@
+import os
 import subprocess
 from contextlib import contextmanager
 from pathlib import Path
@@ -205,6 +206,7 @@ def test_evaluator_records_compile_error(tmp_path, monkeypatch, vs):
     assert bench.calls == []
     stored = ev.store.lookup(ev.key_of(vs))
     assert stored is not None and "no" in stored.verdict["stderr_tail"]
+    assert stored.quiet is None and result.quiet is None
     assert lock_is_free()
 
 
@@ -299,3 +301,74 @@ def test_evaluator_headline_refuses_a_dirty_tree_before_measuring(tmp_path, monk
     (repo / "results" / "x.jsonl").write_text("{}")
     (repo / "f.txt").write_text("x")
     assert ev.evaluate(vs, headline=True).status == "ok"
+
+
+def test_evaluator_headline_counts_protocol_files_as_dirty(tmp_path, monkeypatch, vs):
+    repo = clean_repo(tmp_path / "repo")
+    (repo / "results" / "hardware").mkdir(parents=True)
+    ev, _, _ = make(tmp_path, monkeypatch, FakeBench(), repo=repo)
+    for name in ("results/tolerances.json", "results/hardware/quiet.json"):
+        (repo / name).write_text("{}")
+        with pytest.raises(DirtyTreeError, match="clean"):
+            ev.evaluate(vs, headline=True)
+        (repo / name).unlink()
+    (repo / "results" / "other.json").write_text("{}")
+    assert ev.evaluate(vs, headline=True).status == "ok"
+
+
+def test_evaluator_uses_the_tolerances_path_of_the_plan(tmp_path, monkeypatch, vs):
+    bench = FakeBench()
+    ev, _, _ = make(tmp_path, monkeypatch, bench)
+    ev.evaluate(vs)
+    assert bench.calls[0]["tolerances"] == repo_root() / "results" / "tolerances.json"
+
+
+CHILD = """
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import test_evaluator as t
+from kernelforge.evaluator import evaluator as evaluator_module
+from kernelforge.evaluator.store import MeasurementStore
+from kernelforge.schedule.validate import validate_schedule
+
+root, tmp = Path(sys.argv[2]), Path(sys.argv[3])
+bench = t.FakeBench()
+evaluator_module.run_bench = bench
+original = MeasurementStore.lookup
+def lookup(self, key):
+    found = original(self, key)
+    print("looked", flush=True)
+    return found
+MeasurementStore.lookup = lookup
+ev = evaluator_module.Evaluator(
+    MeasurementStore(root), t.FakeSampler([0.1]), t.FakeCache(tmp), t.default_flags(t.repo_root()),
+    Path("kf-bench"), t.repo_root(), thresholds=t.QuietThresholds(), sleep=lambda s: None,
+)
+result = ev.evaluate(validate_schedule(t.GOOD_RAW, t.PROBLEM))
+print("done", result.status, result.median_ns, len(bench.calls), flush=True)
+"""
+
+
+def test_evaluator_second_process_skips_a_key_measured_while_it_waited(tmp_path, monkeypatch, vs):
+    import sys
+
+    from test_store import rec
+
+    root = tmp_path / "root"
+    child_tmp = tmp_path / "child"
+    child_tmp.mkdir()
+    env = {**os.environ, "KF_CACHE_DIR": str(tmp_path / "kf-cache")}
+    with MachineLock():  # the other process holds the machine
+        child = subprocess.Popen(
+            [sys.executable, "-c", CHILD, str(Path(__file__).parent), str(root), str(child_tmp)],
+            stdout=subprocess.PIPE,
+            text=True,
+            env=env,
+        )
+        assert child.stdout is not None
+        assert child.stdout.readline().strip() == "looked"  # it missed, and now waits
+        ev, _, _ = make(tmp_path, monkeypatch, FakeBench())
+        MeasurementStore(root).append(rec(777, True, k=ev.key_of(vs)))
+    out = child.communicate(timeout=60)[0].split()
+    assert out[-4:] == ["done", "ok", "777", "0"], out

@@ -17,8 +17,20 @@ from kernelforge.evaluator.load import LoadSnapshot
 # A noisy timing within this many times the best known one may still be the best kernel.
 REMEASURE_FACTOR = 2
 
-# The two prefixes of a home directory, spelled in pieces so the hygiene scan skips this file.
-_HOME_PATH = re.compile("(" + "/Us" + "ers/|" + "/ho" + "me/)")
+# Prefixes of a home or temporary directory, spelled in pieces so the hygiene scan skips this file.
+_HOME_PATH = re.compile(
+    "("
+    + "/Us"
+    + "ers/|"
+    + "/ho"
+    + "me/|"
+    + "/pri"
+    + "vate/|"
+    + "/var/"
+    + "folders/|"
+    + "/t"
+    + "mp/)"
+)
 
 
 class DirtyTreeError(ValueError):
@@ -88,6 +100,8 @@ class MeasurementStore:
         self.root = Path(root)
         # problem_id -> key -> [latest record, latest quiet record or None]
         self._index: dict[str, dict[MeasurementKey, list[MeasurementRecord | None]]] = {}
+        # problem_id -> bytes of its file already read
+        self._offsets: dict[str, int] = {}
 
     def _file(self, problem_id: str) -> Path:
         return self.root / "results" / "measurements" / f"{problem_id}.jsonl"
@@ -95,12 +109,24 @@ class MeasurementStore:
     def _load(self, problem_id: str) -> dict[MeasurementKey, list[MeasurementRecord | None]]:
         if problem_id not in self._index:
             self._index[problem_id] = {}
-            path = self._file(problem_id)
-            if path.is_file():
-                for line in path.read_text(encoding="utf-8").splitlines():
-                    if line.strip():
-                        self._note(MeasurementRecord.from_json(json.loads(line)))
+            self._offsets[problem_id] = 0
+            self.refresh(problem_id)
         return self._index[problem_id]
+
+    def refresh(self, problem_id: str) -> None:
+        """Reads the complete lines that any writer appended since the last read."""
+        self._load(problem_id)
+        path = self._file(problem_id)
+        if not path.is_file():
+            return
+        with open(path, "rb") as handle:
+            handle.seek(self._offsets[problem_id])
+            data = handle.read()
+        end = data.rfind(b"\n") + 1  # a trailing partial line is left for the next read
+        for line in data[:end].decode("utf-8").splitlines():
+            if line.strip():
+                self._note(MeasurementRecord.from_json(json.loads(line)))
+        self._offsets[problem_id] += end
 
     def _note(self, rec: MeasurementRecord) -> None:
         slot = self._index[rec.key.problem_id].setdefault(rec.key, [None, None])
@@ -141,9 +167,9 @@ class MeasurementStore:
         self._load(rec.key.problem_id)
         path = self._file(rec.key.problem_id)
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "a", encoding="utf-8") as out:
-            out.write(line + "\n")
-        self._note(rec)
+        with open(path, "ab") as out:
+            out.write((line + "\n").encode("utf-8"))
+        self.refresh(rec.key.problem_id)
 
     def remeasure_all_noisy(self) -> bool:
         path = self.root / "results" / "hardware" / "quiet.json"

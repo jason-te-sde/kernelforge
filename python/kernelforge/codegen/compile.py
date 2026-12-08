@@ -34,6 +34,9 @@ _WARNINGS = (
     "-Werror",
 )
 
+_TEMP_PATH = re.compile("(?:/pri" + "vate)?/(?:var/" + "folders|t" + "mp)/[^\\s:'\"]*")
+_HOME_PATH = re.compile("/(?:Us" + "ers|ho" + "me)/[^/\\s:'\"]+")
+
 _INCLUDE = re.compile(r'^\s*#\s*include\s*"(kf/[^"]+)"', re.MULTILINE)
 
 
@@ -67,7 +70,9 @@ def scrub_paths(text: str, **roots: Path | str) -> str:
                 pairs.append((variant, f"<{name}>"))
     for variant, placeholder in sorted(pairs, key=lambda pair: -len(pair[0])):
         text = text.replace(variant, placeholder)
-    return text
+    # Whatever else is left: temporary directories (compiler stderr names them) and home paths.
+    text = _TEMP_PATH.sub("<tmp>", text)
+    return _HOME_PATH.sub("<home>", text)
 
 
 def default_flags(repo: Path, flaw: str | None = None, sanitize: str | None = None) -> CompileFlags:

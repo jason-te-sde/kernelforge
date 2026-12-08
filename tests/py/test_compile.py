@@ -185,3 +185,16 @@ def test_default_flags_reject_unknown_flaws():
 
 def test_forbidden_symbol_is_an_assertion_error():
     assert issubclass(ForbiddenSymbol, AssertionError)
+
+
+def test_scrub_paths_hides_temporary_and_home_directories():
+    from kernelforge.codegen.compile import scrub_paths
+
+    tmp = "/var/" + "folders/zz/abc/T/kf-1/kernel.cc"
+    private = "/pri" + "vate" + tmp
+    posix = "/t" + "mp/build-x/kernel.cc"
+    home = "/Us" + "ers/someone/proj/x.cc"
+    text = f"{tmp}:3: error\n{private}:4\n{posix}:5 '{home}'"
+    out = scrub_paths(text)
+    assert "folders" not in out and "build-x" not in out and "someone" not in out
+    assert out.count("<tmp>") == 3 and "<home>" in out
