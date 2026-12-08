@@ -2,6 +2,7 @@
 #define KF_KERNELS_TOPK_H
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 #include "kf/kernels/flaws.h"
@@ -42,7 +43,7 @@ inline void topk_softmax(const float* logits, int64_t experts, int32_t* idx, flo
     idx[s] = static_cast<int32_t>(best);
   }
   const double top = static_cast<double>(logits[idx[0]]);
-  double e[K];
+  double e[static_cast<std::size_t>(K)];
   double sum = 0.0;
   for (int64_t s = 0; s < K; ++s) {
     e[s] = std::exp(static_cast<double>(logits[idx[s]]) - top);
