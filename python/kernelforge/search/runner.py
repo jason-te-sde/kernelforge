@@ -44,8 +44,8 @@ IDENTITY_FIELDS = (
 )
 
 
-# Provider failures a run tolerates; more than this marks it incomplete.
-MAX_API_FAILURES = 5
+# A run is incomplete when more than this share of its backend calls failed (spec 7.1).
+MAX_FAILURE_SHARE = 0.05
 _MODEL_ID = re.compile(r"[A-Za-z0-9._-]+")
 
 
@@ -223,9 +223,13 @@ def run_search(
     """Runs `method` for the spec's budget, resuming a log that already exists.
 
     A within-run repeat is logged as `duplicate` and consumes its trial without a measurement. A
-    method that raises TransientApiError consumes no trial: the same index is asked again, the
-    failures are counted in that trial's `api_failures`, and more than MAX_API_FAILURES in one run
-    mark its header `incomplete` and end it.
+    method that raises TransientApiError consumes no trial: the same index is asked again, and the
+    failure is counted in that trial's `api_failures`. A failure is one backend call that failed
+    after the backend's own retries; calls are the successful asks (`attempts` in each trial's
+    meta, re-asks included) plus the failures. A run whose failures exceed 5% of its calls is
+    marked `incomplete`, with `api_failures` and `api_calls` in its header. It stops early once
+    the share is certain to exceed 5% however the rest goes, assuming at most
+    `1 + method.max_reasks` calls per remaining trial.
     PausedOutsideWindow from the evaluator propagates after the last complete trial is logged; a
     later run resumes from there.
     """
@@ -248,15 +252,18 @@ def run_search(
     budget = Budget(spec.budget)
 
     api_failures = 0
+    api_ok_calls = 0
+    max_calls_per_trial = 1 + getattr(method, "max_reasks", 0)
     if log_path.exists():
         _trim_partial_line(log_path)
         existing = read_log(log_path)
         _check_header(existing.header, header, log_path)
         if existing.header.get("incomplete"):
-            return log_path  # more than MAX_API_FAILURES provider failures: it stays incomplete
+            return log_path  # too many provider failures: it stays incomplete
         if len(existing.trials) > spec.budget:
             raise ValueError(f"{log_path.name}: the log holds more trials than the budget")
         api_failures = sum(t.meta.get("api_failures", 0) for t in existing.trials)
+        api_ok_calls = sum(t.meta.get("attempts", 0) for t in existing.trials)
         for trial, proposed in zip(
             existing.trials, replay(method, state, rng, existing.trials), strict=True
         ):
@@ -278,8 +285,15 @@ def run_search(
             # A provider failure is not a proposal: the same trial index is asked again.
             pending += 1
             api_failures += 1
-            if api_failures > MAX_API_FAILURES:
-                mark_log(log_path, incomplete=True, api_failures=api_failures)
+            if api_failures > MAX_FAILURE_SHARE * (
+                spec.budget * max_calls_per_trial + api_failures
+            ):
+                mark_log(
+                    log_path,
+                    incomplete=True,
+                    api_failures=api_failures,
+                    api_calls=api_ok_calls + api_failures,
+                )
                 return log_path
             continue
         budget.consume()
@@ -287,8 +301,15 @@ def run_search(
         if pending:
             trial = replace(trial, meta={**trial.meta, "api_failures": pending})
             pending = 0
+        api_ok_calls += trial.meta.get("attempts", 0)
         _append(log_path, trial.to_json())
         state.add(trial)
+    if api_failures:
+        calls = api_ok_calls + api_failures
+        counts: dict[str, Any] = {"api_failures": api_failures, "api_calls": calls}
+        if api_failures > MAX_FAILURE_SHARE * calls:
+            counts["incomplete"] = True
+        mark_log(log_path, **counts)
     return log_path
 
 

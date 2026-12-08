@@ -168,13 +168,18 @@ def test_runner_refuses_a_method_of_another_kind(tmp_path):
 
 
 class Flaky:
-    """Raises TransientApiError the given number of times at each trial index."""
+    """Random proposals that raise TransientApiError the given number of times at each index.
+
+    Like the agent it reports one call per proposal in `last_meta` and exposes `max_reasks`.
+    """
 
     name = "flaky"
 
-    def __init__(self, raws, failures):
-        self.raws = list(raws)
+    def __init__(self, failures, max_reasks=0, attempts=1):
+        self.inner = RandomSearch("gemm")
         self.failures = dict(failures)
+        self.max_reasks = max_reasks
+        self.attempts = attempts
         self.last_meta = {}
         self.calls = 0
 
@@ -186,38 +191,78 @@ class Flaky:
         if self.failures.get(index, 0) > 0:
             self.failures[index] -= 1
             raise TransientApiError("the provider is overloaded")
-        return self.raws[index]
+        self.last_meta = {"attempts": self.attempts}
+        return self.inner.propose(state, rng)
 
 
 def test_a_transient_api_error_does_not_consume_a_trial(tmp_path):
-    raws = [raw_of(i) for i in range(1, 5)]
-    path = run_search(spec("s", budget=4), Flaky(raws, {1: 2}), FakeEvaluator(), tmp_path)
-    lines = trial_lines(path)
-    assert [t["index"] for t in lines] == [0, 1, 2, 3]
-    assert [t["raw"] for t in lines] == raws
-    assert [t["meta"].get("api_failures") for t in lines] == [None, 2, None, None]
-    assert "incomplete" not in read_log(path).header
+    path = run_search(spec("s", budget=100), Flaky({1: 1}), FakeEvaluator(), tmp_path)
+    log = read_log(path)
+    assert [t.index for t in log.trials] == list(range(100))
+    assert [t.meta.get("api_failures") for t in log.trials[:3]] == [None, 1, None]
+    assert log.header["api_failures"] == 1 and log.header["api_calls"] == 101
+    assert "incomplete" not in log.header
 
 
-def test_more_than_five_api_failures_mark_the_run_incomplete(tmp_path):
-    raws = [raw_of(i) for i in range(1, 9)]
-    method = Flaky(raws, {0: 3, 2: 3})  # the sixth failure still keeps the run going: 6 > 5 stops
-    path = run_search(spec("s", budget=8), method, FakeEvaluator(), tmp_path)
+def test_a_run_with_no_failures_keeps_its_header_unchanged(tmp_path):
+    path = run_search(spec("s", budget=5), Flaky({}), FakeEvaluator(), tmp_path)
+    assert "api_failures" not in read_log(path).header
+
+
+def test_five_percent_failures_are_tolerated(tmp_path):
+    # 5 failures in 105 calls is 4.8%.
+    path = run_search(spec("s", budget=100), Flaky({0: 5}), FakeEvaluator(), tmp_path)
+    log = read_log(path)
+    assert len(log.trials) == 100 and "incomplete" not in log.header
+    assert log.trials[0].meta["api_failures"] == 5
+    assert (log.header["api_failures"], log.header["api_calls"]) == (5, 105)
+
+
+def test_a_run_ends_early_once_the_share_is_certain_to_exceed_five_percent(tmp_path):
+    # With one call per proposal the share is certain at the 6th failure: 6 > 0.05 * (100 + 6).
+    method = Flaky({0: 3, 2: 3})
+    path = run_search(spec("s", budget=100), method, FakeEvaluator(), tmp_path)
     log = read_log(path)
     assert [t.index for t in log.trials] == [0, 1]
     assert log.header["incomplete"] is True
-    assert log.header["api_failures"] == 6
+    assert (log.header["api_failures"], log.header["api_calls"]) == (6, 8)
     calls = method.calls
-    assert run_search(spec("s", budget=8), Flaky(raws, {}), FakeEvaluator(), tmp_path) == path
-    assert len(read_log(path).trials) == 2 and calls == method.calls  # stays incomplete
+    again = Flaky({})
+    assert run_search(spec("s", budget=100), again, FakeEvaluator(), tmp_path) == path
+    assert again.calls == 0 and calls == method.calls  # it stays incomplete
 
 
-def test_five_api_failures_are_tolerated(tmp_path):
-    raws = [raw_of(i) for i in range(1, 4)]
-    path = run_search(spec("s", budget=3), Flaky(raws, {0: 5}), FakeEvaluator(), tmp_path)
+def test_failures_are_not_certain_while_re_asks_could_still_add_calls(tmp_path):
+    # With max_reasks=2 a trial may take 3 calls: 6 failures are below 0.05 * (300 + 6), so the
+    # run goes on to its budget. It then has 6 failures in 106 calls (5.7%): incomplete.
+    path = run_search(spec("s", budget=100), Flaky({0: 6}, max_reasks=2), FakeEvaluator(), tmp_path)
     log = read_log(path)
-    assert len(log.trials) == 3 and "incomplete" not in log.header
-    assert log.trials[0].meta["api_failures"] == 5
+    assert len(log.trials) == 100
+    assert log.header["incomplete"] is True
+    assert (log.header["api_failures"], log.header["api_calls"]) == (6, 106)
+
+
+def test_re_asks_count_as_calls(tmp_path):
+    # Two calls per proposal: 6 failures in 206 calls is 2.9%, so the run is complete.
+    path = run_search(
+        spec("s", budget=100), Flaky({0: 6}, max_reasks=2, attempts=2), FakeEvaluator(), tmp_path
+    )
+    log = read_log(path)
+    assert "incomplete" not in log.header
+    assert (log.header["api_failures"], log.header["api_calls"]) == (6, 206)
+
+
+def test_resume_restores_the_failure_and_call_counts(tmp_path):
+    killed = FakeEvaluator(fail_on_call=30)
+    with pytest.raises(RuntimeError, match="killed"):
+        run_search(spec("s", budget=100), Flaky({2: 3}), killed, tmp_path)
+    path = tmp_path / "s.jsonl"
+    # Three more failures after the resume make 6: certain to exceed 5%.
+    run_search(spec("s", budget=100), Flaky({50: 3}), killed, tmp_path)
+    log = read_log(path)
+    assert len(log.trials) == 50
+    assert log.header["incomplete"] is True
+    assert (log.header["api_failures"], log.header["api_calls"]) == (6, 56)
 
 
 def test_an_agent_invalid_marker_logs_the_agents_error(tmp_path):
