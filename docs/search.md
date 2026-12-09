@@ -156,3 +156,19 @@ estimate column applies the 5 to 15 second planning rate above to each item.
 Random search is twice as slow per trial as cost-model search, even though it truncates more,
 because it draws more slow kernels (213 of its 1,000 trials are single-threaded, against 11) and
 each one still runs three untimed warm-ups and three timed runs before the truncation check.
+
+Attention and MoE, measured on the night of 2026-12-08 to 12-09 (PST), repo commit `f1f999f`, from
+the window script's timestamps. No estimate was made for these before the runs. A schedule a run
+proposes again, in the same or another run, is served from the measurement store, which is why
+the store holds 1,340 attention records for 2,100 trials and 1,784 MoE records for 2,000.
+
+| Item | Measured |
+| --- | --- |
+| exp throughput table (`kf exp-throughput`) | 2 s |
+| Attention random, 10 runs | 40.7 min (2.4 s per trial; 973 of 1,100 random trials truncated, unfused run included) |
+| Attention cost, 10 runs | 11.7 min (0.7 s per trial; 250 of 1,000 trials truncated) |
+| Unfused attention baseline, 1 random run | 4.8 min |
+| MoE random, 10 runs | 59.6 min (3.6 s per trial; 751 of 1,000 trials truncated) |
+| MoE cost, 10 runs | 41.9 min (2.5 s per trial; 277 of 1,000 trials truncated) |
+| Re-measure queue | attention 1 record (7 s), MoE 15 records (31 s) |
+| Windows used | 2 chained windows, 22:16 to 00:55, 2 h 39 min in all |
