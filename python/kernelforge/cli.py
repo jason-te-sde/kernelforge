@@ -132,6 +132,28 @@ def build_parser() -> argparse.ArgumentParser:
     )
     analyze.add_argument("--no-quiet-gate", action="store_true", help="CI only: do not gate")
 
+    headline = commands.add_parser(
+        "headline", help="the final measurements of one window: re-measure, baselines, determinism"
+    )
+    headline.add_argument("--window", type=int, required=True, choices=[1, 2, 3])
+
+    baseline = commands.add_parser("baseline", help="time the PyTorch baselines")
+    baseline.add_argument("--problem", action="append", default=None, help="a problem key")
+    baseline.add_argument("--threads", type=int, action="append", default=None)
+    baseline.add_argument("--out", type=Path, default=None, help="default results/baseline")
+
+    report = commands.add_parser("report", help="render tables and figures from committed results")
+    report.add_argument("--out", type=Path, required=True, help="directory to write into")
+
+    reproduce = commands.add_parser("reproduce", help="rebuild and re-check the claims")
+    mode = reproduce.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--quick", action="store_true", help="validate on small shapes, no timing")
+    mode.add_argument("--full", action="store_true", help="every section 5.4 shape, hours")
+    mode.add_argument("--replay", action="store_true", help="re-measure the committed proposals")
+
+    export = commands.add_parser("export-best", help="write the best-known kernels as sources")
+    export.add_argument("--out", type=Path, default=None, help="default generated/")
+
     diagnose = load_commands.add_parser(
         "diagnose",
         help="print the sampler's load figures next to psutil's whole-machine busy cores",
@@ -196,6 +218,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _search_command(args)
     elif args.command == "analyze":
         return _analyze_command(args)
+    elif args.command == "headline":
+        return _headline_command(args)
+    elif args.command == "baseline":
+        return _baseline_command(args)
+    elif args.command == "report":
+        return _report_command(args)
+    elif args.command == "reproduce":
+        return _reproduce_command(args)
+    elif args.command == "export-best":
+        return _export_command(args)
     elif args.command == "space":
         from kernelforge.schedule.space import freeze
 
@@ -493,7 +525,114 @@ def _analyze_command(args: argparse.Namespace) -> int:
     except ValueError as error:
         raise SystemExit(f"kf analyze: {error}") from None
     out = analysis.write_summary(store, args.problem, summary)
-    print(json.dumps({"wrote": _shown(out), "best_known": summary["best_known"]}))
+    print(
+        json.dumps(
+            {
+                "wrote": _shown(out),
+                "best_known": summary["best_known"],
+                "complete": summary["complete"],
+                "unresolved_noisy_within_2x": summary["unresolved_noisy_within_2x"],
+            }
+        )
+    )
+    return 0
+
+
+def _headline_command(args: argparse.Namespace) -> int:
+    from kernelforge import headline
+    from kernelforge.evaluator.evaluator import PausedOutsideWindow
+    from kernelforge.evaluator.store import DirtyTreeError
+
+    try:
+        out = headline.run_headline(args.window)
+    except (headline.WindowRequired, DirtyTreeError, PausedOutsideWindow, ValueError) as error:
+        print(f"kf headline: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps({"wrote": _shown(out)}))
+    return 0
+
+
+def _baseline_command(args: argparse.Namespace) -> int:
+    from kernelforge import headline
+    from kernelforge.evaluator.evaluator import PausedOutsideWindow
+    from kernelforge.evaluator.store import MeasurementStore
+    from kernelforge.search.best import all_problems
+
+    problems = all_problems()
+    keys = args.problem or list(problems)
+    unknown = [k for k in keys if k not in problems]
+    if unknown:
+        raise SystemExit(f"kf baseline: unknown problem(s) {unknown}: one of {sorted(problems)}")
+    root = paths.repo_root()
+    out = args.out if args.out is not None else root / "results" / "baseline"
+    evaluator, sampler = _make_evaluator(MeasurementStore(root), quiet_gate=True)
+    try:
+        written = headline.run_baselines(
+            {k: problems[k] for k in keys},
+            args.threads or list(headline.BASELINE_THREADS),
+            out,
+            evaluator=evaluator,
+        )
+    except PausedOutsideWindow as error:
+        print(f"kf baseline: paused: {error}", file=sys.stderr)
+        return 1
+    finally:
+        sampler.stop()
+    print(json.dumps({"wrote": [_shown(p) for p in written]}))
+    return 0
+
+
+def _report_command(args: argparse.Namespace) -> int:
+    from kernelforge.problems import PRIMARY
+    from kernelforge.report.build import build_report
+
+    try:
+        counts = _expert_counts(PRIMARY["moe"])  # the MoE roofline point needs the routing
+    except (FileNotFoundError, OSError):
+        counts = None  # kf-ref-dump is not built: the MoE point is left out
+    written = build_report(paths.repo_root(), args.out, counts)
+    print(json.dumps({"wrote": [_shown(p) for p in written]}))
+    return 0
+
+
+def _reproduce_command(args: argparse.Namespace) -> int:
+    from kernelforge import reproduce
+    from kernelforge.codegen.compile import KernelCache
+    from kernelforge.evaluator.bench import bench_binary
+    from kernelforge.evaluator.evaluator import PausedOutsideWindow
+    from kernelforge.evaluator.store import MeasurementStore
+
+    root = paths.repo_root()
+    if args.quick:
+        return reproduce.quick(root, KernelCache.default(), bench_binary())
+    # --full and --replay time kernels, in a scratch store: these are not search data.
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="kf-reproduce-") as scratch:
+        evaluator, sampler = _make_evaluator(MeasurementStore(Path(scratch)), quiet_gate=True)
+        try:
+            if args.full:
+                return reproduce.full(root, evaluator)
+            reproduce.replay(root, evaluator)
+            return 0
+        except PausedOutsideWindow as error:
+            print(f"kf reproduce: paused: {error}", file=sys.stderr)
+            return 1
+        finally:
+            sampler.stop()
+
+
+def _export_command(args: argparse.Namespace) -> int:
+    from kernelforge.evaluator.store import MeasurementStore
+    from kernelforge.report.export import export_best
+
+    root = paths.repo_root()
+    out = args.out if args.out is not None else root / "generated"
+    result = export_best(MeasurementStore(root), root, out)
+    for name in result["exported"]:
+        print(f"exported {_shown(out / name)}")
+    for key, reason in sorted(result["skipped"].items()):
+        print(f"skipped {key}: {reason}")
     return 0
 
 

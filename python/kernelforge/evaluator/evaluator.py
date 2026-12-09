@@ -101,6 +101,20 @@ def _git(repo: Path, *args: str) -> str | None:
     return done.stdout
 
 
+def tree_state(repo_root: Path) -> tuple[str, bool]:
+    """The HEAD commit and whether the tree has changes outside results/ (where measurements
+    are written, so they cannot count). Without git there is no proof of a clean tree."""
+    commit = _git(repo_root, "rev-parse", "HEAD")
+    changes = _git(repo_root, "status", "--porcelain", "--", ".", ":(exclude)results")
+    protocol = _git(repo_root, "status", "--porcelain", "--", *PROTOCOL_FILES)
+    if changes is not None and protocol:
+        changes += protocol
+    return (
+        commit.strip() if commit else "unknown",
+        True if changes is None else bool(changes.strip()),
+    )
+
+
 class Evaluator:
     """`evaluate` is the only way kernels get timed.
 
@@ -267,18 +281,12 @@ class Evaluator:
                 )
             self._sleep(self.blocked_poll_s)
 
+    def quiet_snapshot(self) -> LoadSnapshot:
+        """The load to measure a headline figure under: waits, inside a window, for quiet."""
+        return self._wait_for_load(headline=True)
+
     def _tree_state(self) -> tuple[str, bool]:
-        """The HEAD commit and whether the tree has changes outside results/ (where measurements
-        are written, so they cannot count). Without git there is no proof of a clean tree."""
-        commit = _git(self.repo_root, "rev-parse", "HEAD")
-        changes = _git(self.repo_root, "status", "--porcelain", "--", ".", ":(exclude)results")
-        protocol = _git(self.repo_root, "status", "--porcelain", "--", *PROTOCOL_FILES)
-        if changes is not None and protocol:
-            changes += protocol
-        return (
-            commit.strip() if commit else "unknown",
-            True if changes is None else bool(changes.strip()),
-        )
+        return tree_state(self.repo_root)
 
     def _scrubbed(self, text: str) -> str:
         return scrub_paths(text, repo=self.repo_root, home=Path.home())

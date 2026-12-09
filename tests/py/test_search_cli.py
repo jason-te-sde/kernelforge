@@ -104,6 +104,7 @@ def test_analyze_writes_the_summary(root, monkeypatch, capsys):
     assert cli.main(["analyze", "--problem", "gemm"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["wrote"] == f"results/search/{PID}/summary.json"
+    assert out["complete"] is True and out["unresolved_noisy_within_2x"] == 0
     summary = json.loads((root / out["wrote"]).read_text())
     assert set(summary["runs"]) == {"random-gemm-s0", "cost-gemm-s0"}
 
@@ -142,6 +143,8 @@ def test_analyze_refuses_an_incomplete_summary(root, monkeypatch, capsys):
         cli.main(["analyze", "--problem", "gemm"])
     assert not (root / "results" / "search" / PID / "summary.json").exists()
     assert cli.main(["analyze", "--problem", "gemm", "--allow-incomplete"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["complete"] is False and out["unresolved_noisy_within_2x"] == 1
     summary = json.loads((root / "results" / "search" / PID / "summary.json").read_text())
     assert summary["complete"] is False
 

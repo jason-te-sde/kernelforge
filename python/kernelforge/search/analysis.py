@@ -41,6 +41,11 @@ def _kind_of_log(log: RunLog) -> str:
     return kind_of(problem_for_id(log.header["problem_id"]))
 
 
+def log_kind(log: RunLog) -> str:
+    """The schedule kind a log ran (see `_kind_of_log`)."""
+    return _kind_of_log(log)
+
+
 def check_space(log: RunLog, store: MeasurementStore) -> None:
     """Raises ValueError unless the log was run on the frozen space of its kind (spec 5.5)."""
     kind = _kind_of_log(log)
@@ -278,7 +283,12 @@ def summarize(
         verdict = agent_helped(
             by_method["agent"]["ttw"], by_method["random"]["ttw"], by_method["cost"]["ttw"]
         )
-        summary["verdict"] = {"helped": verdict.helped, "reasons": verdict.reasons}
+        # A verdict on an incomplete summary may change once the noisy records are measured again.
+        summary["verdict"] = {
+            "helped": verdict.helped,
+            "reasons": verdict.reasons,
+            "provisional": unresolved != 0,
+        }
     return summary
 
 

@@ -1,0 +1,357 @@
+"""The headline run: its preconditions, its record and its reproducibility figures.
+
+Everything here uses fakes: no kernel is timed.
+"""
+
+import json
+import subprocess
+from dataclasses import asdict
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from kernelforge import headline
+from kernelforge.evaluator.load import LoadSnapshot, QuietThresholds
+from kernelforge.evaluator.store import (
+    DirtyTreeError,
+    MeasurementKey,
+    MeasurementRecord,
+    MeasurementStore,
+)
+from kernelforge.evaluator.window import close_window, open_window
+from kernelforge.problems import PRIMARY, SUPPLEMENTARY, problem_id
+from kernelforge.schedule.space import freeze
+from kernelforge.search.random_search import RandomSearch
+from kernelforge.search.runner import RunSpec, run_search
+from search_fakes import FakeEvaluator
+
+QUIET = LoadSnapshot(0.1, 0.5, 0, "normal", True, False, "nominal")
+
+
+@pytest.fixture(autouse=True)
+def cache(monkeypatch, tmp_path):
+    monkeypatch.setenv("KF_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.delenv("KF_WINDOW_NOTE_DIR", raising=False)
+
+
+def git_repo(path: Path, *, dirty: bool) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    for command in (
+        ["init", "-q"],
+        ["config", "user.name", "t"],
+        ["config", "user.email", "t@example.invalid"],
+    ):
+        subprocess.run(["git", "-C", str(path), *command], check=True)
+    (path / "a.txt").write_text("a\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(path), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(path), "commit", "-qm", "init"], check=True)
+    if dirty:
+        (path / "a.txt").write_text("changed\n", encoding="utf-8")
+    return path
+
+
+def test_headline_requires_window(tmp_path):
+    root = git_repo(tmp_path / "repo", dirty=False)
+    with pytest.raises(headline.WindowRequired, match="kf window open"):
+        headline.run_headline(1, root=root, evaluator=object())
+    assert not (root / "results" / "headline").exists()
+
+
+def test_headline_refuses_dirty_tree(tmp_path):
+    root = git_repo(tmp_path / "repo", dirty=True)
+    open_window(1.0)
+    try:
+        with pytest.raises(DirtyTreeError, match="clean working tree"):
+            headline.run_headline(1, root=root, evaluator=object())
+    finally:
+        close_window()
+    assert not (root / "results" / "headline").exists()
+
+
+def test_headline_window_index_is_one_to_three(tmp_path):
+    root = git_repo(tmp_path / "repo", dirty=False)
+    for bad in (0, 4):
+        with pytest.raises(ValueError, match="window index"):
+            headline.run_headline(bad, root=root, evaluator=object())
+
+
+def window_file(path: Path, medians: list[int], cv: float = 0.01, kernel: str = "k") -> Path:
+    path.write_text(
+        json.dumps(
+            {
+                "entries": [
+                    {"id": kernel, "median_ns": m, "cv": cv, "quiet": True} for m in medians[:1]
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_reproducibility_math(tmp_path):
+    windows = [
+        window_file(tmp_path / f"w{i}.json", [m], cv=0.01 * (i + 1))
+        for i, m in enumerate((100, 102, 101))
+    ]
+    result = headline.reproducibility(windows)
+    kernel = result["k"]
+    assert kernel["between_window_spread"] == pytest.approx(0.0198, abs=1e-4)
+    assert kernel["medians_ns"] == [100, 102, 101]
+    assert kernel["within_window_cv"] == pytest.approx([0.01, 0.02, 0.03])
+    assert kernel["windows"] == 3
+
+
+def test_reproducibility_with_one_window_has_no_spread(tmp_path):
+    result = headline.reproducibility([window_file(tmp_path / "w.json", [100])])
+    assert result["k"]["between_window_spread"] is None
+
+
+def test_reproducibility_ignores_non_quiet_entries(tmp_path):
+    first = window_file(tmp_path / "a.json", [100])
+    second = tmp_path / "b.json"
+    second.write_text(
+        json.dumps({"entries": [{"id": "k", "median_ns": 900, "cv": 0.5, "quiet": False}]}),
+        encoding="utf-8",
+    )
+    assert headline.reproducibility([first, second])["k"]["windows"] == 1
+
+
+# --- A whole run on fakes ------------------------------------------------------------------
+
+
+class HeadlineFake:
+    """An evaluator that records each call and stores a quiet record with samples."""
+
+    def __init__(self, store: MeasurementStore) -> None:
+        self.store = store
+        self.calls: list[tuple[str, dict]] = []
+        self.timing: dict = {}
+        self.thresholds = QuietThresholds()
+        self.flags = SimpleNamespace(cxx="c++", flags=("-O3",), repo="")
+        self.sampler = SimpleNamespace(snapshot=lambda window_s=10.0: QUIET)
+
+    def quiet_snapshot(self):
+        return QUIET
+
+    def evaluate(self, vs, **kwargs):
+        pid = problem_id(vs.problem)
+        self.calls.append((vs.hash, kwargs))
+        base = 1000 + int(vs.hash[:4], 16) % 500
+        samples = [base + i for i in range(30)]
+        rec = MeasurementRecord(
+            record_id=f"r{len(self.calls)}",
+            key=MeasurementKey(pid, vs.hash, "1", "kh", "clang", "fh"),
+            schedule=vs.schedule.model_dump(),
+            status="ok",
+            verdict={},
+            timing={"median_ns": base + 15, "samples_ns": samples, "cv": 0.01, "truncated": False},
+            gflops=2.0,
+            workspace_bytes=64,
+            load=QUIET,
+            quiet=True,
+            window_id="w",
+            headline=True,
+            repo_commit="abc",
+            tree_dirty=False,
+            measured_at="2026-12-20T00:00:00Z",
+        )
+        self.store.append(rec)
+        return SimpleNamespace(
+            status="ok",
+            median_ns=rec.median_ns,
+            record_id=rec.record_id,
+            quiet=True,
+            truncated=False,
+        )
+
+
+@pytest.fixture
+def prepared(tmp_path):
+    root = git_repo(tmp_path / "repo", dirty=False)
+    freeze("gemm", root)
+    store = MeasurementStore(root)
+    pid = problem_id(PRIMARY["gemm"])
+    for seed in (0, 1):
+        run_search(
+            RunSpec(f"random-gemm-s{seed}", "random", "gemm", seed, None, 12),
+            RandomSearch("gemm"),
+            FakeEvaluator(store),
+            root / "results" / "search" / pid,
+        )
+    return root, store
+
+
+def fake_baseline(problem, threads):
+    return {"problem_id": problem_id(problem), "threads": threads, "variants": {}}
+
+
+def run_fake(root, store, **overrides):
+    evaluator = HeadlineFake(store)
+    determinism_calls: list[str] = []
+
+    def determinism(entry):
+        determinism_calls.append(entry.id)
+        return {"id": entry.id, "runs": 3, "identical": True}
+
+    open_window(1.0)
+    try:
+        path = headline.run_headline(
+            1,
+            root=root,
+            store=store,
+            evaluator=evaluator,
+            baseline=overrides.pop("baseline", fake_baseline),
+            determinism=overrides.pop("determinism", determinism),
+            machine=lambda: {"chip": "fake"},
+            **overrides,
+        )
+    finally:
+        close_window()
+    return path, evaluator, determinism_calls
+
+
+def test_run_headline_times_every_entry_in_three_interleaved_rounds(prepared):
+    root, store = prepared
+    # The plan is made before the run: the run's own records become the effective ones.
+    entries, _ = headline.plan_entries(store, root)
+    path, evaluator, determinism_calls = run_fake(root, store)
+    assert path == root / "results" / "headline" / "window-1.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    gemm = [e.schedule_hash for e in entries if e.problem_key == "gemm"]
+    assert len(gemm) >= 5
+    # Rounds: the whole list in a fixed order, three times over.
+    assert [h for h, _ in evaluator.calls] == gemm * 3
+    assert all(
+        kwargs == {"truncate": False, "headline": True, "force_remeasure": True}
+        for _, kwargs in evaluator.calls
+    )
+    assert evaluator.timing == {"min_repeats": 30, "min_seconds": 0.5, "max_repeats": 200}
+    entry = data["entries"][0]
+    assert entry["roles"][0] == "best" and entry["quiet"] is True
+    assert len(entry["rounds"]) == 3
+    assert entry["median_ns"] is not None and entry["cv"] > 0
+    assert entry["repeats"] == 90  # the median is over all samples of the three rounds
+    assert data["machine"] == {"chip": "fake"}
+    assert data["window_index"] == 1 and data["protocol"]["rounds"] == 3
+    assert "attention" in data["skipped"]
+    assert entry["rounds"][0]["load"] == asdict(QUIET)
+    assert determinism_calls == [entry["id"]]  # only the best kernel of gemm is a "best"
+
+
+def test_run_headline_runs_the_baselines_on_one_and_eight_threads(prepared):
+    root, store = prepared
+    seen = []
+
+    def baseline(problem, threads):
+        seen.append((problem_id(problem), threads))
+        return fake_baseline(problem, threads)
+
+    path, _, _ = run_fake(root, store, baseline=baseline)
+    expected = [
+        (problem_id(p), t) for p in (*PRIMARY.values(), *SUPPLEMENTARY.values()) for t in (1, 8)
+    ]
+    assert seen == expected
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert [(b["problem_id"], b["threads"]) for b in data["baselines"]] == expected
+    assert all(b["quiet"] is True for b in data["baselines"])
+
+
+def test_a_determinism_failure_stops_the_window_and_writes_nothing(prepared):
+    root, store = prepared
+
+    def broken(entry):
+        raise headline.DeterminismError(f"{entry.id}: outputs differ")
+
+    with pytest.raises(headline.DeterminismError, match="outputs differ"):
+        run_fake(root, store, determinism=broken)
+    assert not (root / "results" / "headline" / "window-1.json").exists()
+
+
+def test_an_existing_window_file_is_never_overwritten(prepared):
+    root, store = prepared
+    run_fake(root, store)
+    with pytest.raises(ValueError, match="already exists"):
+        run_fake(root, store)
+
+
+def test_a_failed_kernel_stops_the_window(prepared):
+    root, store = prepared
+
+    class Failing(HeadlineFake):
+        def evaluate(self, vs, **kwargs):
+            result = super().evaluate(vs, **kwargs)
+            return SimpleNamespace(**{**vars(result), "status": "incorrect"})
+
+    open_window(1.0)
+    try:
+        with pytest.raises(headline.HeadlineFailure, match="incorrect"):
+            headline.run_headline(
+                1,
+                root=root,
+                store=store,
+                evaluator=Failing(store),
+                baseline=fake_baseline,
+                determinism=lambda e: {},
+                machine=lambda: {},
+            )
+    finally:
+        close_window()
+
+
+def test_the_window_file_holds_no_absolute_path(prepared):
+    root, store = prepared
+    path, _, _ = run_fake(root, store)
+    text = path.read_text(encoding="utf-8")
+    for prefix in ("/Us" + "ers/", "/Vol" + "umes/", "/ho" + "me/"):
+        assert prefix not in text
+
+
+def test_identical_outputs_compare_bytewise(tmp_path):
+    for name, content in (("a", b"1"), ("b", b"1"), ("c", b"2")):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "out.npy").write_bytes(content)
+    assert headline.outputs_identical([tmp_path / "a", tmp_path / "b"])
+    assert not headline.outputs_identical([tmp_path / "a", tmp_path / "c"])
+    (tmp_path / "b" / "extra.npy").write_bytes(b"x")
+    assert not headline.outputs_identical([tmp_path / "a", tmp_path / "b"])
+
+
+def test_check_determinism_runs_a_real_kernel_three_times(bench_exe, kernel_cache):
+    from conftest import GOOD_RAW
+    from kernelforge.codegen.compile import default_flags
+    from kernelforge.paths import repo_root
+    from kernelforge.problems import GemmProblem
+
+    evaluator = SimpleNamespace(
+        cache=kernel_cache,
+        flags=default_flags(repo_root()),
+        bench_exe=bench_exe,
+        seed=1,
+        repo_root=repo_root(),
+    )
+    entry = SimpleNamespace(id="gemm-small", raw=GOOD_RAW, problem=GemmProblem(64, 64, 64, "none"))
+    result = headline.check_determinism(evaluator, entry)
+    assert result == {"id": "gemm-small", "runs": 3, "identical": True, "files": result["files"]}
+    assert result["files"] >= 1
+
+
+def test_run_baselines_writes_one_file_per_problem_and_thread_count(tmp_path):
+    root = git_repo(tmp_path / "repo", dirty=False)
+    evaluator = HeadlineFake(MeasurementStore(root))
+    problems = {"gemm": PRIMARY["gemm"], "moe": PRIMARY["moe"]}
+    written = headline.run_baselines(
+        problems,
+        (1, 8),
+        tmp_path / "out",
+        evaluator=evaluator,
+        baseline=fake_baseline,
+        machine=lambda: {"chip": "fake"},
+    )
+    assert [p.name for p in written] == [
+        f"{problem_id(p)}-t{t}.json" for p in problems.values() for t in (1, 8)
+    ]
+    data = json.loads(written[0].read_text(encoding="utf-8"))
+    assert data["threads"] == 1 and data["quiet"] is True and data["machine"] == {"chip": "fake"}
+    assert data["load"] == asdict(QUIET)

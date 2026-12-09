@@ -1,0 +1,82 @@
+"""`kf report` renders committed results into a directory and measures nothing."""
+
+import json
+import shutil
+
+from kernelforge import cli, paths
+from kernelforge.model.hardware import Hardware
+from kernelforge.problems import PRIMARY, problem_id
+from kernelforge.report import build
+
+REAL = paths.repo_root()
+
+
+def test_report_on_the_committed_results(tmp_path):
+    written = build.build_report(REAL, tmp_path / "out")
+    names = sorted(p.name for p in written)
+    assert "report.md" in names
+    assert "search-gemm.svg" in names and "search-gemm_mlp.svg" in names
+    text = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
+    assert "### gemm (gemm-2048x2048x2048-none)" in text
+    assert "range restriction" in text
+    assert "No analysed search results yet" in text  # attention and moe are not searched yet
+    assert "No headline window is committed yet" in text
+    assert "/Users/" not in text and "/Volumes/" not in text
+
+
+def test_kf_report_writes_into_the_directory_it_is_given(tmp_path, capsys):
+    assert cli.main(["report", "--out", str(tmp_path / "r")]) == 0
+    assert (tmp_path / "r" / "report.md").is_file()
+    assert json.loads(capsys.readouterr().out)["wrote"]
+
+
+def window(raw):
+    def entry(key, roles, median, gflops, threads=8):
+        return {
+            "id": f"{key}-x",
+            "problem_key": key,
+            "roles": roles,
+            "median_ns": median,
+            "cv": 0.02,
+            "gflops": gflops,
+            "workspace_bytes": 0,
+            "schedule_hash": "a" * 64,
+            "schedule": {**raw, "threads": threads},
+            "quiet": True,
+        }
+
+    return {"entries": [entry("gemm", ["best"], 55_000_000, 300.0)], "baselines": []}
+
+
+def test_report_with_a_headline_window_draws_the_roofline(tmp_path):
+    root = tmp_path / "repo"
+    shutil.copytree(REAL / "results" / "hardware", root / "results" / "hardware")
+    shutil.copytree(REAL / "results" / "space", root / "results" / "space")
+    pid = problem_id(PRIMARY["gemm"])
+    shutil.copytree(REAL / "results" / "search" / pid, root / "results" / "search" / pid)
+    summary = json.loads((root / "results" / "search" / pid / "summary.json").read_text())
+    trial = json.loads(
+        next(root.glob(f"results/search/{pid}/random-gemm-s0.jsonl")).read_text().splitlines()[1]
+    )
+    (root / "results" / "headline").mkdir()
+    (root / "results" / "headline" / "window-1.json").write_text(
+        json.dumps(window(trial["raw"])), encoding="utf-8"
+    )
+    written = build.build_report(root, tmp_path / "out")
+    assert "roofline.svg" in {p.name for p in written}
+    text = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
+    assert "### Best kernels" in text and "### Reproducibility" in text
+    assert summary["problem_id"] == pid
+
+
+def test_roofline_points_use_modeled_intensity():
+    hw = Hardware(peak_gflops={1: 100.0, 8: 550.0}, bw_gbps={"dram": {1: 59.0, 8: 64.0}})
+    trial = json.loads(
+        (REAL / "results" / "search" / problem_id(PRIMARY["gemm"]) / "random-gemm-s0.jsonl")
+        .read_text()
+        .splitlines()[1]
+    )
+    points = build.roofline_points(window(trial["raw"]), hw)
+    assert len(points) == 1
+    assert points[0].threads == 8 and points[0].achieved_gflops == 300.0
+    assert points[0].ai > 1.0

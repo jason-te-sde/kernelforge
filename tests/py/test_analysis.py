@@ -304,3 +304,32 @@ def test_a_header_without_kind_falls_back_to_the_problems_kind(tmp_path, store):
     log = make_log(tmp_path, [100])
     header = {k: v for k, v in log.header.items() if k != "kind"}
     analysis.check_space(RunLog(log.path, header, log.trials), store)
+
+
+def add_agent_run(store):
+    """An agent run made from a copy of the random run, so that a verdict exists."""
+    directory = store.root / "results" / "search" / PID
+    lines = (directory / "random-gemm-s0.jsonl").read_text().splitlines()
+    header = {**json.loads(lines[0]), "run_id": "agent-gemm-m-r1", "method": "agent", "model": "m"}
+    (directory / "agent-gemm-m-r1.jsonl").write_text(
+        "\n".join([json.dumps(header), *lines[1:]]) + "\n"
+    )
+
+
+def test_a_verdict_on_an_incomplete_summary_is_marked_provisional(store):
+    import numpy as np
+
+    from kernelforge.schedule.space import sample_raw
+    from kernelforge.schedule.validate import validate_schedule
+
+    run_pair(store, budget=4)
+    add_agent_run(store)
+    complete = analysis.summarize(store, "gemm", HW, efficiency())
+    assert complete["complete"] is True
+    assert complete["verdict"]["provisional"] is False
+    best = complete["best_known"]["median_ns"]
+    near = validate_schedule(sample_raw("gemm", np.random.default_rng(7)), PRIMARY["gemm"])
+    store.append(record(PID, near.hash, best + 5, False, schedule=near.schedule.model_dump()))
+    incomplete = analysis.summarize(store, "gemm", HW, efficiency())
+    assert incomplete["complete"] is False
+    assert incomplete["verdict"]["provisional"] is True
