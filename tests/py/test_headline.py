@@ -355,3 +355,33 @@ def test_run_baselines_writes_one_file_per_problem_and_thread_count(tmp_path):
     data = json.loads(written[0].read_text(encoding="utf-8"))
     assert data["threads"] == 1 and data["quiet"] is True and data["machine"] == {"chip": "fake"}
     assert data["load"] == asdict(QUIET)
+
+
+def test_a_round_that_was_not_quiet_never_enters_the_entry_figures(prepared):
+    root, store = prepared
+
+    class Noisy(HeadlineFake):
+        def evaluate(self, vs, **kwargs):
+            result = super().evaluate(vs, **kwargs)
+            if [h for h, _ in self.calls].count(vs.hash) == 3:  # the third round of the entry
+                rec = self.store.by_record_id(problem_id(vs.problem), result.record_id)
+                object.__setattr__(rec, "quiet", False)
+            return result
+
+    open_window(1.0)
+    try:
+        path = headline.run_headline(
+            1,
+            root=root,
+            store=store,
+            evaluator=Noisy(store),
+            baseline=fake_baseline,
+            determinism=lambda e: {},
+            machine=lambda: {},
+        )
+    finally:
+        close_window()
+    first = json.loads(path.read_text(encoding="utf-8"))["entries"][0]
+    assert first["quiet"] is False
+    assert [r["quiet"] for r in first["rounds"]] == [True, True, False]
+    assert first["repeats"] == 60  # the 30 samples of the noisy round are left out

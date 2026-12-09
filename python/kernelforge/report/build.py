@@ -47,7 +47,7 @@ def roofline_points(
             ),
             None,
         )
-        if entry is None or entry["gflops"] is None:
+        if entry is None or entry["gflops"] is None or entry.get("quiet") is not True:
             continue
         schedule = validate_schedule(entry["schedule"], problem).schedule
         if key.startswith("gemm"):

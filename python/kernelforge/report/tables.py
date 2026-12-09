@@ -228,6 +228,12 @@ def verdict_section(summary: Mapping[str, Any], spend: Mapping[str, float] | Non
     return text
 
 
+def usable(item: Mapping[str, Any]) -> bool:
+    """True when the entry or baseline was measured quietly. Only quiet values are quoted, so
+    this is checked on the flag itself, never assumed from the headline gate."""
+    return item.get("quiet") is True
+
+
 def _best_entry(window: Mapping[str, Any], problem_key: str) -> Mapping[str, Any] | None:
     for entry in window["entries"]:
         if entry["problem_key"] == problem_key and entry["roles"][0] in ("best", "parent_best"):
@@ -253,12 +259,27 @@ def baseline_table(window: Mapping[str, Any]) -> str:
     backend = None
     for key, problem in all_problems().items():
         entry = _best_entry(window, key)
-        if entry is None or entry["median_ns"] is None:
+        if entry is None:
+            continue
+        if not usable(entry) or entry["median_ns"] is None:
+            rows.append([key, "excluded: not measured quietly", "-", "-", "-", "-"])
             continue
         pid = problem_id(problem)
         for threads in sorted({b["threads"] for b in window["baselines"]}):
             item = _baseline(window, pid, threads)
             if item is None:
+                continue
+            if not usable(item):
+                rows.append(
+                    [
+                        key,
+                        ms(entry["median_ns"]),
+                        f"PyTorch, {threads} threads: excluded, not measured quietly",
+                        "-",
+                        "-",
+                        "-",
+                    ]
+                )
                 continue
             backend = backend or _blas_backend(item["torch_config"])
             for name, timing in item["variants"].items():
@@ -304,7 +325,20 @@ def fusion_table(window: Mapping[str, Any], hw: Hardware, expert_counts: Any = N
     rows = []
     for entry in window["entries"]:
         roles = set(entry["roles"])
-        if not roles & {"fused_best", "unfused_best"} or entry["median_ns"] is None:
+        if not roles & {"fused_best", "unfused_best"}:
+            continue
+        if not usable(entry) or entry["median_ns"] is None:
+            rows.append(
+                [
+                    entry["problem_key"],
+                    "fused" if "fused_best" in roles else "unfused",
+                    "excluded: not measured quietly",
+                    "-",
+                    "-",
+                    "-",
+                    "-",
+                ]
+            )
             continue
         problem = all_problems()[entry["problem_key"]]
         schedule = validate_schedule(entry["schedule"], problem).schedule
@@ -347,7 +381,10 @@ def best_table(window: Mapping[str, Any], hw: Hardware) -> str:
     rows = []
     for key in all_problems():
         entry = _best_entry(window, key)
-        if entry is None or entry["median_ns"] is None:
+        if entry is None:
+            continue
+        if not usable(entry) or entry["median_ns"] is None:
+            rows.append([key, "excluded: not measured quietly", "-", "-", "-", "-", "-"])
             continue
         threads = entry["schedule"]["threads"]
         peak = hw.peak_at(threads)

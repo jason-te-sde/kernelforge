@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +18,7 @@ from kernelforge.codegen import generate
 from kernelforge.codegen.compile import CompileError, KernelCache, default_flags
 from kernelforge.evaluator.bench import BenchCrash, run_bench
 from kernelforge.evaluator.evaluator import INPUT_SEED, TOLERANCES_FILE
+from kernelforge.evaluator.lock import MachineLock
 from kernelforge.problems import PRIMARY, Problem, problem_id, validation_shapes
 from kernelforge.report.export import read_exported
 from kernelforge.schedule.space import sample_raw
@@ -37,10 +37,6 @@ QUICK_KINDS = (
 )
 QUICK_SEED = 20261208
 MAX_DRAWS = 500
-
-
-def _say(text: str) -> None:
-    print(text, file=sys.stdout)
 
 
 def quick_schedules(samples: int = 2) -> list[tuple[str, str, dict[str, Any]]]:
@@ -75,7 +71,21 @@ def validate_source(
     bench_exe: Path,
     reference_cache: Path,
 ) -> tuple[bool, str]:
-    """Compiles `source` and validates it on `problem`. Returns (ok, detail)."""
+    """Compiles `source` and validates it on `problem`, holding the machine lock (one compile or
+    kf-bench run at a time). Returns (ok, detail)."""
+    with MachineLock():
+        return _validate_locked(source, problem, threads, cache, flags, bench_exe, reference_cache)
+
+
+def _validate_locked(
+    source: str,
+    problem: Problem,
+    threads: int,
+    cache: KernelCache,
+    flags: Any,
+    bench_exe: Path,
+    reference_cache: Path,
+) -> tuple[bool, str]:
     try:
         lib = cache.build(source, flags)
     except CompileError as error:
@@ -98,9 +108,12 @@ def validate_source(
     return True, "ok"
 
 
-def quick(root: Path, cache: KernelCache, bench_exe: Path, samples: int = 2) -> int:
+def quick(
+    root: Path, cache: KernelCache, bench_exe: Path, samples: int = 2
+) -> tuple[int, list[str]]:
     """Validates sampled schedules and the exported kernels on small shapes. Returns the exit
-    status: 0 when every kernel validates."""
+    status (0 when every kernel validates) and the lines to print; this module prints nothing."""
+    lines: list[str] = []
     flags = default_flags(root)
     reference_cache = paths.cache_dir() / "reference"
     failures = 0
@@ -117,7 +130,7 @@ def quick(root: Path, cache: KernelCache, bench_exe: Path, samples: int = 2) -> 
             reference_cache=reference_cache,
         )
         failures += 0 if ok else 1
-        _say(f"{label}: {'ok' if ok else 'FAILED'}" + ("" if ok else f" ({detail})"))
+        lines.append(f"{label}: {'ok' if ok else 'FAILED'}" + ("" if ok else f" ({detail})"))
 
     for kind, key, raw in quick_schedules(samples):
         problem = validation_shapes(PRIMARY[key])[-1]
@@ -128,13 +141,17 @@ def quick(root: Path, cache: KernelCache, bench_exe: Path, samples: int = 2) -> 
         kernel = read_exported(path)
         small = validation_shapes(kernel.problem)[-1]
         check(f"generated/{path.name}", kernel.source, small, int(kernel.raw["threads"]))
-    _say("reproduce --quick: " + ("ok" if failures == 0 else f"{failures} kernel(s) FAILED"))
-    return 0 if failures == 0 else 1
+    lines.append(
+        "reproduce --quick: " + ("ok" if failures == 0 else f"{failures} kernel(s) FAILED")
+    )
+    return (0 if failures == 0 else 1), lines
 
 
-def full(root: Path, evaluator: Any) -> int:
+def full(root: Path, evaluator: Any) -> tuple[int, list[str]]:
     """Validates and times a kernel on every section 5.4 shape: the exported best kernel where
-    there is one, else the fixed quick schedule of its kind. Returns the exit status."""
+    there is one, else the fixed quick schedule of its kind. Returns the exit status and the lines
+    to print."""
+    lines: list[str] = []
     schedules = {key: raw for kind, key, raw in quick_schedules(1) if kind != "attention_unfused"}
     failures = 0
     for key, problem in all_problems().items():
@@ -149,14 +166,14 @@ def full(root: Path, evaluator: Any) -> int:
         result = evaluator.evaluate(vs, truncate=False, force_remeasure=True)
         failures += result.status != "ok"
         shown = "-" if result.median_ns is None else f"{result.median_ns / 1e6:.2f} ms"
-        _say(f"{key} ({origin}): {result.status}, {shown}, quiet={result.quiet}")
-    _say("reproduce --full: " + ("ok" if failures == 0 else f"{failures} kernel(s) FAILED"))
-    return 0 if failures == 0 else 1
+        lines.append(f"{key} ({origin}): {result.status}, {shown}, quiet={result.quiet}")
+    lines.append("reproduce --full: " + ("ok" if failures == 0 else f"{failures} kernel(s) FAILED"))
+    return (0 if failures == 0 else 1), lines
 
 
-def replay(root: Path, evaluator: Any) -> dict[str, int]:
+def replay(root: Path, evaluator: Any) -> tuple[dict[str, int], list[str]]:
     """Re-validates and re-times every committed agent proposal that was measured. No model call.
-    Returns the number of proposals and how many validated."""
+    Returns the number of proposals and how many validated, and the lines to print."""
     proposals = ok = 0
     for directory in sorted((Path(root) / "results" / "search").glob("*")):
         if not directory.is_dir():
@@ -173,5 +190,5 @@ def replay(root: Path, evaluator: Any) -> dict[str, int]:
                 )
                 proposals += 1
                 ok += result.status == "ok"
-    _say(f"re-measured recorded proposals: {proposals} ({ok} validated)")
-    return {"proposals": proposals, "ok": ok}
+    line = f"re-measured recorded proposals: {proposals} ({ok} validated)"
+    return {"proposals": proposals, "ok": ok}, [line]

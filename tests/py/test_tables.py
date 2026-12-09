@@ -108,6 +108,7 @@ def entry(key, roles, median, threads=8, schedule_extra=None):
         "gflops": 300.0,
         "workspace_bytes": 0,
         "schedule_hash": "a" * 64,
+        "quiet": True,
         "schedule": {"threads": threads, **(schedule_extra or {})},
     }
 
@@ -119,6 +120,7 @@ def test_baseline_table_notes_accelerate_and_the_moe_baseline():
             {
                 "problem_id": "gemm-2048x2048x2048-none",
                 "threads": 8,
+                "quiet": True,
                 "torch_config": "Build settings: BLAS_INFO=accelerate, X=1",
                 "labels": {"mm": "torch.mm"},
                 "variants": {"mm": {"median_ns": 11_000_000, "cv": 0.03}},
@@ -191,3 +193,59 @@ def test_committed_summaries_render(name):
     data = json.loads(path.read_text(encoding="utf-8"))
     assert tables.method_table(data).count("\n") >= 3
     assert tables.rank_table(data)
+
+
+def test_a_non_quiet_entry_is_shown_as_excluded_never_as_a_number():
+    noisy = {**entry("gemm", ["best"], 55_000_000), "quiet": False}
+    window = {
+        "entries": [noisy],
+        "baselines": [
+            {
+                "problem_id": "gemm-2048x2048x2048-none",
+                "threads": 8,
+                "quiet": False,
+                "torch_config": "",
+                "labels": {"mm": "torch.mm"},
+                "variants": {"mm": {"median_ns": 11_000_000, "cv": 0.03}},
+            }
+        ],
+    }
+    for text in (tables.best_table(window, HW), tables.baseline_table(window)):
+        assert "excluded" in text
+        assert "55.00" not in text and "11.00" not in text and "300.0" not in text
+
+
+def test_a_non_quiet_baseline_is_excluded_beside_a_quiet_kernel():
+    window = {
+        "entries": [entry("gemm", ["best"], 55_000_000)],
+        "baselines": [
+            {
+                "problem_id": "gemm-2048x2048x2048-none",
+                "threads": 8,
+                "quiet": False,
+                "torch_config": "",
+                "labels": {"mm": "torch.mm"},
+                "variants": {"mm": {"median_ns": 11_000_000, "cv": 0.03}},
+            }
+        ],
+    }
+    text = tables.baseline_table(window)
+    assert "excluded" in text and "11.00" not in text and "55.00" in text
+
+
+def test_the_roofline_leaves_out_non_quiet_entries():
+    from kernelforge.report import build
+
+    trial = json.loads(
+        (
+            paths.repo_root()
+            / "results"
+            / "search"
+            / "gemm-2048x2048x2048-none"
+            / "random-gemm-s0.jsonl"
+        )
+        .read_text()
+        .splitlines()[1]
+    )
+    noisy = {**entry("gemm", ["best"], 55_000_000), "schedule": trial["raw"], "quiet": False}
+    assert build.roofline_points({"entries": [noisy]}, HW) == []

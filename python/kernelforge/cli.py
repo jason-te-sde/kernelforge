@@ -604,7 +604,9 @@ def _reproduce_command(args: argparse.Namespace) -> int:
 
     root = paths.repo_root()
     if args.quick:
-        return reproduce.quick(root, KernelCache.default(), bench_binary())
+        status, lines = reproduce.quick(root, KernelCache.default(), bench_binary())
+        print("\n".join(lines))
+        return status
     # --full and --replay time kernels, in a scratch store: these are not search data.
     import tempfile
 
@@ -612,9 +614,12 @@ def _reproduce_command(args: argparse.Namespace) -> int:
         evaluator, sampler = _make_evaluator(MeasurementStore(Path(scratch)), quiet_gate=True)
         try:
             if args.full:
-                return reproduce.full(root, evaluator)
-            reproduce.replay(root, evaluator)
-            return 0
+                status, lines = reproduce.full(root, evaluator)
+            else:
+                _, lines = reproduce.replay(root, evaluator)
+                status = 0
+            print("\n".join(lines))
+            return status
         except PausedOutsideWindow as error:
             print(f"kf reproduce: paused: {error}", file=sys.stderr)
             return 1

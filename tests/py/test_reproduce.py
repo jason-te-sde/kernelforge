@@ -70,17 +70,16 @@ def test_replay_remeasures_the_recorded_proposals(tmp_path, capsys):
         ],
     )
     evaluator = FakeEvaluator()
-    result = reproduce.replay(tmp_path, evaluator)
+    result, lines = reproduce.replay(tmp_path, evaluator)
     assert result == {"proposals": 1, "ok": 1}
     assert len(evaluator.calls) == 1
-    out = capsys.readouterr().out
-    assert "re-measured recorded proposals: 1" in out
+    assert "re-measured recorded proposals: 1" in lines[0]
 
 
 def test_replay_without_agent_logs_says_so(tmp_path, capsys):
-    result = reproduce.replay(tmp_path, FakeEvaluator())
+    result, lines = reproduce.replay(tmp_path, FakeEvaluator())
     assert result == {"proposals": 0, "ok": 0}
-    assert "re-measured recorded proposals: 0" in capsys.readouterr().out
+    assert "re-measured recorded proposals: 0" in lines[0]
 
 
 def test_replay_never_calls_a_model(tmp_path, monkeypatch):
@@ -100,9 +99,58 @@ def test_full_reproduction_validates_and_measures_every_shape(tmp_path, monkeypa
             or SimpleNamespace(status="ok", median_ns=1000, quiet=True)
         )
     )
-    assert reproduce.full(paths.repo_root(), evaluator) == 0
+    assert reproduce.full(paths.repo_root(), evaluator)[0] == 0
     shapes = {pid for pid, _ in calls}
     from kernelforge.search.best import all_problems
 
     assert shapes == {problem_id(p) for p in all_problems().values()}
     assert all(k == {"truncate": False, "force_remeasure": True} for _, k in calls)
+
+
+def test_library_functions_write_nothing_to_stdout(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(reproduce, "validate_source", lambda *a, **k: (True, "ok"))
+    status, lines = reproduce.quick(paths.repo_root(), object(), tmp_path)
+    assert status == 0 and any("reproduce --quick: ok" in line for line in lines)
+    evaluator = SimpleNamespace(
+        evaluate=lambda vs, **k: SimpleNamespace(status="ok", median_ns=1000, quiet=True)
+    )
+    status, lines = reproduce.full(paths.repo_root(), evaluator)
+    assert status == 0 and lines[-1] == "reproduce --full: ok"
+    result, lines = reproduce.replay(tmp_path, FakeEvaluator())
+    assert result == {"proposals": 0, "ok": 0}
+    assert lines[0].startswith("re-measured recorded proposals: 0")
+    assert capsys.readouterr().out == ""
+
+
+def test_validate_source_holds_the_machine_lock(tmp_path, monkeypatch):
+    held = []
+
+    class Lock:
+        def __enter__(self):
+            held.append(True)
+
+        def __exit__(self, *exc):
+            held.append(False)
+
+    class Cache:
+        def build(self, source, flags):
+            assert held and held[-1] is True, "compiled without the machine lock"
+            return tmp_path / "k.so"
+
+    def run_bench(*a, **k):
+        assert held and held[-1] is True, "ran kf-bench without the machine lock"
+        return SimpleNamespace(status="ok", verdict={})
+
+    monkeypatch.setattr(reproduce, "MachineLock", Lock)
+    monkeypatch.setattr(reproduce, "run_bench", run_bench)
+    monkeypatch.setattr(reproduce, "BenchCrash", ())
+    ok, _ = reproduce.validate_source(
+        "src",
+        PRIMARY["gemm"],
+        threads=1,
+        cache=Cache(),
+        flags=None,
+        bench_exe=tmp_path,
+        reference_cache=tmp_path,
+    )
+    assert ok and held == [True, False]
