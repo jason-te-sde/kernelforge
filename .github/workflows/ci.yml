@@ -33,10 +33,11 @@ jobs:
       - name: Install the Python tools
         run: uv sync --locked
 
-      # abi.h is the fixed C ABI text and keeps its own layout.
+      # abi.h is the fixed C ABI text and keeps its own layout. generated/ is the output of the
+      # generator, led by a one-line schedule comment; it is validated by the tests, not reflowed.
       - name: clang-format
         run: >
-          git ls-files -z -- '*.h' '*.cc' ':!include/kf/abi.h'
+          git ls-files -z -- '*.h' '*.cc' ':!include/kf/abi.h' ':!generated'
           | xargs -0 -r uv run --locked clang-format --dry-run --Werror
 
       - name: ruff
