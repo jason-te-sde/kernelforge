@@ -10,3 +10,22 @@ Work in progress: this README is a stub and will be filled in as the project lan
 with `index_select` and `index_add_`. PyTorch CPU has no fused MoE operator, so this is our own
 implementation and not an optimised library operator; it is the comparison point for the MoE
 kernel.
+
+## Reproduce
+
+A quick check that needs no model key and times nothing: it builds `kf-bench`, compiles a fixed set
+of generated kernels of every kind and the exported best kernels in `generated/`, and validates them
+against the fp64 reference on small shapes.
+
+<!-- readme-commands:quick -->
+```bash
+uv sync --locked
+cmake --preset release
+cmake --build --preset release --target kf-bench
+uv run --locked kf reproduce --quick
+```
+<!-- /readme-commands -->
+
+`kf reproduce --full` validates and times every shape of the experiments (hours), and
+`kf reproduce --replay` re-measures the committed agent proposals; its output says "re-measured
+recorded proposals".

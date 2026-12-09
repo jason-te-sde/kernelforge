@@ -54,6 +54,7 @@ jobs:
         run: |
           bash tests/scripts/hygiene_test.sh
           bash tests/scripts/layering_test.sh
+          bash tests/scripts/readme_commands_test.sh
 
       - name: Configure
         env:
@@ -287,3 +288,41 @@ jobs:
 
       - name: Validate sampled schedules under ThreadSanitizer
         run: uv run --locked pytest -s -q tests/py/test_tsan_generated.py
+
+  # A fresh checkout with cold caches runs the commands the README gives for `kf reproduce --quick`
+  # (spec section 14): sync, configure, build, validate. Nothing is restored from a cache.
+  clean-clone:
+    name: clean-clone (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04-arm]
+    env:
+      KF_CACHE_DIR: ${{ github.workspace }}/../kf-cold-cache
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+
+      - name: Install the toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++-14
+          echo "CXX=g++-14" >> "$GITHUB_ENV"
+
+      - name: Install the toolchain (macOS)
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: brew install ninja
+
+      - name: The cache is cold
+        run: test ! -e "$KF_CACHE_DIR"
+
+      - name: Run the README commands
+        run: bash scripts/run-readme-commands.sh quick
