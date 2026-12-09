@@ -20,6 +20,11 @@ import httpx
 BASE_URL = "https://inference.do-ai.run/v1"
 DEADLINE = "2026-12-21T23:59:59-08:00"
 
+# What the API was seen to accept (Step 4, 2026-12-09): a request with `max_tokens: 4096` got HTTP
+# 200 from kimi-k3.1-pro, deepseek-v4-pro-0813 and qwen3.8-max. Nothing else is sent, so every
+# other parameter keeps the model's default.
+ACCEPTED_EXTRA_PARAMS: dict[str, Any] = {"max_tokens": 4096}
+
 
 class TransientApiError(RuntimeError):
     """The provider kept failing (overload, rate limit, timeout) through every retry."""

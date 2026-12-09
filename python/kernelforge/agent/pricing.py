@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 # Source: the DigitalOcean serverless inference pricing page, checked 2026-12-02 (spec section 11).
+# The ids are the exact ones `GET /v1/models` lists (checked 2026-12-09).
 PRICES: dict[str, tuple[float, float]] = {
     "kimi-k3.1-pro": (2.00, 10.00),
     "deepseek-v4-pro-0813": (1.32, 3.96),

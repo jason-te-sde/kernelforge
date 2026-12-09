@@ -207,6 +207,34 @@ jobs:
           uv run --locked pytest -s -q
           tests/py/test_bench.py::test_random_gemm_schedules_validate
 
+  # Random and cost-model search for 10 trials each on a small GEMM, with the real evaluator, and
+  # the agent search replayed from the recorded smoke transcripts (real replies, each with its
+  # provider response id). No network call and no key: the replay backend reads the cassette.
+  search-smoke:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      CXX: g++-14
+      KF_BENCH_BIN: ${{ github.workspace }}/build/ci/src/kf-bench
+      KF_SEARCH_SMOKE: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++-14
+
+      - name: Build kf-bench
+        run: |
+          cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/ci --target kf-bench
+
+      - name: Random and cost search, agent replay
+        run: uv run --locked pytest -q tests/py/test_search_smoke.py
+
   # The injected-flaw matrix: each deliberate flaw is compiled into the sampled schedules of its
   # kind and the validation must reject it (scripts/run-flaws.sh, docs/validation.md). The same
   # schedules built without the flaw must pass, so that the validation also raises no false

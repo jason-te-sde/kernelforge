@@ -49,6 +49,7 @@ IDENTITY_FIELDS = (
     "fixed",
     "space_hash",
     "prompt_hash",
+    "experiment",
 )
 
 
@@ -88,19 +89,24 @@ def make_run_id(
     model: str | None = None,
     round_: int | None = None,
     fixed: Mapping[str, Any] | None = None,
+    smoke: bool = False,
     kind: str | None = None,
 ) -> str:
     """`<method>-<problem_key>-s<seed>` plus `-kind-<kind>` when the run searches a kind other
     than the problem's default (so the logs of two kinds never collide) and `-fix-<k>-<v>` per
-    fixed parameter, or `agent-<problem_key>-<model>-r<round>` for an agent run."""
+    fixed parameter, or `agent-<problem_key>-<model>-r<round>` for an agent run, and
+    `agent-<problem_key>-<model>-smoke` for its smoke run (which has no round, so it can never
+    collide with an experiment run)."""
+    if smoke and method != "agent":
+        raise ValueError("only an agent run has a smoke variant")
     if method == "agent":
-        if model is None or round_ is None:
+        if model is None or (round_ is None and not smoke):
             raise ValueError("an agent run id needs a model and a round")
         if not _MODEL_ID.fullmatch(model):
             raise ValueError(
                 f"model id {model!r} has characters outside [A-Za-z0-9._-]: it becomes a file name"
             )
-        base = f"agent-{problem_key}-{model}-r{round_}"
+        base = f"agent-{problem_key}-{model}-" + ("smoke" if smoke else f"r{round_}")
     else:
         if seed is None:
             raise ValueError(f"a {method} run id needs a seed")
@@ -162,7 +168,7 @@ def mark_log(path: Path, **fields: Any) -> None:
 
 
 def _header(spec: RunSpec, method: Method, pid: str, kind: str) -> dict[str, Any]:
-    return {
+    header = {
         "run_id": spec.run_id,
         "method": spec.method_name,
         "problem_id": pid,
@@ -176,6 +182,9 @@ def _header(spec: RunSpec, method: Method, pid: str, kind: str) -> dict[str, Any
         "repo_commit": _repo_commit(),
         "started_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+    if hasattr(method, "experiment"):  # an agent run says whether it counts (smoke runs do not)
+        header["experiment"] = bool(method.experiment)
+    return header
 
 
 def _check_header(existing: Mapping[str, Any], wanted: Mapping[str, Any], path: Path) -> None:

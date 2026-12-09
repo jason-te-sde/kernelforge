@@ -301,3 +301,11 @@ def test_run_ids_carry_a_non_default_kind():
         make_run_id("random", "attention", seed=0, kind="attention_unfused")
         == "random-attention-s0-kind-attention_unfused"
     )
+
+
+def test_smoke_run_ids_do_not_collide_with_round_ids():
+    smoke = make_run_id("agent", "gemm", model="m1", smoke=True)
+    assert smoke == "agent-gemm-m1-smoke"
+    assert smoke != make_run_id("agent", "gemm", model="m1", round_=1)
+    with pytest.raises(ValueError, match="smoke"):
+        make_run_id("random", "gemm", seed=0, smoke=True)

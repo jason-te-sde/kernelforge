@@ -320,3 +320,54 @@ def test_a_moe_proposer_needs_the_routing(tmp_path):
 
     raw = method.propose(SearchState(PRIMARY["moe"]), np.random.default_rng(0))
     assert raw["kind"] == "moe"
+
+
+def test_the_header_records_the_experiment_flag(tmp_path):
+    ledger = SpendLedger(tmp_path / "spend.jsonl")
+    for flag in (True, False):
+        run_id = f"{RUN_ID}-{flag}"
+        method = AgentProposer(
+            ScriptedBackend([reply_text(1)], prefix=str(flag)),
+            MODEL,
+            ledger,
+            run_id,
+            experiment=flag,
+        )
+        path = run_search(
+            RunSpec(run_id, "agent", "gemm", None, MODEL, 1),
+            method,
+            FakeEvaluator(),
+            tmp_path / "l",
+        )
+        assert read_log(path).header["experiment"] is flag
+
+
+def test_a_log_is_not_resumed_with_the_other_experiment_flag(tmp_path):
+    spec_ = RunSpec(RUN_ID, "agent", "gemm", None, MODEL, 2)
+    ledger = SpendLedger(tmp_path / "spend.jsonl")
+    smoke = AgentProposer(
+        ScriptedBackend([reply_text(1), reply_text(3)]), MODEL, ledger, RUN_ID, experiment=False
+    )
+    killed = FakeEvaluator(fail_on_call=1)
+    with pytest.raises(RuntimeError):
+        run_search(spec_, smoke, killed, tmp_path / "l")
+    real = AgentProposer(ScriptedBackend([reply_text(2)]), MODEL, ledger, RUN_ID, experiment=True)
+    with pytest.raises(ValueError, match="experiment"):
+        run_search(spec_, real, killed, tmp_path / "l")
+
+
+def test_analysis_leaves_smoke_logs_out(tmp_path):
+    from kernelforge.problems import PRIMARY, problem_id
+    from kernelforge.search import analysis
+
+    directory = tmp_path / "results" / "search" / problem_id(PRIMARY["gemm"])
+    ledger = SpendLedger(tmp_path / "spend.jsonl")
+    for flag, run_id in ((True, "agent-gemm-m-r1"), (False, "agent-gemm-m-smoke")):
+        method = AgentProposer(
+            ScriptedBackend([reply_text(1)], prefix=run_id), MODEL, ledger, run_id, experiment=flag
+        )
+        run_search(
+            RunSpec(run_id, "agent", "gemm", None, MODEL, 1), method, FakeEvaluator(), directory
+        )
+    names = [log.header["run_id"] for log in analysis.load_logs(tmp_path, directory.name)]
+    assert names == ["agent-gemm-m-r1"]

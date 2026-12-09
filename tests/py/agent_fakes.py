@@ -64,11 +64,14 @@ class ScriptedBackend:
 class GeneratingBackend:
     """Answers every call with a fresh valid proposal and a fixed token usage."""
 
-    def __init__(self, prompt_tokens=2000, completion_tokens=2000, on_call=None, kind="gemm"):
+    def __init__(
+        self, prompt_tokens=2000, completion_tokens=2000, on_call=None, kind="gemm", prefix="gen"
+    ):
         self.prompt_tokens = prompt_tokens
         self.completion_tokens = completion_tokens
         self.on_call = on_call
         self.kind = kind
+        self.prefix = prefix
         self.count = 0
         self.replies: list[ChatReply] = []
 
@@ -78,7 +81,7 @@ class GeneratingBackend:
             self.on_call(self.count)
         reply = ChatReply(
             text=reply_text(self.count, kind=self.kind),
-            response_id=f"gen-{self.count}",
+            response_id=f"{self.prefix}-{self.count}",
             prompt_tokens=self.prompt_tokens,
             completion_tokens=self.completion_tokens,
             model=model,

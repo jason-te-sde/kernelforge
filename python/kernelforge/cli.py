@@ -17,6 +17,7 @@ QUIET_JSON = "results/hardware/quiet.json"
 NOISE_JSON = "results/hardware/noise-check.json"
 MICROKERNEL_JSON = "results/hardware/microkernel.json"
 AGENT_DIR = "results/agent"
+SMOKE_TRIALS = 2
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -114,6 +115,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--models", default=None, help="agent runs: three model ids, comma-separated"
     )
     search.add_argument("--rounds", type=int, default=None, help="agent runs: rounds per model")
+    search.add_argument(
+        "--smoke",
+        action="store_true",
+        help="agent runs: 2 trials per model, logged under results/agent/smoke and kept out of "
+        "analysis; measured into a scratch store, without the quiet gate",
+    )
     search.add_argument("--budget", type=int, default=100, help="trials (pre-registered: 100)")
     search.add_argument("--no-quiet-gate", action="store_true", help="CI only: do not gate")
 
@@ -333,9 +340,9 @@ def _model_inputs(root: Path):  # noqa: ANN202
 
 def _make_agent_backend():  # noqa: ANN202
     """The live backend. The key must be set: nothing is logged before this succeeds."""
-    from kernelforge.agent.client import LiveBackend, MissingApiKey
+    from kernelforge.agent.client import ACCEPTED_EXTRA_PARAMS, LiveBackend, MissingApiKey
 
-    backend = LiveBackend()
+    backend = LiveBackend(extra_params=ACCEPTED_EXTRA_PARAMS)
     try:
         backend.require_key()
     except MissingApiKey as error:
@@ -354,7 +361,9 @@ def _agent_search_command(args: argparse.Namespace) -> int:
 
     if not args.models:
         raise SystemExit("kf search: --method agent needs --models (comma-separated model ids)")
-    if args.rounds is None or args.rounds < 1:
+    if args.smoke and args.rounds not in (None, 1):
+        raise SystemExit("kf search: --smoke is one round")
+    if not args.smoke and (args.rounds is None or args.rounds < 1):
         raise SystemExit("kf search: --method agent needs --rounds (at least 1)")
     problem = PRIMARY[args.problem]
     if args.kind is not None and args.kind != prompt.kind_of_problem(problem):
@@ -377,35 +386,52 @@ def _agent_search_command(args: argparse.Namespace) -> int:
     counts = _expert_counts(problem)  # the reference routing; None unless the problem is MoE
     root = paths.repo_root()
     ledger = SpendLedger(root / AGENT_DIR / "spend.jsonl")
-    log_dir = root / "results" / "search" / problem_id(PRIMARY[args.problem])
-    store = MeasurementStore(root)
-    evaluator, sampler = _make_evaluator(store, quiet_gate=not args.no_quiet_gate)
+    scratch = None
+    if args.smoke:
+        # Smoke measurements go to a scratch store, so no unquiet record reaches results/.
+        import tempfile
+
+        scratch = tempfile.TemporaryDirectory(prefix="kf-smoke-")
+        store = MeasurementStore(Path(scratch.name))
+        log_dir = root / AGENT_DIR / "smoke"
+    else:
+        store = MeasurementStore(root)
+        log_dir = root / "results" / "search" / problem_id(PRIMARY[args.problem])
+    evaluator, sampler = _make_evaluator(store, quiet_gate=not (args.no_quiet_gate or args.smoke))
     paused = False
     produced: list[Path] = []
     try:
         produced = run_agent_rounds(
             models,
             args.problem,
-            args.rounds,
+            1 if args.smoke else args.rounds,
             ledger,
             evaluator,
             log_dir,
             backend=backend,
-            experiment=True,
+            experiment=not args.smoke,
             hw_summary=prompt.load_hw_summary(root),
             store=store,
             expert_counts=counts,
+            budget=SMOKE_TRIALS if args.smoke else 100,
+            smoke=args.smoke,
         )
     except PausedOutsideWindow as error:
         paused = True
         print(f"kf search: paused: {error}", file=sys.stderr)
     finally:
         sampler.stop()
+        if scratch is not None:
+            scratch.cleanup()
     print(
         json.dumps(
             {
                 "logs": [_shown(p) for p in produced if p.is_file()],
-                "rounds_completed": completed_rounds(models, args.problem, args.rounds, log_dir),
+                "rounds_completed": (
+                    len([p for p in produced if p.is_file()]) // len(models)
+                    if args.smoke
+                    else completed_rounds(models, args.problem, args.rounds, log_dir)
+                ),
                 "spend_usd": round(ledger.total(), 4),
                 "paused": paused,
             }

@@ -321,3 +321,27 @@ def test_agent_search_refuses_the_unfused_kind_and_a_kind_of_another_problem(roo
         cli.main([*base, "--kind", "attention_unfused"])
     with pytest.raises(SystemExit, match="kind"):
         cli.main([*base, "--kind", "gemm"])
+
+
+def test_agent_smoke_uses_its_own_logs_a_scratch_store_and_no_gate(root, monkeypatch, capsys):
+    from agent_fakes import GeneratingBackend
+
+    seen = {}
+
+    def make(store, quiet_gate):
+        seen["store_root"], seen["gate"] = store.root, quiet_gate
+        return FakeEvaluator(store), SimpleNamespace(stop=lambda: None)
+
+    monkeypatch.setattr(cli, "_make_evaluator", make)
+    monkeypatch.setattr(cli, "_make_agent_backend", lambda: GeneratingBackend())
+    argv = ["search", "--method", "agent", "--problem", "gemm", "--smoke", "--models"]
+    assert cli.main([*argv, "qwen3.8-max,kimi-k3.1-pro"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["logs"] == [
+        "results/agent/smoke/agent-gemm-qwen3.8-max-smoke.jsonl",
+        "results/agent/smoke/agent-gemm-kimi-k3.1-pro-smoke.jsonl",
+    ]
+    assert seen["gate"] is False and seen["store_root"] != root
+    assert not (root / "results" / "search").exists()  # nothing for the analysis to find
+    assert not (root / "results" / "measurements").exists()
+    assert (root / "results" / "agent" / "agent-gemm-qwen3.8-max-smoke.jsonl").is_file()

@@ -221,12 +221,12 @@ class AgentProposer:
         }
 
 
-def _finished(path: Path) -> bool:
+def _finished(path: Path, budget: int = BUDGET) -> bool:
     """A run that needs no more trials: its budget is spent, or it ended as incomplete."""
     if not path.is_file():
         return False
     log = read_log(path)
-    return len(log.trials) >= BUDGET or bool(log.header.get("incomplete"))
+    return len(log.trials) >= budget or bool(log.header.get("incomplete"))
 
 
 def completed_rounds(
@@ -259,6 +259,8 @@ def run_agent_rounds(
     hw_summary: dict[str, Any] | None = None,
     store: MeasurementStore | None = None,
     expert_counts: Sequence[int] | None = None,
+    budget: int = BUDGET,
+    smoke: bool = False,
 ) -> list[Path]:
     """Round r runs run r of every model, in the order given, so the models stay level.
 
@@ -268,9 +270,16 @@ def run_agent_rounds(
     its logs are marked `discarded`, as they are when the cap interrupts the round: every model
     keeps the same number of runs, and the discarded runs stay out of the verdict. The returned
     paths include the finished, the discarded and the unfinished logs.
+
+    `smoke` runs one round of `budget` trials with `experiment=False`: the logs are named
+    `agent-<problem>-<model>-smoke`, the calls are charged as `smoke`, and analysis ignores them.
     """
     if problem_key not in PRIMARY:
         raise ValueError(f"unknown problem {problem_key!r}: one of {sorted(PRIMARY)}")
+    if smoke and (experiment or rounds != 1):
+        raise ValueError("a smoke run is one round with experiment=False")
+    if experiment and budget != BUDGET:
+        raise ValueError(f"an experiment run has the pre-registered budget of {BUDGET} trials")
     kind = prompt.kind_of_problem(PRIMARY[problem_key])
     if kind == "moe" and expert_counts is None:
         raise ValueError("a MoE round needs expert_counts, the reference routing of the inputs")
@@ -284,7 +293,9 @@ def run_agent_rounds(
         produced.extend(p for p in round_paths if p.is_file() and p not in produced)
 
     for round_ in range(1, rounds + 1):
-        ids = [make_run_id("agent", problem_key, model=m, round_=round_) for m in models]
+        ids = [
+            make_run_id("agent", problem_key, model=m, round_=round_, smoke=smoke) for m in models
+        ]
         logs = [Path(log_dir) / f"{run_id}.jsonl" for run_id in ids]
         for path in logs:
             if path.is_file() and read_log(path).header.get("discarded"):
@@ -292,11 +303,11 @@ def run_agent_rounds(
                     f"{path.name} is a discarded run: remove it (its transcript stays in "
                     "results/agent) to run the round again"
                 )
-        if all(_finished(p) for p in logs):
+        if all(_finished(p, budget) for p in logs):
             produced.extend(logs)
             continue
         remaining = [
-            0 if _finished(p) else BUDGET - (len(read_log(p).trials) if p.is_file() else 0)
+            0 if _finished(p, budget) else budget - (len(read_log(p).trials) if p.is_file() else 0)
             for p in logs
         ]
         try:
@@ -310,7 +321,7 @@ def run_agent_rounds(
             break
         try:
             for model, run_id, path in zip(models, ids, logs, strict=True):
-                if _finished(path):
+                if _finished(path, budget):
                     produced.append(path)
                     continue
                 method = AgentProposer(
@@ -324,7 +335,7 @@ def run_agent_rounds(
                     hw_summary=hw_summary,
                     store=store,
                 )
-                spec = RunSpec(run_id, "agent", problem_key, None, model, BUDGET, kind=kind)
+                spec = RunSpec(run_id, "agent", problem_key, None, model, budget, kind=kind)
                 produced.append(run_search(spec, method, evaluator, log_dir))
         except SpendCapReached:
             discard(logs)

@@ -235,9 +235,11 @@ def run_summary(
 
 
 def load_logs(root: Path | str, pid: str) -> list[RunLog]:
-    """Every run log of a problem, in file-name order."""
+    """Every run log of a problem, in file-name order, except smoke runs (`experiment: false`):
+    those only check that the pipeline works and never enter an analysis."""
     directory = Path(root) / "results" / "search" / pid
-    return [read_log(p) for p in sorted(directory.glob("*.jsonl"))]
+    logs = [read_log(p) for p in sorted(directory.glob("*.jsonl"))]
+    return [log for log in logs if log.header.get("experiment") is not False]
 
 
 def summarize(

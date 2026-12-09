@@ -234,3 +234,61 @@ def test_a_moe_round_without_the_routing_is_refused(tmp_path):
             tmp_path / "logs",
             backend=GeneratingBackend(kind="moe"),
         )
+
+
+def test_smoke_rounds_write_their_own_logs_and_transcripts(tmp_path):
+    ledger = SpendLedger(tmp_path / "agent" / "spend.jsonl")
+    paths = run_agent_rounds(
+        MODELS,
+        "gemm",
+        1,
+        ledger,
+        FakeEvaluator(),
+        tmp_path / "smoke",
+        backend=GeneratingBackend(),
+        experiment=False,
+        smoke=True,
+        budget=2,
+    )
+    assert [p.name for p in paths] == [
+        "agent-gemm-kimi-k3.1-pro-smoke.jsonl",
+        "agent-gemm-deepseek-v4-pro-0813-smoke.jsonl",
+        "agent-gemm-qwen3.8-max-smoke.jsonl",
+    ]
+    for path in paths:
+        log = read_log(path)
+        assert len(log.trials) == 2 and log.header["experiment"] is False
+        assert log.header["budget"] == 2
+        assert (tmp_path / "agent" / path.name).is_file()  # the transcript
+    purposes = {
+        json.loads(x)["purpose"]
+        for x in (tmp_path / "agent" / "spend.jsonl").read_text().splitlines()
+    }
+    assert purposes == {"smoke"}
+    # An experiment round 1 of the same models is a different run: nothing collides.
+    full = run_agent_rounds(
+        MODELS[:1],
+        "gemm",
+        1,
+        ledger,
+        FakeEvaluator(),
+        tmp_path / "logs",
+        backend=GeneratingBackend(prefix="exp"),
+    )
+    assert full[0].name == "agent-gemm-kimi-k3.1-pro-r1.jsonl"
+
+
+def test_a_smoke_run_must_not_be_an_experiment(tmp_path):
+    with pytest.raises(ValueError, match="smoke"):
+        run_agent_rounds(
+            MODELS,
+            "gemm",
+            1,
+            SpendLedger(tmp_path / "s.jsonl"),
+            FakeEvaluator(),
+            tmp_path,
+            backend=GeneratingBackend(),
+            experiment=True,
+            smoke=True,
+            budget=2,
+        )
