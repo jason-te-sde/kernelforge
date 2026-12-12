@@ -214,7 +214,11 @@ def run_summary(
     frozen = [predict(r[0], hw, eff, Coeffs(), expert_counts).seconds for r in rows]
     fitted_coeffs = refit([(r[0], r[1]) for r in rows], hw, eff, expert_counts)
     fitted = [predict(r[0], hw, eff, fitted_coeffs, expert_counts).seconds for r in rows]
+    extra = {}
+    if _kind_of_log(log) != kind_of(problem):  # a baseline kind, e.g. the unfused attention
+        extra["kind"] = _kind_of_log(log)
     return {
+        **extra,
         "method": log.header["method"],
         "seed": log.header["seed"],
         "model": log.header["model"],
@@ -263,14 +267,28 @@ def summarize(
         log.header["run_id"]: run_summary(log, store, hw, eff, best_ns, expert_counts)
         for log in logs
     }
-    by_method: dict[str, dict[str, Any]] = {}
-    for method in sorted({r["method"] for r in runs.values() if not r["fixed"]}):
-        group = [r for r in runs.values() if r["method"] == method and not r["fixed"]]
-        by_method[method] = {
-            "runs": len(group),
-            "ttw": [r["ttw"] for r in group],
-            "median_ttw": statistics.median(r["ttw"] for r in group),
+
+    # Runs are grouped by (method, kind): a run of another kind than the problem's default (the
+    # unfused attention baseline) is its own baseline entry and never enters a fused method's
+    # list or the verdict (ruling P41).
+    def group_of(members: list[dict[str, Any]]) -> dict[str, Any]:
+        return {
+            "runs": len(members),
+            "ttw": [r["ttw"] for r in members],
+            "median_ttw": statistics.median(r["ttw"] for r in members),
         }
+
+    by_method: dict[str, dict[str, Any]] = {}
+    baselines: dict[str, dict[str, Any]] = {}
+    unfixed = [r for r in runs.values() if not r["fixed"]]
+    for method in sorted({r["method"] for r in unfixed if "kind" not in r}):
+        by_method[method] = group_of(
+            [r for r in unfixed if r["method"] == method and "kind" not in r]
+        )
+    for label in sorted({f"{r['method']}:{r['kind']}" for r in unfixed if "kind" in r}):
+        baselines[label] = group_of(
+            [r for r in unfixed if "kind" in r and f"{r['method']}:{r['kind']}" == label]
+        )
     unresolved = len(store.remeasure_queue(pid, best_ns))
     summary: dict[str, Any] = {
         "problem_id": pid,
@@ -281,6 +299,8 @@ def summarize(
         "runs": runs,
         "by_method": by_method,
     }
+    if baselines:
+        summary["baselines"] = baselines
     if all(m in by_method for m in ("agent", "random", "cost")):
         verdict = agent_helped(
             by_method["agent"]["ttw"], by_method["random"]["ttw"], by_method["cost"]["ttw"]

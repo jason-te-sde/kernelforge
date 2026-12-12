@@ -62,6 +62,8 @@ def _spearman_text(value: float | None) -> str:
 
 def _group_name(run: Mapping[str, Any]) -> str:
     name = str(run["method"])
+    if run.get("kind"):
+        name += f" (baseline: {run['kind']})"
     if run.get("model"):
         name += f" ({run['model']})"
     if run["fixed"]:

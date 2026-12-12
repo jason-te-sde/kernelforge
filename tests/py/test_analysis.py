@@ -3,6 +3,7 @@ import json
 import pytest
 
 from kernelforge.evaluator.store import MeasurementStore
+from kernelforge.model.hardware import MicroEfficiency
 from kernelforge.problems import PRIMARY, problem_id
 from kernelforge.schedule.space import freeze, space_hash
 from kernelforge.search import analysis
@@ -10,7 +11,7 @@ from kernelforge.search.cost_search import CostModelSearch
 from kernelforge.search.random_search import RandomSearch
 from kernelforge.search.runner import RunLog, RunSpec, read_log, run_search
 from kernelforge.search.state import Trial
-from search_fakes import HW, FakeEvaluator, efficiency, record
+from search_fakes import HW, FakeEvaluator, efficiency, micro_table, record
 
 PID = problem_id(PRIMARY["gemm"])
 
@@ -333,3 +334,36 @@ def test_a_verdict_on_an_incomplete_summary_is_marked_provisional(store):
     incomplete = analysis.summarize(store, "gemm", HW, efficiency())
     assert incomplete["complete"] is False
     assert incomplete["verdict"]["provisional"] is True
+
+
+def test_the_unfused_baseline_is_its_own_entry_and_never_enters_the_fused_lists(tmp_path):
+    """P41: runs are grouped by (method, kind); the baseline is not a fused random run."""
+    for kind in ("attention", "attention_unfused"):
+        freeze(kind, tmp_path)
+    store = MeasurementStore(tmp_path)
+    pid = problem_id(PRIMARY["attention"])
+    log_dir = tmp_path / "results" / "search" / pid
+    for run_id, kind in (
+        ("random-attention-s0", None),
+        ("random-attention-s1", None),
+        ("random-attention-s0-kind-attention_unfused", "attention_unfused"),
+    ):
+        seed = 1 if run_id.endswith("s1") else 0
+        run_search(
+            RunSpec(run_id, "random", "attention", seed, None, 6, None, kind),
+            RandomSearch(kind or "attention"),
+            FakeEvaluator(store),
+            log_dir,
+        )
+    with_exp = MicroEfficiency.from_dict(
+        {**micro_table(), "exp": {"ns_per_element": {"exp_libm": 4.5, "exp_neon_poly": 0.75}}}, HW
+    )
+    summary = analysis.summarize(store, "attention", HW, with_exp)
+    assert summary["by_method"]["random"]["runs"] == 2
+    assert len(summary["by_method"]["random"]["ttw"]) == 2
+    baseline = summary["baselines"]["random:attention_unfused"]
+    assert baseline["runs"] == 1 and len(baseline["ttw"]) == 1
+    assert summary["runs"]["random-attention-s0-kind-attention_unfused"]["kind"] == (
+        "attention_unfused"
+    )
+    assert "kind" not in summary["runs"]["random-attention-s0"]

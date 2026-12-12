@@ -12,15 +12,28 @@ REAL = paths.repo_root()
 
 
 def test_report_on_the_committed_results(tmp_path):
+    """The expectations follow whatever results are committed, so a new summary never breaks it."""
     written = build.build_report(REAL, tmp_path / "out")
-    names = sorted(p.name for p in written)
-    assert "report.md" in names
-    assert "search-gemm.svg" in names and "search-gemm_mlp.svg" in names
+    names = {p.name for p in written}
     text = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
-    assert "### gemm (gemm-2048x2048x2048-none)" in text
-    assert "range restriction" in text
-    assert "No analysed search results yet" in text  # attention and moe are not searched yet
-    assert "No headline window is committed yet" in text
+    analysed = [
+        key
+        for key, problem in PRIMARY.items()
+        if (REAL / "results" / "search" / problem_id(problem) / "summary.json").is_file()
+    ]
+    assert "gemm" in analysed  # the GEMM search is committed
+    assert "report.md" in names
+    for key, problem in PRIMARY.items():
+        heading = f"### {key} ({problem_id(problem)})"
+        assert heading in text
+        if key in analysed:
+            assert f"search-{key}.svg" in names
+        else:
+            assert f"search-{key}.svg" not in names
+    assert text.count("No analysed search results yet") == len(PRIMARY) - len(analysed)
+    assert ("range restriction" in text) == bool(analysed)
+    has_window = any((REAL / "results" / "headline").glob("window-*.json"))
+    assert ("No headline window is committed yet" in text) == (not has_window)
     assert "/Users/" not in text and "/Volumes/" not in text
 
 

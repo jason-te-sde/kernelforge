@@ -1,4 +1,13 @@
 {
+  "baselines": {
+    "random:attention_unfused": {
+      "median_ttw": 101,
+      "runs": 1,
+      "ttw": [
+        101
+      ]
+    }
+  },
   "best_known": {
     "median_ns": 29252709,
     "schedule_hash": "220fde5e5ec8257baf7304a38b631159bd8975573760c06b2bcd189bc8a49e73"
@@ -21,10 +30,9 @@
       ]
     },
     "random": {
-      "median_ttw": 101,
-      "runs": 11,
+      "median_ttw": 101.0,
+      "runs": 10,
       "ttw": [
-        101,
         34,
         101,
         101,
@@ -1531,6 +1539,7 @@
         56299375
       ],
       "fixed": {},
+      "kind": "attention_unfused",
       "measured_trials": 100,
       "method": "random",
       "model": null,

@@ -249,3 +249,19 @@ def test_the_roofline_leaves_out_non_quiet_entries():
     )
     noisy = {**entry("gemm", ["best"], 55_000_000), "schedule": trial["raw"], "quiet": False}
     assert build.roofline_points({"entries": [noisy]}, HW) == []
+
+
+def test_the_unfused_run_is_a_baseline_row_apart_from_the_fused_random_row():
+    data = summary(with_agent=False)
+    data["runs"]["random-attention-s0-kind-attention_unfused"] = {
+        **run("random", 0, 30),
+        "kind": "attention_unfused",
+    }
+    text = tables.method_table(data)
+    rows = [line for line in text.splitlines() if line.startswith("| random")]
+    assert len(rows) == 2
+    fused = next(r for r in rows if "baseline" not in r)
+    baseline = next(r for r in rows if "baseline" in r)
+    assert "| 2 | 10, >100 |" in fused  # the baseline's 30 is not in the fused list
+    assert "attention_unfused" in baseline and "| 1 | 30 |" in baseline
+    assert "baseline" in tables.rank_table(data) or "attention_unfused" in tables.rank_table(data)
