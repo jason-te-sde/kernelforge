@@ -212,11 +212,11 @@ def test_an_error_body_that_echoes_the_key_is_redacted(monkeypatch):
 
 
 def test_the_params_the_api_was_seen_to_accept_are_max_tokens(monkeypatch):
-    """Step 4 sent max_tokens=4096 to all three models and each answered 200."""
+    """The probe sent max_tokens=16384 to all three models and each answered 200."""
     from kernelforge import cli
     from kernelforge.agent.client import ACCEPTED_EXTRA_PARAMS
 
-    assert ACCEPTED_EXTRA_PARAMS == {"max_tokens": 4096}
+    assert ACCEPTED_EXTRA_PARAMS == {"max_tokens": 16384}
     monkeypatch.setenv("DO_MODEL_ACCESS_KEY", KEY)
-    assert cli._make_agent_backend().extra_params == {"max_tokens": 4096}
+    assert cli._make_agent_backend().extra_params == {"max_tokens": 16384}
     assert LiveBackend().extra_params == {}  # the class itself sends nothing extra by default

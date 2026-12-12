@@ -13,7 +13,7 @@ PRICES: dict[str, tuple[float, float]] = {
 # Assumed USD per proposal (one proposal slot, re-asks included) before any has been measured.
 CONSERVATIVE_PER_PROPOSAL: dict[str, float] = {
     "kimi-k3.1-pro": 0.046,
-    "deepseek-v4-pro-0813": 0.022,
+    "deepseek-v4-pro-0813": 0.083,
     "qwen3.8-max": 0.033,
 }
 

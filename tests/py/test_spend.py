@@ -100,3 +100,11 @@ def test_has_charged_reports_known_response_ids(tmp_path):
     assert not ledger.has_charged("resp-1")
     ledger.charge(reply(1), "run-a", "proposal")
     assert ledger.has_charged("resp-1") and not ledger.has_charged("resp-2")
+
+
+def test_the_conservative_estimates_are_the_measured_figures():
+    assert CONSERVATIVE_PER_PROPOSAL == {
+        "kimi-k3.1-pro": 0.046,
+        "deepseek-v4-pro-0813": 0.083,
+        "qwen3.8-max": 0.033,
+    }

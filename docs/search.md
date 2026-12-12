@@ -32,6 +32,12 @@ function refuse a log whose hash differs from the frozen file.
 - **agent**: three models, described below. Out of scope until the agent runner exists; its plan is
   fixed here.
 
+*Frozen 2026-12-11 before any agent run: prompt_hash("gemm") =
+37ab52d34a0211eae7b15a5b7e7779afa3e875b733663315784322e42372dd0d, prompt_hash("attention") =
+abaf7b984ead07abcafde90ddc1d6b874e047434a124961eead2d24c6188993d, prompt_hash("moe") =
+5031511af85577b24c0b431b222956caaa78ad1f2007d1548df0ee8a62da5ad5; models kimi-k3.1-pro,
+deepseek-v4-pro-0813, qwen3.8-max; request parameters max_tokens 16384, the same for every model.*
+
 All three start from an empty history.
 
 ## Budgets and trial accounting

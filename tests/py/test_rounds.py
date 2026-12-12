@@ -29,20 +29,20 @@ def kept(paths):
 
 def test_round_robin_equal_counts(tmp_path):
     # One round costs 100 calls of each model; the first round is gated by the conservative
-    # estimates ($10.10), so a cap of $12 allows the second round (gated by measured costs) and
-    # refuses the third.
-    ledger = SpendLedger(tmp_path / "agent" / "spend.jsonl", cap_usd=12.0)
+    # estimates ($16.20), so a cap of $16.5 allows the second and third rounds (gated by measured
+    # costs, about $5.6 each on top of the $5.1 spent per round) and refuses the fourth.
+    ledger = SpendLedger(tmp_path / "agent" / "spend.jsonl", cap_usd=16.5)
     backend = GeneratingBackend()
     paths = run_agent_rounds(
         MODELS, "gemm", 5, ledger, FakeEvaluator(), tmp_path / "logs", backend=backend
     )
-    assert [p.name for p in paths] == [f"{r}.jsonl" for r in run_ids(MODELS, [1, 2])]
-    assert len(kept(paths)) == 6
+    assert [p.name for p in paths] == [f"{r}.jsonl" for r in run_ids(MODELS, [1, 2, 3])]
+    assert len(kept(paths)) == 9
     for model in MODELS:
         mine = [p for p in kept(paths) if f"-{model}-" in p.name]
-        assert len(mine) == 2
-    assert ledger.total() <= 12.0
-    assert backend.count == 600
+        assert len(mine) == 3
+    assert ledger.total() <= 16.5
+    assert backend.count == 900
 
 
 def interrupted_by_other_spender(tmp_path, cap):
@@ -119,7 +119,9 @@ def test_select_followup_model():
     )
     # Equal medians: the cheaper model wins.
     tie = {"kimi-k3.1-pro": [10, 10, 10], "deepseek-v4-pro-0813": [10, 10, 10]}
-    assert select_followup_model(tie) == "deepseek-v4-pro-0813"
+    assert select_followup_model(tie) == "kimi-k3.1-pro"
+    tie = {"deepseek-v4-pro-0813": [10, 10, 10], "qwen3.8-max": [10, 10, 10]}
+    assert select_followup_model(tie) == "qwen3.8-max"
     with pytest.raises(ValueError, match="no models"):
         select_followup_model({})
 
