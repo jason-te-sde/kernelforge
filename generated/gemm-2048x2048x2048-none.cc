@@ -1,14 +1,14 @@
 // kernelforge best-known kernel
 // problem: gemm (gemm-2048x2048x2048-none)
-// schedule_hash: 7a66d0e243c492d45ca4c5704446093762aa6e5b3751690e97f43cd96eb30c8e
-// schedule: {"fuse_epilogue":true,"inner_order":"jr_ir","k_unroll":2,"kc":512,"kind":"gemm","mc":32,"mr":8,"nc":4096,"nr":8,"outer_order":"pc_jc_ic","pack_a":true,"pack_b":true,"partition":"tiles2d","prefetch":"b","prefetch_distance":1,"threads":8}
+// schedule_hash: e0ac2b47be16e15ca26e88b31a386f036bc722c5a627ebfa73dc636f1676cae7
+// schedule: {"fuse_epilogue":false,"inner_order":"ir_jr","k_unroll":1,"kc":512,"kind":"gemm","mc":128,"mr":8,"nc":1024,"nr":8,"outer_order":"jc_pc_ic","pack_a":true,"pack_b":true,"partition":"tiles2d","prefetch":"off","prefetch_distance":2,"threads":8}
 
 // Emitted by kernelforge for the GEMM schedule
-// 7a66d0e243c492d45ca4c5704446093762aa6e5b3751690e97f43cd96eb30c8e.
+// e0ac2b47be16e15ca26e88b31a386f036bc722c5a627ebfa73dc636f1676cae7.
 //
 // Schedule:
-//   mr=8 nr=8 k_unroll=2 prefetch=b distance=1
-//   kc=512 mc=32 nc=4096 outer=pc_jc_ic inner=jr_ir
+//   mr=8 nr=8 k_unroll=1 prefetch=off distance=1
+//   kc=512 mc=128 nc=1024 outer=jc_pc_ic inner=ir_jr
 //   pack_a=true pack_b=true threads=8 partition=tiles2d fuse_epilogue=false
 
 #include <algorithm>
@@ -27,12 +27,12 @@ namespace {
 
 constexpr int kMr = 8;
 constexpr int kNr = 8;
-constexpr int kKu = 2;
-constexpr int kPf = 2;
+constexpr int kKu = 1;
+constexpr int kPf = 0;
 constexpr int64_t kPfDistance = 1;
 constexpr int64_t kKc = 512;
-constexpr int64_t kMc = 32;
-constexpr int64_t kNc = 4096;
+constexpr int64_t kMc = 128;
+constexpr int64_t kNc = 1024;
 constexpr int64_t kThreads = 8;
 constexpr int64_t kGridRows = 2;
 constexpr int64_t kGridCols = 4;
@@ -54,7 +54,7 @@ constexpr int64_t kWorkspaceBytes = kTaskBytes == 0 ? 0 : kThreads * kTaskBytes 
 const kf_kernel_info kInfo = {
     KF_ABI_VERSION,
     KF_OP_GEMM,
-    "7a66d0e243c492d45ca4c5704446093762aa6e5b3751690e97f43cd96eb30c8e",
+    "e0ac2b47be16e15ca26e88b31a386f036bc722c5a627ebfa73dc636f1676cae7",
     "1",
 };
 
@@ -132,8 +132,8 @@ void tile(const kf_gemm_args& g, const CacheBlock& blk, int64_t ir, int64_t jr) 
 }
 
 void macro_kernel(const kf_gemm_args& g, const CacheBlock& blk) noexcept {
-  for (int64_t jr = 0; jr < blk.nc; jr += kNr) {
-    for (int64_t ir = 0; ir < blk.mc; ir += kMr) {
+  for (int64_t ir = 0; ir < blk.mc; ir += kMr) {
+    for (int64_t jr = 0; jr < blk.nc; jr += kNr) {
       tile(g, blk, ir, jr);
     }
   }
@@ -142,12 +142,12 @@ void macro_kernel(const kf_gemm_args& g, const CacheBlock& blk) noexcept {
 void run_block(const kf_gemm_args& g, const Block& blk, float* workspace) noexcept {
   float* a_blk = workspace;
   float* b_blk = workspace + kABytes / kFloat;
-  for (int64_t pc = 0; pc < g.k; pc += kKc) {
-    const int64_t kc = std::min(kKc, g.k - pc);
-    const bool first = pc == 0;
-    const bool last = pc + kc == g.k;
-    for (int64_t jc = blk.col0; jc < blk.col1; jc += kNc) {
-      const int64_t nc = std::min(kNc, blk.col1 - jc);
+  for (int64_t jc = blk.col0; jc < blk.col1; jc += kNc) {
+    const int64_t nc = std::min(kNc, blk.col1 - jc);
+    for (int64_t pc = 0; pc < g.k; pc += kKc) {
+      const int64_t kc = std::min(kKc, g.k - pc);
+      const bool first = pc == 0;
+      const bool last = pc + kc == g.k;
       k::pack_b<kNr>(kc, nc, g.b + pc * g.n + jc, g.n, b_blk);
       for (int64_t ic = blk.row0; ic < blk.row1; ic += kMc) {
         const int64_t mc = std::min(kMc, blk.row1 - ic);
