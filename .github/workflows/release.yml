@@ -1,0 +1,95 @@
+name: release
+
+# Runs on a pushed tag v<version> and on nothing else. The tag must be the version in
+# CMakeLists.txt and in pyproject.toml, must sit on the main branch, and must have a CHANGELOG.md
+# section; the tree is built and tested as the ci workflow does; then the source tarball and its
+# sha256 are attached to a new GitHub release. RELEASING.md is the procedure.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: The tag is on main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      - name: The tag, CMake and pyproject name one version
+        run: bash scripts/check-version.sh --tag "$GITHUB_REF_NAME"
+
+  build-test:
+    needs: verify
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    env:
+      CC: gcc-14
+      CXX: g++-14
+      KF_BENCH_BIN: ${{ github.workspace }}/build/release/src/kf-bench
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++-14
+
+      - name: Build
+        run: |
+          cmake --preset release
+          cmake --build --preset release
+
+      - name: C++ tests
+        run: ctest --preset release
+
+      - name: Python tests
+        run: uv run --locked pytest -q -m "not live"
+
+  publish:
+    needs: [verify, build-test]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The release notes are the changelog section
+        run: bash scripts/check-version.sh --tag "$GITHUB_REF_NAME" --notes "$RUNNER_TEMP/notes.md"
+
+      - name: Write the source tarball and its sha256
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          name="kernelforge-${version}"
+          mkdir -p "$RUNNER_TEMP/dist"
+          git archive --format=tar.gz --prefix="${name}/" -o "$RUNNER_TEMP/dist/${name}.tar.gz" "$GITHUB_SHA"
+          (cd "$RUNNER_TEMP/dist" && sha256sum "${name}.tar.gz" > "${name}.tar.gz.sha256" && cat "${name}.tar.gz.sha256")
+
+      - name: Create the release
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/dist/kernelforge-${version}.tar.gz" \
+            "$RUNNER_TEMP/dist/kernelforge-${version}.tar.gz.sha256" \
+            --title "kernelforge ${version}" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --verify-tag

@@ -56,6 +56,8 @@ jobs:
           bash tests/scripts/hygiene_test.sh
           bash tests/scripts/layering_test.sh
           bash tests/scripts/readme_commands_test.sh
+          bash tests/scripts/version_test.sh
+          bash tests/scripts/preflight_test.sh
 
       - name: Configure
         env:
