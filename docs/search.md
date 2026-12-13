@@ -75,6 +75,11 @@ All three start from an empty history.
 - Attention and MoE agent runs are dropped if they cannot start by 2026-12-19. Attention and MoE
   schedule spaces are frozen and pre-registered in their own tasks, before their first run.
 
+*Amended 2026-12-13, after the GEMM agent runs: the attention and MoE agent runs were not run,
+because the remaining budget ($2.41 of the $45 cap) did not cover them. The rule above would have
+chosen `kimi-k3.1-pro`, whose median trials-to-within-5% on the GEMM runs is 14 (deepseek-v4-pro-0813
+48, qwen3.8-max 101).*
+
 The commands are `kf search --method random|cost --problem <key> --seed <n> [--fix name=value]`;
 logs go to `results/search/<problem_id>/<run_id>.jsonl`, and run ids are
 `<method>-<problem key>-s<seed>` with `-fix-<name>-<value>` for each fixed parameter.
