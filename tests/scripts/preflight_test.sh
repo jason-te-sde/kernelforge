@@ -33,11 +33,35 @@ expect "--dry-run prints the command of a stage" 0 $?
 printf '%s\n' "$out" | grep -q 'ctest --preset tsan'
 expect "--dry-run prints the tsan ctest command" 0 $?
 
-flaws_line="$(printf '%s\n' "$out" | grep '^flaws:')"
-printf '%s\n' "$flaws_line" | grep -q -- '--control gemm_drop_k_tail'
-expect "the control run names the flaws that have a schedule set" 0 $?
-printf '%s\n' "$flaws_line" | grep -q -- '--control.*topk_unstable_tie'
-expect "topk_unstable_tie has no control run" 1 $?
+line_of() { printf '%s\n' "$out" | grep "^$1:"; }
+pins() { # <stage> <fragment>...: the dry-run line of the stage holds every fragment
+  local stage=$1 fragment
+  shift
+  for fragment in "$@"; do
+    line_of "$stage" | grep -qF -- "$fragment"
+    expect "the $stage stage runs: $fragment" 0 $?
+  done
+}
+pins hygiene "bash scripts/check-hygiene.sh"
+pins layering "bash scripts/check-layering.sh"
+pins script-tests "for t in hygiene layering objects readme_commands version preflight check_flaws;" "tests/scripts/\${t}_test.sh"
+pins lint "clang-format --dry-run --Werror" "ruff check ." "ruff format --check ."
+pins version "bash scripts/check-version.sh"
+pins dev "cmake --preset dev" "cmake --build --preset dev" "ctest --preset dev"
+pins asan "cmake --preset asan" "cmake --build --preset asan" "ctest --preset asan --exclude-regex"
+pins tsan "cmake --preset tsan" "ctest --preset tsan --tests-regex"
+pins objects "bash scripts/check-objects.sh" "build/dev/src/kf-bench" "build/dev/tests/ThreadPool_test"
+pins pytest "pytest -q -m 'not live'" "build/dev/src/kf-bench"
+pins readme-numbers "bash scripts/check-readme-numbers.sh"
+pins flaws "bash scripts/check-flaws.sh"
+pins space-freeze "tests/py/test_frozen_spaces.py"
+
+# --tag is quoted into the command, so a hostile value is data and not shell.
+"$script" --dry-run --only version --tag 'v1; touch '"$work"'/pwned' | grep -qF "check-version.sh --tag"
+expect "--tag reaches the version stage" 0 $?
+"$script" --only version --tag 'v1; touch '"$work"'/pwned' >/dev/null 2>&1
+[ ! -e "$work/pwned" ]
+expect "--tag is not interpreted by the shell" 0 $?
 
 "$script" --only nonsense >/dev/null 2>&1
 expect "an unknown stage is a usage error" 2 $?

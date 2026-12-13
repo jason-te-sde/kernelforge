@@ -27,6 +27,11 @@ make_tree "$work/ok" 0.1.0 0.1.0 0.1.0
 make_tree "$work/dev" 0.1.0 0.1.0.dev0 0.1.0
 make_tree "$work/skew" 0.1.0 0.2.0 0.1.0
 make_tree "$work/nolog" 0.1.0 0.1.0 0.0.9
+make_tree "$work/devjunk" 0.1.0 0.1.0.dev0abc 0.1.0
+make_tree "$work/undated" 0.1.0 0.1.0 0.1.0
+sed -i.bak 's/^## \[0.1.0\] - 2026-12-31$/## [0.1.0] - unreleased/' "$work/undated/CHANGELOG.md"
+make_tree "$work/oneline" 0.1.0 0.1.0 0.1.0
+printf 'cmake_minimum_required(VERSION 3.25)\nproject(demo VERSION 0.1.0 LANGUAGES CXX)\n' >"$work/oneline/CMakeLists.txt"
 
 "$script" "$work/ok" >/dev/null 2>&1
 expect "matching versions pass" 0 $?
@@ -44,6 +49,12 @@ expect "a tag without the v prefix fails" 1 $?
 expect "a tag with a .dev pyproject version fails" 1 $?
 "$script" --tag v0.1.0 "$work/nolog" >/dev/null 2>&1
 expect "a tag with no changelog section fails" 1 $?
+"$script" "$work/devjunk" >/dev/null 2>&1
+expect "a .dev suffix with trailing junk fails" 1 $?
+"$script" --tag v0.1.0 "$work/undated" >/dev/null 2>&1
+expect "a tag with an undated changelog heading fails" 1 $?
+"$script" --tag v0.1.0 "$work/oneline" >/dev/null 2>&1
+expect "a one-line project(... VERSION ...) is read" 0 $?
 "$script" --bogus "$work/ok" >/dev/null 2>&1
 expect "an unknown option is a usage error" 2 $?
 "$script" "$work/missing" >/dev/null 2>&1
