@@ -97,7 +97,8 @@ def wasted_by_status(logs: Sequence[RunLog]) -> dict[str, dict[str, int]]:
 def method_table(summary: Mapping[str, Any], logs: Sequence[RunLog] = ()) -> str:
     """Per method: the raw trials-to-within-5% of every run, their median and quartiles, the best
     time after 25, 50 and 100 trials (median and quartiles over runs) and the wasted trials."""
-    wasted = wasted_by_status(logs)
+    excluded = summary.get("excluded_runs", {})  # discarded and incomplete runs (ruling P21)
+    wasted = wasted_by_status([log for log in logs if log.header.get("run_id") not in excluded])
     rows = []
     for name, runs in _groups(summary).items():
         raw = [r["ttw"] for r in runs]

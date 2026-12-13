@@ -11,7 +11,6 @@ from kernelforge.search.cost_search import CostModelSearch
 from kernelforge.search.random_search import RandomSearch
 from kernelforge.search.runner import RunLog, RunSpec, read_log, run_search
 from kernelforge.search.state import Trial
-from kernelforge.search.verdict import agent_helped
 from search_fakes import HW, FakeEvaluator, efficiency, micro_table, record
 
 PID = problem_id(PRIMARY["gemm"])
@@ -370,43 +369,6 @@ def test_the_unfused_baseline_is_its_own_entry_and_never_enters_the_fused_lists(
     assert "kind" not in summary["runs"]["random-attention-s0"]
 
 
-def write_agent_run(
-    store, run_id, model, statuses, *, header_extra=None, started="2026-12-12T00:00:00Z"
-):
-    """An agent log over the schedules of the random run, one trial per entry of `statuses`
-    (`ok` trials reuse that run's schedules in order; other statuses carry no schedule)."""
-    directory = store.root / "results" / "search" / PID
-    lines = (directory / "random-gemm-s0.jsonl").read_text().splitlines()
-    header = {
-        **json.loads(lines[0]),
-        "run_id": run_id,
-        "method": "agent",
-        "model": model,
-        "experiment": True,
-        "started_at": started,
-        **(header_extra or {}),
-    }
-    source = [json.loads(line) for line in lines[1:]]
-    out = [json.dumps(header)]
-    next_ok = 0
-    for i, status in enumerate(statuses):
-        if status == "ok":
-            trial = {**source[next_ok], "index": i}
-            next_ok += 1
-        else:
-            trial = {
-                "index": i,
-                "raw": None,
-                "status": status,
-                "schedule_hash": None,
-                "median_ns": None,
-                "record_id": None,
-                "meta": {},
-            }
-        out.append(json.dumps(trial))
-    (directory / f"{run_id}.jsonl").write_text("\n".join(out) + "\n")
-
-
 def write_ledger(store, rows):
     path = store.root / "results" / "agent" / "spend.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -426,82 +388,176 @@ def charge(run_id, purpose, cost, at, model="m1"):
     }
 
 
-def test_agent_runs_are_grouped_per_model_with_a_verdict_each(store):
-    run_pair(store, budget=6)
-    write_agent_run(store, "agent-gemm-m1-r1", "m1", ["ok"] * 6)
-    write_agent_run(store, "agent-gemm-m1-r2", "m1", ["ok"] * 6)
-    write_agent_run(store, "agent-gemm-m2-r1", "m2", ["ok"] * 6)
-    summary = analysis.summarize(store, "gemm", HW, efficiency())
+def plain_log(store, run_id, method, tag, times, *, model=None, header_extra=None):
+    """A run whose trial i has its own schedule hash `<tag>-<i>`. An int in `times` is the quiet
+    time of that trial (ns); a string is the status of a trial that has no schedule."""
+    directory = store.root / "results" / "search" / PID
+    directory.mkdir(parents=True, exist_ok=True)
+    header = {
+        "run_id": run_id,
+        "method": method,
+        "problem_id": PID,
+        "kind": "gemm",
+        "seed": None,
+        "model": model,
+        "fixed": {},
+        "budget": 100,
+        "space_hash": space_hash("gemm"),
+        "prompt_hash": None,
+        "repo_commit": "abc",
+        "started_at": "2026-12-12T00:00:00Z",
+        **(header_extra or {}),
+    }
+    lines = [json.dumps(header)]
+    for i, t in enumerate(times):
+        if isinstance(t, int):
+            h = f"{tag}-{i}"
+            store.append(record(PID, h, t, True))
+            trial = Trial(i, None, "ok", h, t, None)
+        else:
+            trial = Trial(i, None, t, None, None, None)
+        lines.append(json.dumps(trial.to_json()))
+    (directory / f"{run_id}.jsonl").write_text("\n".join(lines) + "\n")
+
+
+def scenario(store):
+    """Best known is 100 ns, so the 5% line is 105 ns. Random ttw [101, 4] and cost ttw [101, 101]
+    give medians 52.5 and 101. Model `a` runs have ttw 2, 3, 1; model `b` runs 101, 1, 101."""
+    plain_log(store, "random-gemm-s0", "random", "r0", [200, 190, 180, 170])
+    plain_log(store, "random-gemm-s1", "random", "r1", [200, 150, 160, 104])
+    plain_log(store, "cost-gemm-s0", "cost", "c0", [180, 170, 160, 150])
+    plain_log(store, "cost-gemm-s1", "cost", "c1", [150, 140, 130, 120])
+    plain_log(
+        store, "agent-gemm-a-r1", "agent", "a1", [300, 100, "duplicate", "duplicate"], model="a"
+    )
+    plain_log(store, "agent-gemm-a-r2", "agent", "a2", [300, 250, 104, "invalid"], model="a")
+    plain_log(
+        store, "agent-gemm-a-r3", "agent", "a3", [100, "duplicate", "duplicate", "crash"], model="a"
+    )
+    plain_log(store, "agent-gemm-b-r1", "agent", "b1", [300, 300, 300, 300], model="b")
+    plain_log(store, "agent-gemm-b-r2", "agent", "b2", [104, "duplicate", 300, 300], model="b")
+    plain_log(store, "agent-gemm-b-r3", "agent", "b3", [300, 300, 300, 300], model="b")
+
+
+def summary_of(store):
+    return analysis.summarize(store, "gemm", HW, efficiency())
+
+
+def test_each_model_has_its_own_ttw_list_and_verdict(store):
+    scenario(store)
+    summary = summary_of(store)
+    assert summary["best_known"]["median_ns"] == 100
+    assert summary["by_method"]["random"]["ttw"] == [101, 4]
+    assert summary["by_method"]["cost"]["ttw"] == [101, 101]
     assert "agent" not in summary["by_method"]
-    assert summary["by_method"]["agent:m1"]["runs"] == 2
-    assert summary["by_method"]["agent:m2"]["runs"] == 1
-    assert set(summary["verdicts"]) == {"m1", "m2"}
-    group = summary["by_method"]["agent:m1"]
-    random_ttw = summary["by_method"]["random"]["ttw"]
-    cost_ttw = summary["by_method"]["cost"]["ttw"]
-    expected = agent_helped(group["ttw"], random_ttw, cost_ttw)
-    assert summary["verdicts"]["m1"]["helped"] == expected.helped
-    assert summary["verdicts"]["m1"]["reasons"] == expected.reasons
+    assert summary["by_method"]["agent:a"]["ttw"] == [2, 3, 1]
+    assert summary["by_method"]["agent:b"]["ttw"] == [101, 1, 101]
+    assert summary["verdicts"]["a"]["helped"] is True
+    assert summary["verdicts"]["b"]["helped"] is False
+    assert summary["verdicts"]["a"]["reasons"] == [
+        "pass: median(agent)=2 vs median(random)=52.5",
+        "pass: median(agent)=2 vs median(cost)=101.0",
+        "pass: 3 agent runs beat median(random)=52.5; at least 2 needed",
+    ]
+    assert summary["verdicts"]["b"]["reasons"][0].startswith("fail: median(agent)=101 vs")
+    assert summary["verdicts"]["b"]["reasons"][2] == (
+        "fail: 1 agent runs beat median(random)=52.5; at least 2 needed"
+    )
 
 
-def test_discarded_and_incomplete_agent_runs_stay_out_of_everything(store):
-    run_pair(store, budget=4)
-    write_agent_run(store, "agent-gemm-m1-r1", "m1", ["ok"] * 4)
-    write_agent_run(store, "agent-gemm-m1-r2", "m1", ["ok"] * 4, header_extra={"discarded": True})
-    write_agent_run(store, "agent-gemm-m1-r3", "m1", ["ok"] * 4, header_extra={"incomplete": True})
-    summary = analysis.summarize(store, "gemm", HW, efficiency())
-    assert set(summary["runs"]) == {"random-gemm-s0", "cost-gemm-s0", "agent-gemm-m1-r1"}
-    assert summary["by_method"]["agent:m1"]["runs"] == 1
-    assert summary["excluded_runs"] == {
-        "agent-gemm-m1-r2": "discarded",
-        "agent-gemm-m1-r3": "incomplete",
-    }
-
-
-def test_a_run_reports_its_wasted_trials_by_status(store):
-    run_pair(store, budget=6)
-    write_agent_run(
+def test_a_discarded_or_incomplete_run_stays_out_of_every_figure(store):
+    scenario(store)
+    # Either run holds a schedule faster than anything else: if it counted, best known would be 50.
+    plain_log(
         store,
-        "agent-gemm-m1-r1",
-        "m1",
-        ["ok", "duplicate", "invalid", "ok", "duplicate", "compile_error", "incorrect", "crash"],
+        "agent-gemm-a-r4",
+        "agent",
+        "a4",
+        [50, 50],
+        model="a",
+        header_extra={"discarded": True},
     )
-    run = analysis.summarize(store, "gemm", HW, efficiency())["runs"]["agent-gemm-m1-r1"]
-    assert run["wasted"] == {
-        "duplicate": 2,
-        "invalid": 1,
-        "incorrect": 1,
-        "compile_error": 1,
-        "crash": 1,
+    plain_log(
+        store,
+        "agent-gemm-a-r5",
+        "agent",
+        "a5",
+        [50, 50],
+        model="a",
+        header_extra={"incomplete": True},
+    )
+    summary = summary_of(store)
+    assert summary["best_known"]["median_ns"] == 100
+    assert set(summary["runs"]) == {
+        "random-gemm-s0",
+        "random-gemm-s1",
+        "cost-gemm-s0",
+        "cost-gemm-s1",
+        "agent-gemm-a-r1",
+        "agent-gemm-a-r2",
+        "agent-gemm-a-r3",
+        "agent-gemm-b-r1",
+        "agent-gemm-b-r2",
+        "agent-gemm-b-r3",
     }
-    assert (
-        analysis.summarize(store, "gemm", HW, efficiency())["runs"]["random-gemm-s0"]["wasted"]
-        == {}
-    )
+    assert summary["by_method"]["agent:a"]["ttw"] == [2, 3, 1]
+    assert summary["by_method"]["agent:a"]["runs"] == 3
+    assert summary["excluded_runs"] == {
+        "agent-gemm-a-r4": "discarded",
+        "agent-gemm-a-r5": "incomplete",
+    }
+    assert summary["verdicts"]["a"]["helped"] is True
 
 
-def test_an_agent_run_reports_spend_and_wall_time_from_the_ledger(store):
-    run_pair(store, budget=3)
-    write_agent_run(store, "agent-gemm-m1-r1", "m1", ["ok"] * 3, started="2026-12-12T00:00:00Z")
+def test_the_agent_group_has_literal_quartile_curves_and_tiers(store):
+    scenario(store)
+    group = summary_of(store)["by_method"]["agent:a"]
+    # Curves: a1 300 100 100 100; a2 300 250 104 104; a3 100 100 100 100.
+    assert group["curve_q1"] == [200, 100, 100, 100]
+    assert group["curve_median"] == [300, 100, 100, 100]
+    assert group["curve_q3"] == [300, 175, 102, 102]
+    assert group["tiers_median"] == {"25": 100, "50": 100, "100": 100}
+    other = summary_of(store)["by_method"]["agent:b"]
+    assert other["curve_median"] == [300, 300, 300, 300]
+    assert other["tiers_median"] == {"25": 300, "50": 300, "100": 300}
+
+
+def test_a_run_and_its_model_count_wasted_trials_by_status(store):
+    scenario(store)
+    summary = summary_of(store)
+    assert summary["runs"]["agent-gemm-a-r2"]["wasted"] == {"invalid": 1}
+    assert summary["by_method"]["agent:a"]["wasted"] == {"crash": 1, "duplicate": 4, "invalid": 1}
+    assert summary["by_method"]["agent:b"]["wasted"] == {"duplicate": 1}
+    assert summary["runs"]["random-gemm-s0"]["wasted"] == {}
+
+
+def test_spend_and_wall_time_come_from_the_ledger_per_run_and_per_model(store):
+    scenario(store)
     write_ledger(
         store,
         [
             charge("discovery", "discovery", 0.5, "2026-12-09T00:00:00Z"),
-            charge("agent-gemm-m1-r1", "proposal", 0.25, "2026-12-12T00:01:00Z"),
-            charge("agent-gemm-m1-r1", "reask", 0.125, "2026-12-12T00:02:00Z"),
-            charge("agent-gemm-m1-r1", "proposal", 0.5, "2026-12-12T00:10:00Z"),
-            charge("agent-gemm-other-r1", "proposal", 9.0, "2026-12-12T00:11:00Z"),
+            charge("agent-gemm-a-r1", "proposal", 0.25, "2026-12-12T00:01:00Z", "a"),
+            charge("agent-gemm-a-r1", "reask", 0.125, "2026-12-12T00:02:00Z", "a"),
+            charge("agent-gemm-a-r1", "proposal", 0.5, "2026-12-12T00:10:00Z", "a"),
+            charge("agent-gemm-a-r2", "proposal", 1.0, "2026-12-12T01:00:00Z", "a"),
+            charge("agent-gemm-a-r2", "proposal", 1.0, "2026-12-12T01:05:00Z", "a"),
+            charge("agent-gemm-b-r1", "proposal", 9.0, "2026-12-12T00:11:00Z", "b"),
         ],
     )
-    summary = analysis.summarize(store, "gemm", HW, efficiency())
-    run = summary["runs"]["agent-gemm-m1-r1"]
+    summary = summary_of(store)
+    run = summary["runs"]["agent-gemm-a-r1"]
     assert run["spend_usd"] == pytest.approx(0.75)
     assert run["reask_usd"] == pytest.approx(0.125)
     assert run["calls"] == 3
     assert run["wall_s_charges"] == 9 * 60
     assert run["wall_s_log"] == 10 * 60
-    group = summary["by_method"]["agent:m1"]
-    assert group["spend_usd"] == pytest.approx(0.75)
+    group = summary["by_method"]["agent:a"]
+    assert group["spend_usd"] == pytest.approx(2.75)
+    assert group["reask_usd"] == pytest.approx(0.125)
+    assert group["calls"] == 5
+    assert group["wall_s_charges"] == 9 * 60 + 5 * 60
+    assert summary["by_method"]["agent:b"]["spend_usd"] == pytest.approx(9.0)
     assert "spend_usd" not in summary["runs"]["random-gemm-s0"]
 
 
@@ -519,16 +575,3 @@ def test_the_summary_counts_trials_whose_effective_record_has_no_window(store):
     summary = analysis.summarize(store, "gemm", HW, efficiency())
     random_run = summary["runs"]["random-gemm-s0"]
     assert random_run["null_window_trials"] == 4  # five ok trials, one now has a window
-
-
-def test_the_agent_group_has_a_median_and_quartile_curve(store):
-    run_pair(store, budget=6)
-    for r in (1, 2, 3):
-        write_agent_run(store, f"agent-gemm-m1-r{r}", "m1", ["ok"] * 6)
-    group = analysis.summarize(store, "gemm", HW, efficiency())["by_method"]["agent:m1"]
-    assert len(group["curve_median"]) == len(group["curve_q1"]) == len(group["curve_q3"]) == 6
-    for lo, mid, hi in zip(
-        group["curve_q1"], group["curve_median"], group["curve_q3"], strict=True
-    ):
-        assert lo <= mid <= hi
-    assert set(group["tiers_median"]) == {"25", "50", "100"}

@@ -36,12 +36,17 @@ model for a reason that has nothing to do with search ability. Before the freeze
 model confirmed that all three accept 16384, and every model got that value (the probe calls are in
 the ledger as run id `probe-max-tokens-16384`).
 
-It did not remove the problem for DeepSeek. In its nine-run transcripts, 84 of its 392 calls returned
+It did not remove the problem for DeepSeek. In DeepSeek's three runs, 84 of its 392 calls returned
 an empty reply after using the full 16,384 completion tokens (the transcripts in `results/agent/`
 show `reply_text` empty and `usage.completion_tokens` at the cap), and each of those was re-asked.
-This is why DeepSeek's cost and wall time are higher than its token price suggests (below).
+This is why DeepSeek's cost and wall time are higher than its token price suggests. All 84 empty
+replies were first attempts, so the ledger charges them as `proposal`, not `reask`: the 84 empty
+calls cost $6.0775 and the 84 re-asks that followed them $2.6220 (the `cost_usd` fields of the
+DeepSeek transcripts, each empty reply paired with the next attempt of the same trial). Together
+that is $8.6995, or 47.7% of DeepSeek's $18.2312 (the sum of the cost of all its 392 transcript calls,
+equal to its ledger total for the three runs).
 
-Spend before the experiment (`results/agent/spend.jsonl`): discovery $0.0010 (one 1-token-class
+Spend before the experiment (`results/agent/spend.jsonl`): discovery $0.0010 (one short
 request per model with `max_tokens` 4096) plus the 16384 probe $0.0027, together $0.0037 in 6 charges;
 the smoke run (2 proposals per model, `experiment: false`) $0.1603 in 9 charges.
 
@@ -96,7 +101,7 @@ mean prompt tokens 5,262 (Kimi), 5,468 (DeepSeek) and 5,989 (Qwen); mean complet
 ## Replies, re-asks and failures
 
 A reply that is not exactly one JSON object with the three keys, or whose schedule fails validation,
-is sent back once with the error text and asked again, at most twice (`max_reasks = 2`). A proposal
+is sent back with the error text and asked again, up to twice (`max_reasks = 2`). A proposal
 that is still invalid after the re-asks would be an `invalid` trial; there were none. A provider
 failure (overload, timeout) is not a trial and is retried; no run recorded one (no `api_failures`
 field in any of the nine headers), so none is incomplete or discarded.
@@ -112,7 +117,7 @@ field in any of the nine headers), so none is incomplete or discarded.
 ## What it cost
 
 The ledger totals $42.5933 over 1,010 charges, against the $45.00 cap: discovery and probe $0.0037,
-smoke $0.1603, the nine experiment runs $42.4293. Of the last, $39.6318 is proposal calls and $2.7974
+smoke $0.1603, the nine experiment runs $42.4293. Of the last, $39.6318 is proposal calls and $2.7975
 is re-asks (`purpose` `proposal` and `reask`).
 
 | Model | Proposal calls | Re-asks | Total | Per proposal slot (300 per model) |
@@ -123,7 +128,8 @@ is re-asks (`purpose` `proposal` and `reask`).
 
 Per run, proposals plus re-asks (`results/agent/spend.jsonl`, grouped by `run_id`): Kimi $6.3766,
 $6.9274, $6.4711; DeepSeek $6.3044, $5.9850, $5.9417; Qwen $1.4947, $1.4674, $1.4608. The
-summary's `spend_usd` is the proposal part only.
+summary's `spend_usd` (per run and per model) holds the proposal calls only and leaves the
+re-asks out; they are in `reask_usd`.
 
 Wall time. `summary.json` gives each run's wall time as the span from its first to its last charge:
 
@@ -138,6 +144,10 @@ replayed and not charged twice), so its span contains a pause of 49,626 s betwee
 charges; without it the run took 3,076 s. `wall_s_log` in the summary, which starts at the log
 header's `started_at`, is 3 to 111 s longer than that span. The times include the measurement of each
 proposal as well as the model latency.
+
+Per model, summing the three run spans gives 58,990 s for Kimi, 30,503 s for DeepSeek and 1,544 s for
+Qwen (`wall_s_charges` of each `agent:<model>` entry). Kimi's figure is mostly the overnight pause:
+its active time is 9,364 s (58,990 less the 49,626 s gap).
 
 ## Results
 
@@ -172,7 +182,7 @@ For comparison, from the same file: the median best time over runs after 25, 50 
 cost-model search (10 runs); for the agents it is 36.69, 36.46 and 36.31 ms (Kimi), 130.07, 37.39 and
 36.54 ms (DeepSeek) and 55.54, 54.72 and 53.22 ms (Qwen). The curves (median and quartiles across
 each model's runs) are `by_method["agent:<model>"].curve_median`, `curve_q1` and `curve_q3` in
-`summary.json`, and `kf report` draws them.
+`summary.json`; `kf report` draws the same median and quartile curves from the per-run curves.
 
 ### Verdict
 
@@ -191,18 +201,20 @@ task) settles that value; the spread of the best kernel itself can be wider than
 
 How to read this, without claiming more than three runs allow. The rule was met for two of the three
 models. Both reached the best-known region within 59 trials in every run, where no random or
-cost-model run got within 5% of it in 100 (their best 100-trial value is 55.70 ms, 54% above it). The pre-registered comparison counts trials, and that is
-what the verdict reports; it says nothing about why. The agent is told the machine's peaks and sees
-the time and roofline position of every trial it has made, which random search does not use at all.
-A large share of the agents' trials are duplicates (90, 76 and 208 of 300 for the three models). Qwen reached the region in one run of three, and its median ttw ties the other
-methods' at the sentinel, which the rule counts as not helping.
+cost-model run got within 5% of it in 100 (their best 100-trial value is 55.70 ms, 54% above it).
+The pre-registered comparison counts trials, and that is what the verdict reports; it says nothing
+about why. The agent is told the machine's peaks and sees the time and roofline position of its 5
+best and 15 most recent trials, which random search does not use at all. A large share of the
+agents' trials are duplicates (90, 76 and 208 of 300 for the three models). Qwen reached the region
+in one run of three, and its median ttw ties the other methods' at the sentinel, which the rule
+counts as not helping.
 
 ### Outside-window records (ruling P45)
 
 19 GEMM measurement records were taken after the measurement window closed, on a quiet load, with
-`window_id` null (`results/measurements/gemm-2048x2048x2048-none.jsonl`, `measured_at` 2026-12-12T17:12:12Z
-to 17:39:56Z). By the evaluator's
-design a quiet load measures outside a window (a window only lets a blocked load wait), and all 19
+`window_id` null (`results/measurements/gemm-2048x2048x2048-none.jsonl`, `measured_at`
+2026-12-12T17:12:12Z to 17:39:56Z). By the evaluator's design a quiet load measures outside a window (a window only lets a blocked
+load wait), and all 19
 are `quiet=true`, so they stand as measured. `kf analyze` counts them per run
 (`null_window_trials`); they are in three runs:
 
@@ -217,7 +229,12 @@ analysis):
 
 - Qwen r2, trial 0 (59.72 ms) is that run's best at 25, 50 and 100 trials and its run best. The run's
   ttw is 101, so for the verdict it matters only if a repeat measurement were below 37.92 ms; the
-  other records of that run are 151 to 190 ms.
+  other records of that run are 151 to 190 ms. It also sets Qwen's tier values: r2 is the highest of
+  the three Qwen runs at every tier, so a repeat below 55.54, 54.72 or 53.22 ms would change the
+  reported Qwen median at 25, 50 or 100 trials.
+- Kimi r3, trial 12 (38.73 ms) is not a ttw-setting trial or a tier best, but it is 2.1% above the 5%
+  line (37.92 ms): a repeat below the line would move Kimi r3's ttw from 25 to 13 and Kimi's median
+  from 14 to 13. No verdict would change.
 - No other outside-window record is the best of its run, the trial that sets its run's ttw, or a
   25/50/100 tier best. Kimi r3's ttw trial and its tier bests (trials 24, 42 and 75) and DeepSeek
   r2's (trials 23, 45 and 68, ttw set at trial 45) were measured inside a window. The outside-window
@@ -225,8 +242,12 @@ analysis):
   38.7 to 173.4 ms) are none of these.
 - The best-known kernel (qwen r3, trial 61) was measured inside a window.
 
-Nothing was measured again for this document. The controller decides whether the Qwen r2 trial 0
-schedule is re-measured in a window.
+Nothing was measured again for this document. Two schedules will be re-measured inside the first
+available measurement window: Qwen r2 trial 0 and Kimi r3 trial 12. Neither is expected to change a
+verdict. Kimi's median would go from 14 to 13 and stay below both medians of 101. Qwen r2 trial 0
+would have to fall from 59.72 ms to below the 37.92 ms line to give that run a ttw (and then Qwen's
+verdict would change), which a quiet repeat of a kernel this far off is very unlikely to do. This
+document and the summary are updated once they are re-measured.
 
 ## Three real proposals
 

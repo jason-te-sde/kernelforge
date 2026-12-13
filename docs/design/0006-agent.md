@@ -7,8 +7,8 @@ Status: accepted.
 The project asks whether an LLM that reads a profile and proposes schedules finds good kernels
 faster than random search and the cost-model search. The comparison is only worth reading if the
 agent gets the same trial budget as the others, if its cost is bounded, if its transcripts can be
-inspected, and if "helped" is defined before any result exists. The money is a fixed pool of credits
-that expire on 2026-12-23.
+inspected, and if "helped" is defined before any result exists. The money is a fixed pool of credits,
+capped at $45 in total.
 
 ## Decision
 

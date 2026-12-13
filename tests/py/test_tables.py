@@ -77,6 +77,23 @@ def test_method_table_counts_wasted_trials_by_status(tmp_path):
     assert "crash 1, invalid 2" in tables.method_table(summary(), [log])
 
 
+def test_method_table_leaves_excluded_runs_out_of_the_wasted_column(tmp_path):
+    from kernelforge.search.state import Trial
+
+    def log(run_id, status):
+        header = {"run_id": run_id, "method": "random", "model": None, "fixed": {}}
+        return RunLog(
+            tmp_path / f"{run_id}.jsonl", header, [Trial(0, None, status, None, None, None)]
+        )
+
+    logs = [log("random-gemm-s0", "invalid"), log("random-gemm-s9", "crash")]
+    data = summary()
+    data["excluded_runs"] = {"random-gemm-s9": "discarded"}
+    text = tables.method_table(data, logs)
+    assert "invalid 1" in text
+    assert "crash" not in text
+
+
 def test_rank_table_carries_the_recorded_notes():
     text = tables.rank_table(summary())
     assert "range restriction" in text
