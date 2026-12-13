@@ -117,6 +117,7 @@
       "method": "cost",
       "model": null,
       "noisy_beyond_2x_trials": 0,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.3197600685592275,
@@ -133,7 +134,8 @@
       "top10_overlap_frozen": 0,
       "top10_overlap_refit": 0,
       "trials": 100,
-      "ttw": 47
+      "ttw": 47,
+      "wasted": {}
     },
     "cost-gemm_mlp-s0-fix-fuse_epilogue-true": {
       "curve": [
@@ -245,6 +247,7 @@
       "method": "cost",
       "model": null,
       "noisy_beyond_2x_trials": 2,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.309147262314524,
@@ -261,7 +264,8 @@
       "top10_overlap_frozen": 0,
       "top10_overlap_refit": 0,
       "trials": 100,
-      "ttw": 47
+      "ttw": 47,
+      "wasted": {}
     }
   },
   "space_hash": "f56f3ab9a9193196fda20a48443348c479a368c3772e1ce962b08e1b61803e35",

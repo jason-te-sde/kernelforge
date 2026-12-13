@@ -148,6 +148,7 @@
       "method": "cost",
       "model": null,
       "noisy_beyond_2x_trials": 2,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.9267417370636537,
@@ -164,7 +165,8 @@
       "top10_overlap_frozen": 0,
       "top10_overlap_refit": 5,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "cost-moe-s1": {
       "curve": [
@@ -274,6 +276,7 @@
       "method": "cost",
       "model": null,
       "noisy_beyond_2x_trials": 0,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.9619815835389868,
@@ -290,7 +293,8 @@
       "top10_overlap_frozen": 0,
       "top10_overlap_refit": 4,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "cost-moe-s2": {
       "curve": [
@@ -400,6 +404,7 @@
       "method": "cost",
       "model": null,
       "noisy_beyond_2x_trials": 0,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.9093154805575854,
@@ -416,7 +421,8 @@
       "top10_overlap_frozen": 0,
       "top10_overlap_refit": 4,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "cost-moe-s3": {
       "curve": [
@@ -526,6 +532,7 @@
       "method": "cost",
       "model": null,
       "noisy_beyond_2x_trials": 0,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         1.196765097234247,
@@ -542,7 +549,8 @@
       "top10_overlap_frozen": 0,
       "top10_overlap_refit": 3,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "cost-moe-s4": {
       "curve": [
@@ -652,6 +660,7 @@
       "method": "cost",
       "model": null,
       "noisy_beyond_2x_trials": 0,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.9858917594534542,
@@ -668,7 +677,8 @@
       "top10_overlap_frozen": 0,
       "top10_overlap_refit": 3,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "cost-moe-s5": {
       "curve": [
@@ -778,6 +788,7 @@
       "method": "cost",
       "model": null,
       "noisy_beyond_2x_trials": 2,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.6861207935444997,
@@ -794,7 +805,8 @@
       "top10_overlap_frozen": 0,
       "top10_overlap_refit": 0,
       "trials": 100,
-      "ttw": 76
+      "ttw": 76,
+      "wasted": {}
     },
     "cost-moe-s6": {
       "curve": [
@@ -904,6 +916,7 @@
       "method": "cost",
       "model": null,
       "noisy_beyond_2x_trials": 0,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         1.1218481378074767,
@@ -920,7 +933,8 @@
       "top10_overlap_frozen": 0,
       "top10_overlap_refit": 2,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "cost-moe-s7": {
       "curve": [
@@ -1030,6 +1044,7 @@
       "method": "cost",
       "model": null,
       "noisy_beyond_2x_trials": 1,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.8252107700348222,
@@ -1046,7 +1061,8 @@
       "top10_overlap_frozen": 0,
       "top10_overlap_refit": 1,
       "trials": 100,
-      "ttw": 50
+      "ttw": 50,
+      "wasted": {}
     },
     "cost-moe-s8": {
       "curve": [
@@ -1156,6 +1172,7 @@
       "method": "cost",
       "model": null,
       "noisy_beyond_2x_trials": 20,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.3760311523755806,
@@ -1172,7 +1189,8 @@
       "top10_overlap_frozen": 4,
       "top10_overlap_refit": 4,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "cost-moe-s9": {
       "curve": [
@@ -1282,6 +1300,7 @@
       "method": "cost",
       "model": null,
       "noisy_beyond_2x_trials": 2,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.3762936677380715,
@@ -1298,7 +1317,8 @@
       "top10_overlap_frozen": 0,
       "top10_overlap_refit": 0,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "random-moe-s0": {
       "curve": [
@@ -1408,6 +1428,7 @@
       "method": "random",
       "model": null,
       "noisy_beyond_2x_trials": 3,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.8090244416102442,
@@ -1424,7 +1445,8 @@
       "top10_overlap_frozen": 5,
       "top10_overlap_refit": 5,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "random-moe-s1": {
       "curve": [
@@ -1534,6 +1556,7 @@
       "method": "random",
       "model": null,
       "noisy_beyond_2x_trials": 1,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.8528364962007297,
@@ -1550,7 +1573,8 @@
       "top10_overlap_frozen": 6,
       "top10_overlap_refit": 6,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "random-moe-s2": {
       "curve": [
@@ -1660,6 +1684,7 @@
       "method": "random",
       "model": null,
       "noisy_beyond_2x_trials": 0,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.82269884330548,
@@ -1676,7 +1701,8 @@
       "top10_overlap_frozen": 7,
       "top10_overlap_refit": 7,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "random-moe-s3": {
       "curve": [
@@ -1786,6 +1812,7 @@
       "method": "random",
       "model": null,
       "noisy_beyond_2x_trials": 6,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.8554186600765895,
@@ -1802,7 +1829,8 @@
       "top10_overlap_frozen": 5,
       "top10_overlap_refit": 5,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "random-moe-s4": {
       "curve": [
@@ -1912,6 +1940,7 @@
       "method": "random",
       "model": null,
       "noisy_beyond_2x_trials": 0,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.9669795892227977,
@@ -1928,7 +1957,8 @@
       "top10_overlap_frozen": 5,
       "top10_overlap_refit": 5,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "random-moe-s5": {
       "curve": [
@@ -2038,6 +2068,7 @@
       "method": "random",
       "model": null,
       "noisy_beyond_2x_trials": 4,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.8231509595759255,
@@ -2054,7 +2085,8 @@
       "top10_overlap_frozen": 6,
       "top10_overlap_refit": 6,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "random-moe-s6": {
       "curve": [
@@ -2164,6 +2196,7 @@
       "method": "random",
       "model": null,
       "noisy_beyond_2x_trials": 0,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.8383685937432074,
@@ -2180,7 +2213,8 @@
       "top10_overlap_frozen": 5,
       "top10_overlap_refit": 5,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "random-moe-s7": {
       "curve": [
@@ -2290,6 +2324,7 @@
       "method": "random",
       "model": null,
       "noisy_beyond_2x_trials": 10,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.8108735834564714,
@@ -2306,7 +2341,8 @@
       "top10_overlap_frozen": 7,
       "top10_overlap_refit": 7,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "random-moe-s8": {
       "curve": [
@@ -2416,6 +2452,7 @@
       "method": "random",
       "model": null,
       "noisy_beyond_2x_trials": 3,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.809483222807079,
@@ -2432,7 +2469,8 @@
       "top10_overlap_frozen": 6,
       "top10_overlap_refit": 6,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     },
     "random-moe-s9": {
       "curve": [
@@ -2542,6 +2580,7 @@
       "method": "random",
       "model": null,
       "noisy_beyond_2x_trials": 0,
+      "null_window_trials": 0,
       "ok_trials": 100,
       "refit_coeffs": [
         0.8592748141893597,
@@ -2558,7 +2597,8 @@
       "top10_overlap_frozen": 3,
       "top10_overlap_refit": 3,
       "trials": 100,
-      "ttw": 101
+      "ttw": 101,
+      "wasted": {}
     }
   },
   "space_hash": "7fc49882456b3c5616bb4a5552267bbe7099d7fcb1966b0ffe70ff95da9396b6",
