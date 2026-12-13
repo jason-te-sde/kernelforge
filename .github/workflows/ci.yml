@@ -58,6 +58,7 @@ jobs:
           bash tests/scripts/readme_commands_test.sh
           bash tests/scripts/version_test.sh
           bash tests/scripts/preflight_test.sh
+          bash tests/scripts/check_flaws_test.sh
 
       - name: Configure
         env:

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # scripts/run-flaws.sh [--control] [--tsan-bench PATH] [flaw ...]
+# scripts/run-flaws.sh --list-controls
 #
 # Runs `kf check-flaw` for each named flaw, or for all nine when none is named, and prints one
 # verdict line per flaw. Exit status: 0 when every flaw is CAUGHT (CLEAN with --control), 1 when
@@ -23,6 +24,21 @@ all=(
   moe_drop_overflow_tokens
   topk_unstable_tie
 )
+
+# Flaws that have no control run: topk_unstable_tie is caught by a C++ unit test, because seeded
+# MoE inputs never contain an exact tie, so there is no schedule set to run clean (kf check-flaw
+# refuses --control for it). --list-controls prints the others, for the callers that run a control
+# pass, so that a flaw added to `all` is controlled unless it is named here.
+no_control=(topk_unstable_tie)
+
+if [ "${1:-}" = "--list-controls" ]; then
+  for name in "${all[@]}"; do
+    skipped=0
+    for no in "${no_control[@]}"; do [ "$no" = "$name" ] && skipped=1; done
+    [ "$skipped" -eq 1 ] || echo "$name"
+  done
+  exit 0
+fi
 
 options=()
 names=()

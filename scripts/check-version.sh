@@ -6,7 +6,7 @@
 # version of the form X.Y.Z.devN counts as a development version of the CMake version X.Y.Z. With
 # --tag the check is the release gate and has no such leeway: the tag must be `v` followed by
 # exactly the CMake version and exactly the pyproject version, and CHANGELOG.md must have a
-# `## [X.Y.Z]` section. --notes FILE (with --tag) writes that section's body to FILE, which
+# `## [X.Y.Z] - YYYY-MM-DD` section. --notes FILE (with --tag) writes that section's body to FILE, which
 # release.yml gives to the release. `root` defaults to the repository root.
 #
 # Exit status: 0 consistent, 1 a mismatch, 2 usage or a missing file.
@@ -44,7 +44,8 @@ for file in CMakeLists.txt pyproject.toml; do
   [ -f "$root/$file" ] || { echo "check-version: no $file in $root" >&2; exit 2; }
 done
 
-cmake_version="$(awk '/^project\(/ { inproject = 1 } inproject && $1 == "VERSION" { print $2; exit }' "$root/CMakeLists.txt")"
+# VERSION is the word after "VERSION" in the project( ... ) call, on its own line or not.
+cmake_version="$(awk '/^project\(/ { inproject = 1 } inproject { for (i = 1; i < NF; i++) if ($i == "VERSION") { v = $(i + 1); sub(/\).*/, "", v); print v; exit } }' "$root/CMakeLists.txt")"
 py_version="$(awk '/^\[project\]/ { inproject = 1; next } /^\[/ { inproject = 0 } inproject && $1 == "version" { gsub(/"/, "", $3); print $3; exit }' "$root/pyproject.toml")"
 if [ -z "$cmake_version" ] || [ -z "$py_version" ]; then
   echo "check-version: cannot read the versions (CMake '${cmake_version}', pyproject '${py_version}')" >&2
@@ -53,7 +54,8 @@ fi
 
 fail=0
 if [ -z "$tag" ]; then
-  if [ "$py_version" != "$cmake_version" ] && [ "${py_version%.dev[0-9]*}" != "$cmake_version" ]; then
+  dev_suffix="${py_version#"$cmake_version".dev}"
+  if [ "$py_version" != "$cmake_version" ] && { [ "$dev_suffix" = "$py_version" ] || ! [[ $dev_suffix =~ ^[0-9]+$ ]]; }; then
     echo "check-version: CMake says $cmake_version and pyproject.toml says $py_version" >&2
     fail=1
   fi
@@ -77,14 +79,16 @@ else
   changelog="$root/CHANGELOG.md"
   section=""
   if [ -f "$changelog" ]; then
+    # The heading must be `## [X.Y.Z] - YYYY-MM-DD`: a release has a date, not "unreleased".
+    dated="$(grep -cE "^## \[$(printf '%s' "$want" | sed 's/[.]/\\./g')\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\$" "$changelog")"
     section="$(awk -v heading="## [$want]" '
       index($0, heading) == 1 { insection = 1; next }
       insection && /^## / { exit }
       insection { print }
     ' "$changelog" | awk 'NF { started = 1 } started { lines[++n] = $0 } END { while (n > 0 && lines[n] == "") n--; for (i = 1; i <= n; i++) print lines[i] }')"
   fi
-  if [ -z "$section" ]; then
-    echo "check-version: CHANGELOG.md has no non-empty section '## [$want]'" >&2
+  if [ -z "$section" ] || [ "${dated:-0}" -eq 0 ]; then
+    echo "check-version: CHANGELOG.md has no non-empty, dated section '## [$want] - YYYY-MM-DD'" >&2
     fail=1
   elif [ -n "$notes" ]; then
     printf '%s\n' "$section" >"$notes"

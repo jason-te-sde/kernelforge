@@ -39,8 +39,9 @@ while and it uses the machine heavily; do not run it while you are taking measur
   message.
 - **No credit lines.** The hygiene check also rejects authorship credit of any kind in files and
   commit messages: no co-author trailer, and no line that says what produced a change.
-- **No absolute paths and no email addresses** in tracked files, result files included. Paths are
-  relative to the repository root.
+- **No absolute paths** in tracked files, result files included: paths are relative to the
+  repository root (`scripts/check-hygiene.sh` enforces this). Keep email addresses out of tracked
+  files too; that one is a convention, and no script checks it.
 - **Layering.** Kernels (`include/kf/kernels`) include only the standard library, `<arm_neon.h>` and
   other kernel headers. Library code never writes to stdout or stderr. Kernels never call BLAS,
   Accelerate, oneDNN, XNNPACK or PyTorch (`scripts/check-layering.sh`, `scripts/check-objects.sh`).

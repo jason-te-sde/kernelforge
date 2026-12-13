@@ -28,7 +28,7 @@ bash scripts/check-version.sh --tag v0.1.0     # the release gate: exact match, 
 2. **Set the version.** Edit `project(VERSION)` and `pyproject.toml`, then run `uv lock` so that
    `uv.lock` follows. In `CHANGELOG.md`, replace "unreleased" in the section heading with the
    date, keep the heading in the form `## [X.Y.Z] - YYYY-MM-DD`, and make sure the section has
-   content: it becomes the release notes.
+   content: it becomes the release notes. The gate rejects an undated heading.
 3. **Preflight on the release commit.**
 
    ```bash

@@ -17,7 +17,8 @@
 #   pytest          the Python tests, without the ones marked live
 #   readme-numbers  every number in the README sits in a span and matches the results
 #   flaws           every injected flaw is caught, and the same schedules without it pass
-#                   (topk_unstable_tie is a unit test, so it has no control run)
+#                   (scripts/check-flaws.sh: both passes always run; topk_unstable_tie is a unit
+#                   test and has no control run, see run-flaws.sh)
 #   space-freeze    the frozen schedule spaces still hash to what was frozen
 #
 # --list prints the stage names, --dry-run prints each command instead of running it, --only and
@@ -99,12 +100,12 @@ default_command() { # <stage>
     hygiene) echo "bash scripts/check-hygiene.sh" ;;
     layering) echo "bash scripts/check-layering.sh" ;;
     script-tests)
-      echo "for t in hygiene layering objects readme_commands version preflight; do bash tests/scripts/\${t}_test.sh || exit 1; done"
+      echo "for t in hygiene layering objects readme_commands version preflight check_flaws; do bash tests/scripts/\${t}_test.sh || exit 1; done"
       ;;
     lint)
       echo "git ls-files -z -- '*.h' '*.cc' ':!include/kf/abi.h' ':!generated' | xargs -0 -r uv run --locked clang-format --dry-run --Werror && uv run --locked ruff check . && uv run --locked ruff format --check ."
       ;;
-    version) echo "bash scripts/check-version.sh${tag:+ --tag $tag}" ;;
+    version) echo "bash scripts/check-version.sh${tag:+ --tag $(printf '%q' "$tag")}" ;;
     dev) echo "cmake --preset dev && cmake --build --preset dev && ctest --preset dev" ;;
     asan)
       echo "cmake --preset asan && cmake --build --preset asan && ASAN_OPTIONS=$asan_options UBSAN_OPTIONS=print_stacktrace=1 ctest --preset asan --exclude-regex '_script\$'"
@@ -119,9 +120,7 @@ default_command() { # <stage>
       echo "KF_BENCH_BIN=\$PWD/build/dev/src/kf-bench uv run --locked pytest -q -m 'not live'"
       ;;
     readme-numbers) echo "bash scripts/check-readme-numbers.sh" ;;
-    flaws)
-      echo "cmake --preset release && cmake --build --preset release --target kf-bench && cmake --preset tsan && cmake --build --preset tsan --target kf-bench && export KF_BENCH_BIN=\$PWD/build/release/src/kf-bench && bash scripts/run-flaws.sh --tsan-bench build/tsan/src/kf-bench && bash scripts/run-flaws.sh --control gemm_drop_k_tail gemm_edge_tile_skip pack_b_stride_slip partition_overlap gelu_wrong_constant softmax_no_rescale causal_off_by_one moe_drop_overflow_tokens"
-      ;;
+    flaws) echo "bash scripts/check-flaws.sh" ;;
     space-freeze) echo "uv run --locked pytest -q tests/py/test_frozen_spaces.py" ;;
   esac
 }

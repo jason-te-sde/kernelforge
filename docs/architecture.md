@@ -19,7 +19,7 @@ flowchart TD
     subgraph L ["Machine lock: one compile or timing at a time"]
         G["Generate one C++ translation unit"] --> C["Compile to a shared library<br/>(cached by content hash)"]
         C --> B["kf-bench loads it and validates it:<br/>the target shape and three irregular small shapes"]
-        B -- "fails" --> X["recorded as incorrect,<br/>with the largest error"]
+        B -- "fails" --> X["recorded as incorrect<br/>(with the largest error);<br/>a failed compile or a crash is<br/>recorded as compile_error or crash"]
         B -- "passes: ValidatedKernel" --> T["Timing: quiet gate, warm-up, repeats"]
     end
 
@@ -97,8 +97,13 @@ does not match.
 These are written down in the ADRs and rejected by code, since a rule that only a document states
 can be broken silently.
 
-- **No timing without validation.** The timing interface accepts only a `ValidatedKernel`, a type
-  that only the validation function constructs, on both the C++ and the Python side.
+- **No timing without validation.** On the C++ side, `time_kernel` accepts only a `ValidatedKernel`
+  (`src/runtime/validation_run.h`), a type that only `validate_kernel` constructs. Python has no
+  such type: it never times anything itself. The evaluator runs `kf-bench --mode validate-time`
+  (`python/kernelforge/evaluator/bench.py`), which validates the kernel on the target shape and
+  the irregular small shapes and times it in the same process only if every check passed, so the
+  only route from Python to a timing goes through validation. Python's own type, `ValidatedSchedule`,
+  guards something else: it is the only input the generator accepts.
 - **The generator takes only validated schedules.** A model's explanation text never reaches the
   source.
 - **Generated kernels create no threads.** After compiling, the library's undefined symbols are
