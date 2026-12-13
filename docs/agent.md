@@ -213,10 +213,9 @@ counts as not helping.
 
 19 GEMM measurement records were taken after the measurement window closed, on a quiet load, with
 `window_id` null (`results/measurements/gemm-2048x2048x2048-none.jsonl`, `measured_at`
-2026-12-12T17:12:12Z to 17:39:56Z). By the evaluator's design a quiet load measures outside a window (a window only lets a blocked
-load wait), and all 19
-are `quiet=true`, so they stand as measured. `kf analyze` counts them per run
-(`null_window_trials`); they are in three runs:
+2026-12-12T17:12:12Z to 17:39:56Z). By the evaluator's design a quiet load measures outside a
+window (a window only lets a blocked load wait), and all 19 are `quiet=true`, so they stand as
+measured. `kf analyze` counts them per run (`null_window_trials`); they are in three runs:
 
 | Run | Trial indices (0-based) | Records |
 | --- | --- | --- |
