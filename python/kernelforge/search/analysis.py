@@ -10,11 +10,14 @@ from __future__ import annotations
 import json
 import math
 import statistics
+from collections import Counter
 from collections.abc import Callable, Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from kernelforge.evaluator.store import REMEASURE_FACTOR, MeasurementStore
+from kernelforge.agent.spend import read_lines
+from kernelforge.evaluator.store import REMEASURE_FACTOR, MeasurementRecord, MeasurementStore
 from kernelforge.model.cost import Coeffs, predict, refit
 from kernelforge.model.hardware import Hardware, MicroEfficiency
 from kernelforge.model.rank import spearman, topk_overlap
@@ -74,6 +77,21 @@ def effective_ns(store: MeasurementStore, pid: str, schedule_hash: str) -> int |
         and rec.median_ns is not None
     ]
     return min(times) if times else None
+
+
+def effective_record(
+    store: MeasurementStore, pid: str, schedule_hash: str
+) -> MeasurementRecord | None:
+    """The record `effective_ns` takes its value from: the fastest effective quiet `ok` one."""
+    found = [
+        rec
+        for rec in store.effective_records(pid)
+        if rec.key.schedule_hash == schedule_hash
+        and rec.status == "ok"
+        and rec.quiet is True
+        and rec.median_ns is not None
+    ]
+    return min(found, key=lambda rec: rec.median_ns or 0) if found else None
 
 
 def best_known(store: MeasurementStore, pid: str, logs: Sequence[RunLog]) -> tuple[str, int]:
@@ -210,6 +228,11 @@ def run_summary(
         and (v := trial_value(store, pid, trial.schedule_hash, best_ns)) is not None
         and v[1]
     )
+    null_window = 0
+    for trial in log.trials:
+        if trial.status == "ok" and trial.schedule_hash is not None:
+            rec = effective_record(store, pid, trial.schedule_hash)
+            null_window += rec is not None and rec.window_id is None
     meas = [r[1] for r in rows]
     frozen = [predict(r[0], hw, eff, Coeffs(), expert_counts).seconds for r in rows]
     fitted_coeffs = refit([(r[0], r[1]) for r in rows], hw, eff, expert_counts)
@@ -230,6 +253,8 @@ def run_summary(
         "curve": curve(log, store, best_ns),
         "measured_trials": len(rows),
         "noisy_beyond_2x_trials": noisy_points,
+        "null_window_trials": null_window,
+        "wasted": dict(sorted(Counter(t.status for t in log.trials if t.status != "ok").items())),
         "spearman_frozen": _clean(spearman(frozen, meas)),
         "spearman_refit": _clean(spearman(fitted, meas)),
         "top10_overlap_frozen": topk_overlap(frozen, meas, TOP_K),
@@ -244,6 +269,79 @@ def load_logs(root: Path | str, pid: str) -> list[RunLog]:
     directory = Path(root) / "results" / "search" / pid
     logs = [read_log(p) for p in sorted(directory.glob("*.jsonl"))]
     return [log for log in logs if log.header.get("experiment") is not False]
+
+
+def _header_start(logs: Sequence[RunLog], run_id: str) -> str | None:
+    return next(
+        (log.header.get("started_at") for log in logs if log.header["run_id"] == run_id), None
+    )
+
+
+def _seconds(start: str, end: str) -> int:
+    def parse(text: str) -> datetime:
+        return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+    return int((parse(end) - parse(start)).total_seconds())
+
+
+def _agent_run_cost(
+    run_id: str, charges: Sequence[dict[str, Any]], started_at: str | None
+) -> dict[str, Any]:
+    """Spend and wall time of an agent run from the spend ledger.
+
+    `spend_usd` is the cost of the run's proposal calls and `reask_usd` that of its re-asks.
+    `wall_s_charges` is the time from the run's first charge to its last, pauses included;
+    `wall_s_log` runs from the log header's `started_at` to the last charge.
+    """
+    mine = [c for c in charges if c["run_id"] == run_id]
+    out: dict[str, Any] = {
+        "spend_usd": sum(c["cost_usd"] for c in mine if c["purpose"] == "proposal"),
+        "reask_usd": sum(c["cost_usd"] for c in mine if c["purpose"] == "reask"),
+        "calls": len(mine),
+    }
+    if mine:
+        times = sorted(c["charged_at"] for c in mine)
+        out["wall_s_charges"] = _seconds(times[0], times[-1])
+        if started_at is not None:
+            out["wall_s_log"] = _seconds(started_at, times[-1])
+    return out
+
+
+def _quartiles(values: list[int]) -> tuple[float, float, float]:
+    if len(values) == 1:
+        return values[0], values[0], values[0]
+    q1, q2, q3 = statistics.quantiles(values, n=4, method="inclusive")
+    return q1, q2, q3
+
+
+def _agent_group(members: list[dict[str, Any]]) -> dict[str, Any]:
+    """What an agent model's runs have in common: the median and quartile curve across its runs
+    (None at a trial where some run has no usable time yet), the median tiers, wasted trials by
+    status, spend and wall time."""
+    bands: list[tuple[float, float, float] | None] = []
+    for point in zip(*(r["curve"] for r in members), strict=False):
+        bands.append(None if any(v is None for v in point) else _quartiles(list(point)))
+    tiers_median = {}
+    for tier in (str(t) for t in TIERS):
+        values = [r["tiers"][tier] for r in members]
+        tiers_median[tier] = None if any(v is None for v in values) else statistics.median(values)
+    wasted: Counter[str] = Counter()
+    for r in members:
+        wasted.update(r["wasted"])
+    group = {
+        "curve_q1": [b and b[0] for b in bands],
+        "curve_median": [b and b[1] for b in bands],
+        "curve_q3": [b and b[2] for b in bands],
+        "tiers_median": tiers_median,
+        "wasted": dict(sorted(wasted.items())),
+        "spend_usd": sum(r.get("spend_usd", 0.0) for r in members),
+        "reask_usd": sum(r.get("reask_usd", 0.0) for r in members),
+        "calls": sum(r.get("calls", 0) for r in members),
+    }
+    walls = [r["wall_s_charges"] for r in members if "wall_s_charges" in r]
+    if walls:
+        group["wall_s_charges"] = sum(walls)
+    return group
 
 
 def summarize(
@@ -262,33 +360,45 @@ def summarize(
         raise ValueError(f"{pid}: no search logs under results/search/{pid}")
     for log in logs:
         check_space(log, store)
+    excluded = {
+        log.header["run_id"]: "discarded" if log.header.get("discarded") else "incomplete"
+        for log in logs
+        if log.header.get("discarded") or log.header.get("incomplete")
+    }
+    logs = [log for log in logs if log.header["run_id"] not in excluded]  # ruling P21
     best_hash, best_ns = best_known(store, pid, logs)
     runs = {
         log.header["run_id"]: run_summary(log, store, hw, eff, best_ns, expert_counts)
         for log in logs
     }
+    charges = read_lines(store.root / "results" / "agent" / "spend.jsonl")
+    for run_id, run in runs.items():
+        if run["method"] == "agent":
+            run.update(_agent_run_cost(run_id, charges, _header_start(logs, run_id)))
 
     # Runs are grouped by (method, kind): a run of another kind than the problem's default (the
     # unfused attention baseline) is its own baseline entry and never enters a fused method's
-    # list or the verdict (ruling P41).
+    # list or the verdict (ruling P41). Agent runs are grouped per model as `agent:<model>`.
     def group_of(members: list[dict[str, Any]]) -> dict[str, Any]:
-        return {
+        group: dict[str, Any] = {
             "runs": len(members),
             "ttw": [r["ttw"] for r in members],
             "median_ttw": statistics.median(r["ttw"] for r in members),
         }
+        if members[0]["method"] == "agent":
+            group.update(_agent_group(members))
+        return group
+
+    def label_of(run: dict[str, Any]) -> str:
+        name = f"agent:{run['model']}" if run["method"] == "agent" else run["method"]
+        return f"{name}:{run['kind']}" if "kind" in run else name
 
     by_method: dict[str, dict[str, Any]] = {}
     baselines: dict[str, dict[str, Any]] = {}
     unfixed = [r for r in runs.values() if not r["fixed"]]
-    for method in sorted({r["method"] for r in unfixed if "kind" not in r}):
-        by_method[method] = group_of(
-            [r for r in unfixed if r["method"] == method and "kind" not in r]
-        )
-    for label in sorted({f"{r['method']}:{r['kind']}" for r in unfixed if "kind" in r}):
-        baselines[label] = group_of(
-            [r for r in unfixed if "kind" in r and f"{r['method']}:{r['kind']}" == label]
-        )
+    for label in sorted({label_of(r) for r in unfixed}):
+        members = [r for r in unfixed if label_of(r) == label]
+        (baselines if "kind" in members[0] else by_method)[label] = group_of(members)
     unresolved = len(store.remeasure_queue(pid, best_ns))
     summary: dict[str, Any] = {
         "problem_id": pid,
@@ -299,18 +409,25 @@ def summarize(
         "runs": runs,
         "by_method": by_method,
     }
+    if excluded:
+        summary["excluded_runs"] = excluded
     if baselines:
         summary["baselines"] = baselines
-    if all(m in by_method for m in ("agent", "random", "cost")):
-        verdict = agent_helped(
-            by_method["agent"]["ttw"], by_method["random"]["ttw"], by_method["cost"]["ttw"]
-        )
+    models = sorted(label[len("agent:") :] for label in by_method if label.startswith("agent:"))
+    if models and all(m in by_method for m in ("random", "cost")):
         # A verdict on an incomplete summary may change once the noisy records are measured again.
-        summary["verdict"] = {
-            "helped": verdict.helped,
-            "reasons": verdict.reasons,
-            "provisional": unresolved != 0,
-        }
+        summary["verdicts"] = {}
+        for model in models:
+            verdict = agent_helped(
+                by_method[f"agent:{model}"]["ttw"],
+                by_method["random"]["ttw"],
+                by_method["cost"]["ttw"],
+            )
+            summary["verdicts"][model] = {
+                "helped": verdict.helped,
+                "reasons": verdict.reasons,
+                "provisional": unresolved != 0,
+            }
     return summary
 
 

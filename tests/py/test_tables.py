@@ -50,7 +50,7 @@ def summary(complete=True, with_agent=True):
         "runs": runs,
     }
     if with_agent:
-        data["verdict"] = {"helped": True, "reasons": ["median(agent) < median(random)"]}
+        data["verdicts"] = {"m": {"helped": True, "reasons": ["median(agent) < median(random)"]}}
     return data
 
 
@@ -88,10 +88,19 @@ def test_rank_table_carries_the_recorded_notes():
 
 
 def test_verdict_is_provisional_while_the_summary_is_incomplete():
-    assert "Verdict: the agent helped" in tables.verdict_section(summary())
+    assert "Verdict for m: the agent helped" in tables.verdict_section(summary())
     text = tables.verdict_section(summary(complete=False))
-    assert "Verdict (provisional)" in text
+    assert "Verdict for m (provisional)" in text
     assert "settles the best-known value" in text
+
+
+def test_verdict_section_gives_one_verdict_per_model():
+    data = summary()
+    data["runs"]["agent-gemm-n-r1"] = run("agent", None, 90, model="n")
+    data["verdicts"]["n"] = {"helped": False, "reasons": ["fail: median(agent)=90"]}
+    text = tables.verdict_section(data)
+    assert "Verdict for m: the agent helped" in text
+    assert "Verdict for n: the agent did not help" in text
 
 
 def test_verdict_section_without_agent_runs():

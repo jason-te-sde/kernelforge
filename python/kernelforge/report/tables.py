@@ -210,17 +210,21 @@ def verdict_section(summary: Mapping[str, Any], spend: Mapping[str, float] | Non
     text = markdown(
         ["run", "model", "trials to within 5%", "best after 100 (ms)", "model spend to date"], rows
     )
-    verdict = summary.get("verdict")
-    if verdict is None:
+    verdicts = summary.get("verdicts")
+    if not verdicts:
         return text + "\nNo verdict: random or cost-model runs are missing.\n"
-    provisional = not summary["complete"] or verdict.get("provisional", False)
-    answer = "helped" if verdict["helped"] else "did not help"
-    text += f"\nVerdict{' (provisional)' if provisional else ''}: the agent {answer}.\n"
-    text += "".join(f"- {reason}\n" for reason in verdict["reasons"])
+    provisional = not summary["complete"] or any(v.get("provisional") for v in verdicts.values())
+    for model in sorted(verdicts):
+        verdict = verdicts[model]
+        answer = "helped" if verdict["helped"] else "did not help"
+        text += (
+            f"\nVerdict for {model}{' (provisional)' if provisional else ''}: the agent {answer}.\n"
+        )
+        text += "".join(f"- {reason}\n" for reason in verdict["reasons"])
     if provisional:
         text += (
             "\nThe summary is incomplete: noisy records within 2x of the best known time are "
-            "not measured again, so this verdict may change.\n"
+            "not measured again, so these verdicts may change.\n"
         )
     text += (
         "\nThe best-known kernel's own spread can be wider than the 5% line the trials are "
