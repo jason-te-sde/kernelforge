@@ -1,6 +1,7 @@
 #ifndef KF_RUNTIME_LOADER_H
 #define KF_RUNTIME_LOADER_H
 
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 
@@ -33,7 +34,9 @@ class LoadedKernel {
 
   // The largest number of tasks the kernel has asked the pool to run in one parallel_for so far:
   // the kernel's thread count, which the ABI does not otherwise report.
-  int64_t observed_tasks() const { return observed_tasks_; }
+  int64_t observed_tasks() const {
+    return std::atomic_ref<int64_t>(observed_tasks_).load(std::memory_order_relaxed);
+  }
 
  private:
   LoadedKernel() = default;

@@ -637,6 +637,9 @@ def _e2e_command(args: argparse.Namespace) -> int:
     except PausedOutsideWindow as error:
         print(f"kf e2e: paused: {error}", file=sys.stderr)
         return 1
+    except (e2e.StaleBuildError, ValueError) as error:
+        print(f"kf e2e: {error}", file=sys.stderr)
+        return 1
     finally:
         sampler.stop()
     print(json.dumps({"wrote": _shown(written)}))

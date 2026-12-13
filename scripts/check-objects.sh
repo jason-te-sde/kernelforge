@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/check-objects.sh <binary-or-library>...
+# scripts/check-objects.sh [--no-threads] <binary-or-library>...
 #
 # The compiled half of the "no BLAS, no vendor library" rule: kernelforge's kernels are what is
 # measured, so no binary may link Accelerate, vecLib, OpenBLAS, MKL, oneDNN, XNNPACK or PyTorch.
@@ -7,14 +7,23 @@
 # a match. Static archives and libraries with no dynamic section are checked by their file name
 # only, which is why the harness binaries and generated libraries are the usual arguments.
 #
+# With --no-threads it also fails on a file with an undefined reference to pthread_create (`nm -u`):
+# a generated kernel library never creates threads; the pool it is handed does.
+#
 # The script fails closed. Exit status: 0 clean, 1 a violation or a failure of the listing tool, 2
 # nothing to check (no argument, or an argument that is not a file), which would otherwise pass
 # vacuously.
 set -uo pipefail
 export LC_ALL=C
 
+no_threads=0
+if [ "${1:-}" = "--no-threads" ]; then
+  no_threads=1
+  shift
+fi
+
 if [ "$#" -eq 0 ]; then
-  echo "usage: check-objects.sh <binary-or-library>..." >&2
+  echo "usage: check-objects.sh [--no-threads] <binary-or-library>..." >&2
   exit 2
 fi
 
@@ -53,10 +62,21 @@ for file in "$@"; do
     printf '%s\n' "$hits" | sed "s|^|$file: |" | head -n 5
     violations=$((violations + 1))
   fi
+  if [ "$no_threads" -eq 1 ]; then
+    undefined="$(nm -u "$file" 2>"$errfile")" || {
+      echo "check-objects: nm -u failed on $file" >&2
+      cat "$errfile" >&2
+      exit 1
+    }
+    if grep -Eq '(^|[[:space:]])_?pthread_create($|@|[[:space:]])' <<<"$undefined"; then
+      echo "$file: undefined reference to pthread_create"
+      violations=$((violations + 1))
+    fi
+  fi
 done
 
 if [ "$violations" -ne 0 ]; then
-  echo "check-objects: $violations file(s) link a forbidden library" >&2
+  echo "check-objects: $violations file(s) break the rules (forbidden library or thread creation)" >&2
   exit 1
 fi
 echo "check-objects: ok ($count files)"

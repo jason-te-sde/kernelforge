@@ -48,6 +48,15 @@ printf 'int main() { return 0; }\n' >"$work/plain.cc"
 expect_status "a binary with no forbidden library passes" 0 "$work/plain"
 expect_status "a binary linking an openblas library fails" 1 "$work/linked"
 expect_status "one bad file among good ones fails" 1 "$work/plain" "$work/linked"
+# A kernel library must not create threads: --no-threads also fails on pthread_create.
+printf '#include <pthread.h>\nstatic void* f(void*) { return nullptr; }\nint spawn() { pthread_t t; return pthread_create(&t, nullptr, f, nullptr); }\n' >"$work/spawn.cc"
+printf 'int quiet_kernel() { return 0; }\n' >"$work/quiet.cc"
+"$cxx" -shared -fPIC -o "$work/spawn.$shared_ext" "$work/spawn.cc" || exit 1
+"$cxx" -shared -fPIC -o "$work/quiet.$shared_ext" "$work/quiet.cc" || exit 1
+expect_status "a library that creates threads passes without --no-threads" 0 "$work/spawn.$shared_ext"
+expect_status "a library that creates threads fails with --no-threads" 1 --no-threads "$work/spawn.$shared_ext"
+expect_status "a library that creates none passes with --no-threads" 0 --no-threads "$work/quiet.$shared_ext"
+expect_status "--no-threads alone is not checked" 2 --no-threads
 expect_status "no argument is not checked" 2
 expect_status "a missing file is not checked" 2 "$work/does-not-exist"
 

@@ -3,6 +3,7 @@
 #include <dlfcn.h>
 
 #include <algorithm>
+#include <atomic>
 #include <string>
 #include <utility>
 
@@ -17,7 +18,14 @@ thread_local int64_t* g_task_sink = nullptr;
 int pool_workers(const kf_pool* pool) { return ThreadPool::api()->workers(pool); }
 
 void pool_parallel_for(kf_pool* pool, int64_t num_tasks, kf_task_fn fn, void* ctx) {
-  if (g_task_sink != nullptr) *g_task_sink = std::max(*g_task_sink, num_tasks);
+  if (g_task_sink != nullptr) {
+    // Two threads may run the same loaded kernel at once, and both record into it.
+    std::atomic_ref<int64_t> sink(*g_task_sink);
+    int64_t seen = sink.load(std::memory_order_relaxed);
+    while (seen < num_tasks &&
+           !sink.compare_exchange_weak(seen, num_tasks, std::memory_order_relaxed)) {
+    }
+  }
   ThreadPool::api()->parallel_for(pool, num_tasks, fn, ctx);
 }
 

@@ -277,8 +277,12 @@ jobs:
             -DPython3_EXECUTABLE="$PWD/.venv/bin/python"
           cmake --build build/torch-ext
 
-      - name: Check the libraries for vendor libraries
-        run: bash scripts/check-objects.sh python/kernelforge/*.so
+      # The kernel libraries create no threads (the pool they are handed does); the module links
+      # the runtime and its pool, so only the vendor-library check applies to it.
+      - name: Check the libraries for vendor libraries and threads
+        run: |
+          bash scripts/check-objects.sh --no-threads python/kernelforge/kf_gen_*.so
+          bash scripts/check-objects.sh python/kernelforge/_native*.so
 
       - name: Custom ops and block tests
         run: uv run --locked pytest -q tests/py/test_torch_ops.py

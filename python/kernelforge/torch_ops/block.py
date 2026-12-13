@@ -21,6 +21,7 @@ import torch.nn.functional as F
 from torch import nn
 
 from kernelforge.baseline import torch_moe
+from kernelforge.torch_ops import limits
 
 
 class TransformerBlock(nn.Module):
@@ -40,8 +41,16 @@ class TransformerBlock(nn.Module):
         super().__init__()
         if d_model % heads != 0:
             raise ValueError(f"d_model {d_model} is not divisible by heads {heads}")
-        if moe and not 1 <= top_k <= experts:
-            raise ValueError(f"top_k must be in [1, {experts}], got {top_k}")
+        if moe:
+            if experts > limits.MOE_MAX_EXPERTS:
+                raise ValueError(f"experts must be at most {limits.MOE_MAX_EXPERTS}, got {experts}")
+            if not 1 <= top_k <= min(experts, limits.MOE_MAX_TOP_K):
+                raise ValueError(
+                    f"top_k must be in [1, {min(experts, limits.MOE_MAX_TOP_K)}] for {experts} "
+                    f"experts, got {top_k}"
+                )
+        if use_kernelforge:
+            from kernelforge.torch_ops import ops  # noqa: F401  (registers kernelforge::*)
         self.d_model, self.heads, self.moe = d_model, heads, moe
         self.top_k, self.causal, self.use_kernelforge = top_k, causal, use_kernelforge
         generator = torch.Generator().manual_seed(seed)

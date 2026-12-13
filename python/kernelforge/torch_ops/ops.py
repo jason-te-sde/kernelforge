@@ -15,6 +15,7 @@ from __future__ import annotations
 import torch
 
 from kernelforge import _native
+from kernelforge.torch_ops import limits
 
 _threads = 8
 
@@ -22,8 +23,8 @@ _threads = 8
 def set_threads(threads: int) -> None:
     """The workers the kernels run on (each schedule fixes its own task count)."""
     global _threads
-    if threads < 1:
-        raise ValueError(f"threads must be at least 1, got {threads}")
+    if not 1 <= threads <= limits.MAX_THREADS:
+        raise ValueError(f"threads must be between 1 and {limits.MAX_THREADS}, got {threads}")
     _threads = threads
 
 
@@ -32,6 +33,8 @@ def get_threads() -> int:
 
 
 def _array(tensor: torch.Tensor):
+    if tensor.dtype != torch.float32:
+        raise ValueError(f"every tensor must be float32, got {tensor.dtype}")
     return tensor.detach().numpy()
 
 
