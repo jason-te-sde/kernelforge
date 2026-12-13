@@ -17,6 +17,7 @@
 #   pytest          the Python tests, without the ones marked live
 #   readme-numbers  every number in the README sits in a span and matches the results
 #   flaws           every injected flaw is caught, and the same schedules without it pass
+#                   (topk_unstable_tie is a unit test, so it has no control run)
 #   space-freeze    the frozen schedule spaces still hash to what was frozen
 #
 # --list prints the stage names, --dry-run prints each command instead of running it, --only and
@@ -119,7 +120,7 @@ default_command() { # <stage>
       ;;
     readme-numbers) echo "bash scripts/check-readme-numbers.sh" ;;
     flaws)
-      echo "cmake --preset release && cmake --build --preset release --target kf-bench && cmake --preset tsan && cmake --build --preset tsan --target kf-bench && export KF_BENCH_BIN=\$PWD/build/release/src/kf-bench && bash scripts/run-flaws.sh --tsan-bench build/tsan/src/kf-bench && bash scripts/run-flaws.sh --control"
+      echo "cmake --preset release && cmake --build --preset release --target kf-bench && cmake --preset tsan && cmake --build --preset tsan --target kf-bench && export KF_BENCH_BIN=\$PWD/build/release/src/kf-bench && bash scripts/run-flaws.sh --tsan-bench build/tsan/src/kf-bench && bash scripts/run-flaws.sh --control gemm_drop_k_tail gemm_edge_tile_skip pack_b_stride_slip partition_overlap gelu_wrong_constant softmax_no_rescale causal_off_by_one moe_drop_overflow_tokens"
       ;;
     space-freeze) echo "uv run --locked pytest -q tests/py/test_frozen_spaces.py" ;;
   esac

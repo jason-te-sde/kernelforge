@@ -33,6 +33,12 @@ expect "--dry-run prints the command of a stage" 0 $?
 printf '%s\n' "$out" | grep -q 'ctest --preset tsan'
 expect "--dry-run prints the tsan ctest command" 0 $?
 
+flaws_line="$(printf '%s\n' "$out" | grep '^flaws:')"
+printf '%s\n' "$flaws_line" | grep -q -- '--control gemm_drop_k_tail'
+expect "the control run names the flaws that have a schedule set" 0 $?
+printf '%s\n' "$flaws_line" | grep -q -- '--control.*topk_unstable_tie'
+expect "topk_unstable_tie has no control run" 1 $?
+
 "$script" --only nonsense >/dev/null 2>&1
 expect "an unknown stage is a usage error" 2 $?
 "$script" --only >/dev/null 2>&1
