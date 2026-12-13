@@ -25,6 +25,10 @@ endif()
 
 add_subdirectory(src)
 
+if(KF_BUILD_TORCH_EXT)
+  add_subdirectory(python/native)
+endif()
+
 if(KF_BUILD_TESTS)
   add_subdirectory(tests)
 endif()

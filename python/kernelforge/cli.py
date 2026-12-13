@@ -149,6 +149,13 @@ def build_parser() -> argparse.ArgumentParser:
     baseline.add_argument("--threads", type=int, action="append", default=None)
     baseline.add_argument("--out", type=Path, default=None, help="default results/baseline")
 
+    e2e = commands.add_parser(
+        "e2e", help="time a Transformer block with the kernelforge ops and with PyTorch"
+    )
+    e2e.add_argument("--threads", type=int, default=8)
+    e2e.add_argument("--repeats", type=int, default=30)
+    e2e.add_argument("--out", type=Path, default=None, help="default results/e2e/block.json")
+
     report = commands.add_parser("report", help="render tables and figures from committed results")
     report.add_argument("--out", type=Path, required=True, help="directory to write into")
 
@@ -229,6 +236,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _headline_command(args)
     elif args.command == "baseline":
         return _baseline_command(args)
+    elif args.command == "e2e":
+        return _e2e_command(args)
     elif args.command == "report":
         return _report_command(args)
     elif args.command == "reproduce":
@@ -605,6 +614,32 @@ def _baseline_command(args: argparse.Namespace) -> int:
     finally:
         sampler.stop()
     print(json.dumps({"wrote": [_shown(p) for p in written]}))
+    return 0
+
+
+def _e2e_command(args: argparse.Namespace) -> int:
+    from kernelforge.evaluator.evaluator import PausedOutsideWindow
+    from kernelforge.evaluator.store import MeasurementStore
+
+    try:
+        from kernelforge.torch_ops import e2e
+    except ImportError as error:
+        print(
+            f"kf e2e: the native module is not built ({error}); see docs/torch-ops.md",
+            file=sys.stderr,
+        )
+        return 1
+    root = paths.repo_root()
+    out = args.out if args.out is not None else root / e2e.RESULT
+    evaluator, sampler = _make_evaluator(MeasurementStore(root), quiet_gate=True)
+    try:
+        written = e2e.run_e2e(out, evaluator=evaluator, threads=args.threads, repeats=args.repeats)
+    except PausedOutsideWindow as error:
+        print(f"kf e2e: paused: {error}", file=sys.stderr)
+        return 1
+    finally:
+        sampler.stop()
+    print(json.dumps({"wrote": _shown(written)}))
     return 0
 
 

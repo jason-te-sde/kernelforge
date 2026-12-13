@@ -235,6 +235,54 @@ jobs:
       - name: Random and cost search, agent replay
         run: uv run --locked pytest -q tests/py/test_search_smoke.py
 
+  # The PyTorch extension (KF_BUILD_TORCH_EXT): kernelforge._native over the kernels exported to
+  # generated/, the custom ops, and the Transformer block, checked against PyTorch. The default
+  # build-test jobs above do not configure the option and are unchanged. A missing extension fails
+  # the tests here instead of skipping them.
+  torch-ext:
+    name: torch-ext (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04-arm]
+    env:
+      KF_REQUIRE_NATIVE: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++-14
+          echo "CXX=g++-14" >> "$GITHUB_ENV"
+
+      - name: Install the toolchain (macOS)
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: brew install ninja
+
+      - name: Install the Python tools
+        run: uv sync --locked
+
+      - name: Build the extension
+        run: |
+          cmake -S . -B build/torch-ext -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DKF_BUILD_TESTS=OFF -DKF_BUILD_TORCH_EXT=ON \
+            -DPython3_EXECUTABLE="$PWD/.venv/bin/python"
+          cmake --build build/torch-ext
+
+      - name: Check the libraries for vendor libraries
+        run: bash scripts/check-objects.sh python/kernelforge/*.so
+
+      - name: Custom ops and block tests
+        run: uv run --locked pytest -q tests/py/test_torch_ops.py
+
   # The injected-flaw matrix: each deliberate flaw is compiled into the sampled schedules of its
   # kind and the validation must reject it (scripts/run-flaws.sh, docs/validation.md). The same
   # schedules built without the flaw must pass, so that the validation also raises no false
