@@ -336,7 +336,7 @@ def test_threads_outside_the_documented_range_are_rejected(native, ops):
     native.gemm(a.numpy(), b.numpy(), bias.numpy(), "bias", native.MAX_THREADS)
 
 
-def test_distinct_thread_counts_do_not_pile_up_worker_pools():
+def test_distinct_thread_counts_do_not_pile_up_worker_pools(native):
     code = textwrap.dedent(
         """
         import numpy as np
@@ -631,7 +631,7 @@ def test_the_record_lists_only_the_kernels_each_block_ran(ops, native, tmp_path)
             assert kernel["file"] == f"kf_gen_{kernel['problem_id']}.so"
 
 
-def test_the_two_variants_are_timed_alternately():
+def test_the_two_variants_are_timed_alternately(native):
     from kernelforge.torch_ops import e2e
 
     calls = []
