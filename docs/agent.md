@@ -152,7 +152,9 @@ its active time is 9,364 s (58,990 less the 49,626 s gap).
 ## Results
 
 Best known value over every run of every method on this problem: 36.118 ms (qwen3.8-max run 3,
-trial index 61; schedule hash `e0ac2b47be16...`). Because it is taken over all methods, the agent
+trial index 61; schedule hash `e0ac2b47be16...`). It is a single quiet measurement inside a window
+(`window_id` `993415cad223`, 2026-12-13T11:06:04Z) and has not been repeated; the headline re-measure
+(a later task) repeats it. Because it is taken over all methods, the agent
 runs moved it from 55.70 ms, the best of the 20 random and cost-model runs, and with it the ttw
 values of those runs. The 5% line is 37.924 ms. Every random and cost-model run therefore has ttw
 101 (not reached within 100 trials): their best 100-trial values are 55.70 ms and above
@@ -243,8 +245,11 @@ measurement store, the same rules as the analysis):
 - The best-known kernel (qwen r3, trial 61) was measured inside a window.
 
 Those two schedules were measured again inside a measurement window (`window_id` `219cd12f03dc`,
-`measured_at` 2026-12-15T07:00:06Z and 07:00:10Z, `kf eval --force`, clean tree at `b4ddac3`). Both
-repeats are quiet and validated, and as the latest quiet records of their keys they replace the
+`measured_at` 2026-12-15T07:00:06Z and 07:00:10Z, `kf eval --force`, clean tree at `b4ddac3`).
+Docker Desktop, which is not part of this project, was running during that window with one idle
+container. The check before the window was the 30 s quiet-load sample (0.45 other cores busy), which
+counts the Docker VM's CPU; a stricter check that refused to start while Docker was running had
+stopped the two nights before and was dropped. Both repeats are quiet and validated, and as the latest quiet records of their keys they replace the
 first values in `summary.json`:
 
 | Run, trial | First, outside a window (ms) | Repeat, inside a window (ms) |

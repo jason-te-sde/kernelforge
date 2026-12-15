@@ -103,6 +103,11 @@ uv run kf window close
   run has restored PyTorch's previous thread count, so its `at::get_num_threads()` line shows that
   count, not the timed one; the timed count is `torch_intra_op_threads`.
 
+The committed `block.json` was measured in window `219cd12f03dc` (2026-12-15T07:00Z) on a quiet
+load (`other_cpu_cores` 0.27 in its snapshot). Docker Desktop, which is not part of this project, was
+running during it with one idle container; the check before the window was the 30 s quiet-load
+sample, which counts the Docker VM's CPU.
+
 ### Known differences between the variants
 
 These are not removed; read the speed-up with them in mind.
