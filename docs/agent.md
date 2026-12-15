@@ -170,7 +170,7 @@ time after 25, 50 and 100 trials (ms):
 | deepseek-v4-pro-0813 r2 | 46 | 130.07 | 37.39 | 36.31 | 14 |
 | deepseek-v4-pro-0813 r3 | 59 | 130.69 | 130.69 | 36.69 | 32 |
 | qwen3.8-max r1 | 101 (> 100) | 55.54 | 54.72 | 53.22 | 49 |
-| qwen3.8-max r2 | 101 (> 100) | 59.72 | 59.72 | 59.72 | 93 |
+| qwen3.8-max r2 | 101 (> 100) | 61.06 | 61.06 | 61.06 | 93 |
 | qwen3.8-max r3 | 21 | 37.19 | 37.19 | 36.12 | 66 |
 
 Wasted trials by category: every non-`ok` trial of the nine runs is a `duplicate` (a schedule the
@@ -215,7 +215,8 @@ counts as not helping.
 `window_id` null (`results/measurements/gemm-2048x2048x2048-none.jsonl`, `measured_at`
 2026-12-12T17:12:12Z to 17:39:56Z). By the evaluator's design a quiet load measures outside a
 window (a window only lets a blocked load wait), and all 19 are `quiet=true`, so they stand as
-measured. `kf analyze` counts them per run (`null_window_trials`); they are in three runs:
+measured unless a later quiet record of the same key replaces them (a key's effective value is its
+latest quiet record). They are in three runs:
 
 | Run | Trial indices (0-based) | Records |
 | --- | --- | --- |
@@ -223,15 +224,15 @@ measured. `kf analyze` counts them per run (`null_window_trials`); they are in t
 | kimi-k3.1-pro r3 | 2, 3, 4, 5, 6, 8, 9, 10, 11, 12 | 10 |
 | qwen3.8-max r2 | 0, 1, 6, 12, 21 | 5 |
 
-Whether any of them sets a figure (effective values from the measurement store, the same rules as the
-analysis):
+Whether any of them set a figure, with the values as first measured (effective values from the
+measurement store, the same rules as the analysis):
 
-- Qwen r2, trial 0 (59.72 ms) is that run's best at 25, 50 and 100 trials and its run best. The run's
+- Qwen r2, trial 0 (59.72 ms) was that run's best at 25, 50 and 100 trials and its run best. The run's
   ttw is 101, so for the verdict it matters only if a repeat measurement were below 37.92 ms; the
   other records of that run are 151 to 190 ms. It also sets Qwen's tier values: r2 is the highest of
   the three Qwen runs at every tier, so a repeat below 55.54, 54.72 or 53.22 ms would change the
   reported Qwen median at 25, 50 or 100 trials.
-- Kimi r3, trial 12 (38.73 ms) is not a ttw-setting trial or a tier best, but it is 2.1% above the 5%
+- Kimi r3, trial 12 (38.73 ms) was not a ttw-setting trial or a tier best, but it is 2.1% above the 5%
   line (37.92 ms): a repeat below the line would move Kimi r3's ttw from 25 to 13 and Kimi's median
   from 14 to 13. No verdict would change.
 - No other outside-window record is the best of its run, the trial that sets its run's ttw, or a
@@ -241,12 +242,21 @@ analysis):
   38.7 to 173.4 ms) are none of these.
 - The best-known kernel (qwen r3, trial 61) was measured inside a window.
 
-Nothing was measured again for this document. Two schedules will be re-measured inside the first
-available measurement window: Qwen r2 trial 0 and Kimi r3 trial 12. Neither is expected to change a
-verdict. Kimi's median would go from 14 to 13 and stay below both medians of 101. Qwen r2 trial 0
-would have to fall from 59.72 ms to below the 37.92 ms line to give that run a ttw (and then Qwen's
-verdict would change), which a quiet repeat of a kernel this far off is very unlikely to do. This
-document and the summary are updated once they are re-measured.
+Those two schedules were measured again inside a measurement window (`window_id` `219cd12f03dc`,
+`measured_at` 2026-12-15T07:00:06Z and 07:00:10Z, `kf eval --force`, clean tree at `b4ddac3`). Both
+repeats are quiet and validated, and as the latest quiet records of their keys they replace the
+first values in `summary.json`:
+
+| Run, trial | First, outside a window (ms) | Repeat, inside a window (ms) |
+| --- | --- | --- |
+| qwen3.8-max r2, 0 | 59.72 | 61.06 |
+| kimi-k3.1-pro r3, 12 | 38.73 | 40.22 |
+
+Neither repeat is below the 37.92 ms line, so no ttw, median or verdict changed. Qwen r2's best at
+25, 50 and 100 trials is now 61.06 ms (the table above); it is still the highest of the three Qwen
+runs at every tier, so the Qwen medians at 25, 50 and 100 trials are unchanged. The other 17
+outside-window records still stand as measured; `null_window_trials` is now 4 (DeepSeek r2), 9
+(Kimi r3) and 4 (Qwen r2).
 
 ## Three real proposals
 

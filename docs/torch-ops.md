@@ -99,7 +99,9 @@ uv run kf window close
 - the kernels that block ran, each with its problem id, schedule hash and file (not every loaded
   library);
 - `torch_version`, the intra-op thread count, `torch_config` (which names the BLAS backend) and
-  `torch_parallel_info` (which names the OpenMP runtime).
+  `torch_parallel_info` (which names the OpenMP runtime). `torch_parallel_info` is read after the
+  run has restored PyTorch's previous thread count, so its `at::get_num_threads()` line shows that
+  count, not the timed one; the timed count is `torch_intra_op_threads`.
 
 ### Known differences between the variants
 

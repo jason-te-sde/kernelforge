@@ -1,0 +1,282 @@
+{
+  "blocks": {
+    "dense": {
+      "kernelforge": {
+        "cv": 0.07832254447681626,
+        "load": {
+          "load1": 1.7197265625,
+          "low_power_mode": false,
+          "memory_pressure": "normal",
+          "on_ac_power": true,
+          "other_cpu_cores": 0.2733723867925513,
+          "swap_growth_bytes": 0,
+          "thermal": "nominal"
+        },
+        "median_ns": 69894396,
+        "min_ns": 67091333,
+        "p25_ns": 69398406,
+        "p75_ns": 70460135,
+        "quiet": true,
+        "repeats": 30,
+        "samples_ns": [
+          69904375,
+          69884417,
+          70968083,
+          69985875,
+          69614625,
+          69466125,
+          70083125,
+          68761417,
+          67885125,
+          67790167,
+          68950500,
+          71445584,
+          67950625,
+          73561541,
+          69932875,
+          67223666,
+          71463333,
+          69634417,
+          71356084,
+          67091333,
+          70223709,
+          94210334,
+          87293209,
+          70247291,
+          69823625,
+          70531083,
+          69994417,
+          69375833,
+          69566000,
+          69841084
+        ]
+      },
+      "kernels": [
+        {
+          "file": "kf_gen_gemm-512x4096x1024-bias_gelu.so",
+          "problem_id": "gemm-512x4096x1024-bias_gelu",
+          "schedule_hash": "75b4199cd26f3fb4a8498f78d45d6ee4394c83ea90d1e1c4926fd5f4a20ae437"
+        },
+        {
+          "file": "kf_gen_attention-h8-l2048-d64-noncausal.so",
+          "problem_id": "attention-h8-l2048-d64-noncausal",
+          "schedule_hash": "220fde5e5ec8257baf7304a38b631159bd8975573760c06b2bcd189bc8a49e73"
+        }
+      ],
+      "max_abs_diff": 7.271766662597656e-06,
+      "native": {
+        "cv": 0.025163625930255836,
+        "load": {
+          "load1": 1.7197265625,
+          "low_power_mode": false,
+          "memory_pressure": "normal",
+          "on_ac_power": true,
+          "other_cpu_cores": 0.2733723867925513,
+          "swap_growth_bytes": 0,
+          "thermal": "nominal"
+        },
+        "median_ns": 33491916,
+        "min_ns": 32881666,
+        "p25_ns": 33275666,
+        "p75_ns": 33840322,
+        "quiet": true,
+        "repeats": 30,
+        "samples_ns": [
+          34105750,
+          32947459,
+          33787417,
+          33206500,
+          33273125,
+          33192792,
+          33366041,
+          33283291,
+          33851583,
+          33512500,
+          34274833,
+          33453042,
+          33966000,
+          33657333,
+          33350709,
+          33228916,
+          33505375,
+          33478458,
+          33737875,
+          33424959,
+          32960334,
+          36809500,
+          36256959,
+          33283292,
+          33806541,
+          34016000,
+          33105708,
+          33951375,
+          33613458,
+          32881666
+        ]
+      },
+      "speedup": 0.4791788457546725
+    },
+    "moe": {
+      "kernelforge": {
+        "cv": 0.03342745095653151,
+        "load": {
+          "load1": 1.90185546875,
+          "low_power_mode": false,
+          "memory_pressure": "normal",
+          "on_ac_power": true,
+          "other_cpu_cores": 0.36413030687134723,
+          "swap_growth_bytes": 0,
+          "thermal": "nominal"
+        },
+        "median_ns": 95817125,
+        "min_ns": 91319250,
+        "p25_ns": 94414104,
+        "p75_ns": 98190239,
+        "quiet": true,
+        "repeats": 30,
+        "samples_ns": [
+          94260042,
+          94551292,
+          91482625,
+          95342125,
+          97080916,
+          96539583,
+          93776792,
+          98502250,
+          93355916,
+          94368375,
+          96456083,
+          91434500,
+          101774833,
+          95135792,
+          95743084,
+          91319250,
+          95337625,
+          96989417,
+          98838583,
+          101996750,
+          102088750,
+          102848625,
+          91344000,
+          98904917,
+          95891166,
+          96410875,
+          94587334,
+          95609958,
+          99793083,
+          97254208
+        ]
+      },
+      "kernels": [
+        {
+          "file": "kf_gen_gemm-512x4096x1024-bias_gelu.so",
+          "problem_id": "gemm-512x4096x1024-bias_gelu",
+          "schedule_hash": "75b4199cd26f3fb4a8498f78d45d6ee4394c83ea90d1e1c4926fd5f4a20ae437"
+        },
+        {
+          "file": "kf_gen_attention-h8-l2048-d64-noncausal.so",
+          "problem_id": "attention-h8-l2048-d64-noncausal",
+          "schedule_hash": "220fde5e5ec8257baf7304a38b631159bd8975573760c06b2bcd189bc8a49e73"
+        },
+        {
+          "file": "kf_gen_moe-t1024-d1024-f2048-e8-k2-none.so",
+          "problem_id": "moe-t1024-d1024-f2048-e8-k2-none",
+          "schedule_hash": "b028218a18d09384e2c6a26d2c2cf9397b45d3af76ab811eb64145807090ee7c"
+        }
+      ],
+      "max_abs_diff": 4.410743713378906e-06,
+      "native": {
+        "cv": 0.020722872450530953,
+        "load": {
+          "load1": 1.90185546875,
+          "low_power_mode": false,
+          "memory_pressure": "normal",
+          "on_ac_power": true,
+          "other_cpu_cores": 0.36413030687134723,
+          "swap_growth_bytes": 0,
+          "thermal": "nominal"
+        },
+        "median_ns": 54314021,
+        "min_ns": 53155875,
+        "p25_ns": 54008583,
+        "p75_ns": 54413260,
+        "quiet": true,
+        "repeats": 30,
+        "samples_ns": [
+          54404917,
+          54348333,
+          53807750,
+          53155875,
+          53656500,
+          54617334,
+          53914875,
+          54093083,
+          56042208,
+          54416042,
+          53947750,
+          54369500,
+          54345667,
+          53873167,
+          54127458,
+          59867167,
+          53971792,
+          54368875,
+          54002875,
+          54288917,
+          54231250,
+          54879916,
+          54025709,
+          54138458,
+          54847458,
+          54469958,
+          54293875,
+          54376292,
+          54334167,
+          54492292
+        ]
+      },
+      "speedup": 0.566850873473818
+    }
+  },
+  "dims": {
+    "d_ff": 2048,
+    "d_model": 512,
+    "experts": 8,
+    "heads": 8,
+    "seq_len": 2048,
+    "top_k": 2
+  },
+  "machine": {
+    "cache_bytes": {
+      "l1d": 131072,
+      "l2": 16777216,
+      "line": 128
+    },
+    "chip": "Apple M2",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "low_power_mode": false,
+    "on_ac_power": true,
+    "os_version": "macOS 27.2.1",
+    "perflevel_cores": {
+      "efficiency": 4,
+      "logical": 8,
+      "performance": 4
+    },
+    "thermal": "nominal"
+  },
+  "protocol": {
+    "clock": "time.perf_counter_ns",
+    "inference_mode": true,
+    "kernelforge": "kernelforge::gemm_bias, gemm_bias_gelu, attention, moe",
+    "native": "torch.addmm, scaled_dot_product_attention, hand-written PyTorch MoE",
+    "order": "interleaved: native, kernelforge, native, ...",
+    "warmup_rounds": 3
+  },
+  "repeats": 30,
+  "threads": 8,
+  "torch_config": "PyTorch built with:\n  - GCC 4.2\n  - C++ Version: 202002\n  - clang 21.0.0\n  - OpenMP 202011\n  - LAPACK is enabled (usually provided by MKL)\n  - NNPACK is enabled\n  - CPU capability usage: DEFAULT\n  - Build settings: BLAS_INFO=accelerate, BUILD_TYPE=Release, COMMIT_SHA=d0f2af8b66b20da4baa50644c0cd3f887a2eae2e, CUDA_FLAGS= -DLIBCUDACXX_ENABLE_SIMPLIFIED_COMPLEX_OPERATIONS -Xfatbin -compress-all  -Wno-deprecated-gpu-targets --expt-extended-lambda -DCUB_WRAPPED_NAMESPACE=at_cuda_detail -DDISABLE_CUSPARSE_DEPRECATED -DCUDA_HAS_FP16=1 -D__CUDA_NO_HALF_OPERATORS__ -D__CUDA_NO_HALF_CONVERSIONS__ -D__CUDA_NO_HALF2_OPERATORS__ -D__CUDA_NO_BFLOAT16_CONVERSIONS__ -DC10_NODEPRECATED, CXX_COMPILER=/usr/bin/c++, CXX_FLAGS= -fvisibility-inlines-hidden -DUSE_PTHREADPOOL -DNDEBUG -DUSE_KINETO -DUSE_PYTORCH_QNNPACK -DAT_BUILD_ARM_VEC256_WITH_SLEEF -DUSE_PYTORCH_METAL_EXPORT -DSYMBOLICATE_MOBILE_DEBUG_HANDLE -DUSE_COREML_DELEGATE -O2 -fPIC -DC10_NODEPRECATED -Wall -Wextra -Werror=return-type -Werror=non-virtual-dtor -Werror=braced-scalar-init -Werror=range-loop-construct -Werror=bool-operation -Wnarrowing -Wno-missing-field-initializers -Wno-unknown-pragmas -Wno-unused-parameter -Wno-strict-overflow -Wno-strict-aliasing -Wvla-extension -Wsuggest-override -Wnewline-eof -Winconsistent-missing-override -Winconsistent-missing-destructor-override -Wno-pass-failed -Wno-error=old-style-cast -Wconstant-conversion -Qunused-arguments -faligned-new -fno-math-errno -fno-trapping-math -Werror=format -fclang-abi-compat=17 -DUSE_MPS -Wno-missing-braces, LAPACK_INFO=accelerate, TORCH_VERSION=2.15.0, USE_CUDA=OFF, USE_CUDNN=OFF, USE_CUSPARSELT=OFF, USE_EIGEN_FOR_BLAS=ON, USE_GFLAGS=OFF, USE_GLOG=OFF, USE_GLOO=ON, USE_HIPSPARSELT=OFF, USE_MKL=OFF, USE_MKLDNN=OFF, USE_MPI=OFF, USE_NCCL=OFF, USE_NNPACK=ON, USE_OPENMP=ON, USE_ROCM=OFF, USE_ROCM_KERNEL_ASSERT=OFF, USE_XCCL=OFF, USE_XPU=OFF, \n",
+  "torch_intra_op_threads": 8,
+  "torch_parallel_info": "ATen/Parallel:\n\tat::get_num_threads() : 4\n\tat::get_num_interop_threads() : 8\nOpenMP 202011\n\tomp_get_max_threads() : 4\nMKLDNN not found\nstd::thread::hardware_concurrency() : 8\nEnvironment variables:\n\tOMP_NUM_THREADS : [not set]\nATen parallel backend: OpenMP\n",
+  "torch_version": "2.15.0",
+  "written_at": "2026-12-15T07:00:33Z"
+}
