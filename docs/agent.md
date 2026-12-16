@@ -337,9 +337,10 @@ DeepSeek run costs about $6). Their prompts, hashes and kinds exist and are froz
 result for them. The model that `select_followup_model` would have chosen from the GEMM ttw values is
 `kimi-k3.1-pro` (median 14 against 48 and 101).
 
-On 2026-12-16 the user added $25 to the budget (cap $67.59, `docs/design/0006-agent.md`), enough for
-three Kimi runs on one problem. Attention was chosen before any attention agent call; its runs and
-their result are reported here once they exist. MoE agent runs stay not run.
+On 2026-12-16 a $25 addition to the budget for three Kimi runs on attention was approved and then
+withdrawn before any call, because the remaining credit, which other projects share, did not cover
+it (`docs/design/0006-agent.md`). No attention or MoE agent run exists; the agent comparison is
+GEMM only.
 
 ## Reproducing the analysis
 

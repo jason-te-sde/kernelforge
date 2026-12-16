@@ -11,7 +11,7 @@ from kernelforge.agent.client import ChatReply
 from kernelforge.agent.pricing import CONSERVATIVE_PER_PROPOSAL, cost_usd
 from kernelforge.jsonl import append_line
 
-CAP_USD = 67.59  # $45 for the GEMM runs, plus $25 added on 2026-12-16 for three attention runs
+CAP_USD = 45.0
 MEASURED_AFTER = 50  # proposals of a model needed before its measured cost replaces the assumption
 SAFETY = 1.1
 

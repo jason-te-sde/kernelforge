@@ -80,11 +80,11 @@ rule above. The attention and MoE agent runs were not run, because the remaining
 the $45 cap) did not cover them. The rule above would have chosen `kimi-k3.1-pro`, whose median
 trials-to-within-5% on the GEMM runs is 14 (deepseek-v4-pro-0813 48, qwen3.8-max 101).
 
-**Budget added (2026-12-16, before any attention agent call).** A second dated record, added in
-place; it changes no rule above. The user added $25 to the agent budget (cap $67.59,
-`docs/design/0006-agent.md`). It covers three runs of one problem. Attention is run, the first of
-the two in the table above, with `kimi-k3.1-pro` as the rule chooses, 3 runs of 100 trials, starting
-by 2026-12-19 or not at all. MoE agent runs stay not run.
+**Budget added, then withdrawn (2026-12-16, before any attention agent call).** A second dated
+record, added in place; it changes no rule above. $25 more was approved for three `kimi-k3.1-pro`
+runs on attention, but the remaining credit, which other projects share, did not cover it, and the
+extra was withdrawn before any call (`docs/design/0006-agent.md`). The attention and MoE agent runs
+are not run; the cap stays at $45.
 
 The commands are `kf search --method random|cost --problem <key> --seed <n> [--fix name=value]`;
 logs go to `results/search/<problem_id>/<run_id>.jsonl`, and run ids are
