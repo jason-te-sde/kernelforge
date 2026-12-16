@@ -40,6 +40,6 @@ configuring the counters needs root.
 
 ## Probe outcome
 
-Not yet filled. After the user runs `sudo build/release/src/tools/kf-counters-probe` and returns
-the JSON, record here whether the counters were available, which event names worked, and the counts
-that came back (or the reason it was not available).
+Not run. On 2026-12-16 the user chose to skip the probe, which needs `sudo` by hand. As the
+Consequences above say, the project reports timing and derived metrics only, and the counter step of
+the report task is skipped.

@@ -8,7 +8,7 @@ The project asks whether an LLM that reads a profile and proposes schedules find
 faster than random search and the cost-model search. The comparison is only worth reading if the
 agent gets the same trial budget as the others, if its cost is bounded, if its transcripts can be
 inspected, and if "helped" is defined before any result exists. The money is a fixed pool of credits,
-capped at $45 in total.
+capped at $45 in total; the cap was raised to $67.59 on 2026-12-16 (amendment below).
 
 ## Decision
 
@@ -25,7 +25,7 @@ capped at $45 in total.
   on CI without a key; it must never produce a result that looks like a measurement of a model.
 - **A spend ledger with a hard cap.** `SpendLedger` is an append-only JSONL file, `results/agent/spend.jsonl`,
   one line per charge. The file is the state, so two processes agree. Before every call the runner
-  checks that the total plus a per-call estimate stays under the $45 cap, and a call after
+  checks that the total plus a per-call estimate stays under the cap (`CAP_USD`), and a call after
   2026-12-21T23:59:59-08:00 is refused. A charge is deduplicated by the provider's response id, so a
   resumed run that re-reads its transcript cannot pay twice, and a live reply whose id is missing or
   already in the ledger is refused. The estimate is a conservative per-model constant until 50
@@ -61,6 +61,17 @@ capped at $45 in total.
   continues without a repeated call, at the price of a transcript file per run.
 - The per-model verdict rests on three runs each. It can say that a model met the rule, not that it
   will again.
+
+## Amendment (2026-12-16)
+
+After the nine GEMM runs, with $2.41 of the $45 left, the user added $25 for further agent runs. The
+cap (`CAP_USD`) is now $67.59: the $42.5933 already spent plus at most $25. That covers the three
+runs of one problem with `kimi-k3.1-pro`, the model the pre-registered follow-up rule chooses (about
+$6.4 to $6.9 per run on GEMM), and not a second problem. It was spent on attention, the first of the
+two in the experiment table of `docs/search.md`; MoE agent runs stay not run. The choice was made and
+committed before any attention agent call. Nothing else in this ADR changes: the same per-call check,
+deadline, deduplication and round rules apply, and a round the new cap interrupts is still
+`discarded`.
 
 ## Alternatives rejected
 
