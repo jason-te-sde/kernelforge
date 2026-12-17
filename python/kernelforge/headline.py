@@ -6,6 +6,11 @@ baselines on one and eight threads, and checks that every best kernel gives bit-
 on three runs. The result is `results/headline/window-<i>.json`. It needs an open measurement
 window and a clean tree, and it reads only quiet figures: a kernel that cannot be measured quietly
 waits for the load to drop, inside the window.
+
+The list comes from `results/headline/plan.json`, made once from the search records and committed
+before the first window. A window writes its records into the store the list is ranked from, so a
+list ranked again after a window would set re-measured kernels against single search values and
+change from window to window; the plan keeps all three windows on the same kernels.
 """
 
 from __future__ import annotations
@@ -32,7 +37,7 @@ from kernelforge.evaluator.store import DirtyTreeError, MeasurementStore
 from kernelforge.evaluator.window import current_window
 from kernelforge.problems import PRIMARY, SUPPLEMENTARY, Problem, problem_id
 from kernelforge.schedule.validate import validate_schedule
-from kernelforge.search.best import Entry, plan_entries
+from kernelforge.search.best import Entry, all_problems, plan_entries
 from kernelforge.stats import summarize_samples
 
 HEADLINE_TIMING = {"min_repeats": 30, "min_seconds": 0.5, "max_repeats": 200}
@@ -41,10 +46,12 @@ WINDOWS = (1, 2, 3)
 BASELINE_THREADS = (1, 8)
 DETERMINISM_RUNS = 3
 RESULT_DIR = Path("results") / "headline"
+PLAN_FILE = RESULT_DIR / "plan.json"
 # The entries whose outputs are checked for bit-identity: every best kernel.
 BEST_ROLES = {"best", "fused_best", "unfused_best", "parent_best"}
 COUNTERS_NOTE = (
-    "not collected: kf-bench --counters is not implemented (docs/adr/0007 records the probe)"
+    "not collected: the counter probe was not run "
+    "(docs/design/0007-hardware-counters.md, Probe outcome)"
 )
 
 
@@ -142,6 +149,79 @@ def check_determinism(evaluator: Any, entry: Entry, runs: int = DETERMINISM_RUNS
     return {"id": entry.id, "runs": runs, "identical": True, "files": files}
 
 
+def write_plan(root: Path | None = None, store: MeasurementStore | None = None) -> Path:
+    """Fixes the list every headline window times, ranked from the search records, and writes it
+    to `results/headline/plan.json`. Run it once, before the first window, and commit the file.
+
+    Refuses when the plan exists (it is never remade) and when the store already holds a headline
+    record, whose value would enter the ranking.
+    """
+    root = Path(root) if root is not None else paths.repo_root()
+    out = root / PLAN_FILE
+    if out.exists():
+        raise ValueError(f"{PLAN_FILE} already exists: the headline plan is never remade")
+    store = store if store is not None else MeasurementStore(root)
+    for problem in all_problems().values():
+        pid = problem_id(problem)
+        if any(rec.headline for rec in store.effective_records(pid)):
+            raise ValueError(
+                f"{pid} already has a headline record: the plan is made from the search records, "
+                "before the first headline window"
+            )
+    entries, skipped = plan_entries(store, root)
+    if not entries:
+        raise ValueError("nothing to measure: no problem has search results yet")
+    record = {
+        "repo_commit": tree_state(root)[0],
+        "written_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "entries": [
+            {
+                "id": e.id,
+                "problem_key": e.problem_key,
+                "kind": e.kind,
+                "schedule_hash": e.schedule_hash,
+                "roles": list(e.roles),
+                "schedule": e.raw,
+            }
+            for e in entries
+        ],
+        "skipped": skipped,
+    }
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return out
+
+
+def load_plan(root: Path) -> tuple[list[Entry], dict[str, str]]:
+    """The planned list and the problems it leaves out. Each schedule must still hash to the
+    planned hash."""
+    path = Path(root) / PLAN_FILE
+    if not path.is_file():
+        raise ValueError(
+            f"no headline plan at {PLAN_FILE}: run `kf headline --plan` and commit it before "
+            "the first window"
+        )
+    data = json.loads(path.read_text(encoding="utf-8"))
+    entries = []
+    for item in data["entries"]:
+        entry = Entry(
+            item["id"],
+            item["problem_key"],
+            item["kind"],
+            item["schedule_hash"],
+            dict(item["schedule"]),
+            tuple(item["roles"]),
+        )
+        actual = validate_schedule(entry.raw, entry.problem).hash
+        if actual != entry.schedule_hash:
+            raise ValueError(
+                f"{entry.id}: the planned schedule does not hash to {entry.schedule_hash} "
+                f"(it hashes to {actual})"
+            )
+        entries.append(entry)
+    return entries, dict(data["skipped"])
+
+
 def _entry_record(entry: Entry, rounds: list[dict[str, Any]]) -> dict[str, Any]:
     """The pooled figures of an entry over the samples of its quiet rounds."""
     quiet_rounds = [r for r in rounds if r["quiet"]]
@@ -233,11 +313,12 @@ def run_headline(
     determinism: Callable[[Entry], dict[str, Any]] | None = None,
     machine: Callable[[], dict[str, Any]] = machine_record,
 ) -> Path:
-    """Runs one headline window and returns the file it wrote.
+    """Runs one headline window over the committed plan and returns the file it wrote.
 
-    Raises WindowRequired without an open window and DirtyTreeError on a tree with uncommitted
-    changes, before anything is measured. The determinism check runs first, because a kernel
-    whose outputs differ stops the window and no timing should be spent before that is known.
+    Raises WindowRequired without an open window, DirtyTreeError on a tree with uncommitted
+    changes (the plan counts) and ValueError without a plan, before anything is measured. The
+    determinism check runs first, because a kernel whose outputs differ stops the window and no
+    timing should be spent before that is known.
     """
     if window_index not in WINDOWS:
         raise ValueError(f"window index must be one of {WINDOWS}, got {window_index}")
@@ -252,13 +333,23 @@ def run_headline(
     out = root / RESULT_DIR / f"window-{window_index}.json"
     if out.exists():
         raise ValueError(f"{out.name} already exists: a headline result is never overwritten")
+    planned = load_plan(root)
     store = store if store is not None else MeasurementStore(root)
     stop: Callable[[], None] = lambda: None  # noqa: E731
     if evaluator is None:
         evaluator, stop = _default_evaluator(store)
     try:
         return _run(
-            window_index, window.id, root, store, evaluator, out, baseline, determinism, machine
+            window_index,
+            window.id,
+            root,
+            store,
+            evaluator,
+            out,
+            planned,
+            baseline,
+            determinism,
+            machine,
         )
     finally:
         stop()
@@ -271,6 +362,7 @@ def _run(
     store: MeasurementStore,
     evaluator: Any,
     out: Path,
+    planned: tuple[list[Entry], dict[str, str]],
     baseline: Callable[[Problem, int], dict[str, Any]] | None,
     determinism: Callable[[Entry], dict[str, Any]] | None,
     machine: Callable[[], dict[str, Any]],
@@ -282,9 +374,7 @@ def _run(
         def determinism(entry: Entry) -> dict[str, Any]:
             return check_determinism(evaluator, entry)
 
-    entries, skipped = plan_entries(store, root)
-    if not entries:
-        raise ValueError("nothing to measure: no problem has search results yet")
+    entries, skipped = planned
     evaluator.timing = dict(HEADLINE_TIMING)
     determinism_results = [determinism(e) for e in entries if BEST_ROLES & set(e.roles)]
     rounds: dict[str, list[dict[str, Any]]] = {e.id: [] for e in entries}
@@ -306,6 +396,7 @@ def _run(
             "flags": list(stored_flags(evaluator.flags)),
         },
         "protocol": {"rounds": ROUNDS, "timing": HEADLINE_TIMING, "truncation": False},
+        "plan": PLAN_FILE.as_posix(),
         "entries": [_entry_record(e, rounds[e.id]) for e in entries],
         "skipped": skipped,
         "baselines": baselines,

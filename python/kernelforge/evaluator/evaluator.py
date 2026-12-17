@@ -44,7 +44,11 @@ TRUNCATE_FACTOR = 2
 INPUT_SEED = 1
 TOLERANCES_FILE = Path("results") / "tolerances.json"
 # Inputs to the protocol: a headline run with these uncommitted is not reproducible.
-PROTOCOL_FILES = ("results/tolerances.json", "results/hardware/quiet.json")
+PROTOCOL_FILES = (
+    "results/tolerances.json",
+    "results/hardware/quiet.json",
+    "results/headline/plan.json",
+)
 
 
 class PausedOutsideWindow(RuntimeError):

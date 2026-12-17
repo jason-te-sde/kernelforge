@@ -29,6 +29,10 @@ The supplementary problem `moe_skew` adds 0.75 to the gate logit of expert 0 (`g
 
 Both come from `kf-ref-dump`, whose output also feeds the cost model (`expert_counts`).
 
+The PyTorch baseline draws its own inputs with PyTorch's generator, with the same scales (rule R4:
+`W_gate ~ N(0, 1/d)`) and the same bias. On them 20.8% of the tokens use expert 0 without the skew
+and 44.8% with it.
+
 
 # Measurement protocol
 
@@ -91,14 +95,24 @@ headline record is quiet or it is not taken.
   window opens and after it closes.
 - Only one compile or timing runs at a time on this machine (the machine lock).
 - Search experiments and headline measurements run inside windows, mostly at night.
-- There are three headline windows, on three different days between 20 and 28 December 2026.
+- There are three headline windows, on three different days. They were first planned for 20 to 28
+  December 2026. On 17 December, before any headline run, they were moved to 18, 19 and 20
+  December, 07:00 to 10:00 UTC, because the work before them finished early. The rule of three
+  different days is unchanged.
 
 ## Headline measurements
 
-`kf headline --window N` needs an open window and a clean working tree (no uncommitted change
-outside `results/`; an uncommitted `results/tolerances.json` or `results/hardware/quiet.json`
-counts, because they are inputs to the protocol). It does the following, and writes
-`results/headline/window-N.json`:
+`kf headline --plan` runs once, before the first window, and writes `results/headline/plan.json`:
+the list every window times, ranked from the search records (item 2 below), with the schedule of
+each entry and why it is there. It is committed before window 1 and never remade. A window writes
+its records into the same store the list is ranked from, so a list ranked again after window 1
+would set re-measured kernels against single search values and could change between windows; one
+plan keeps all three windows on the same kernels.
+
+`kf headline --window N` needs an open window, the committed plan and a clean working tree (no
+uncommitted change outside `results/`; an uncommitted `results/tolerances.json`,
+`results/hardware/quiet.json` or `results/headline/plan.json` counts, because they are inputs to
+the protocol). It does the following, and writes `results/headline/window-N.json`:
 
 1. **Determinism.** Every best kernel is validated three times and the dumped outputs must be
    byte-identical (the schedule space has no split-K, so a schedule has one reduction order). A
@@ -113,8 +127,8 @@ counts, because they are inputs to the protocol). It does the following, and wri
    same fixed order (rule R14). Each entry is timed with at least 30 calls, no truncation, and
    `headline=True`. The final figure of an entry is the median of all samples of its three rounds.
 3. **PyTorch baselines** on 1 and on 8 threads, for every primary and supplementary problem.
-4. **Counters.** Not collected until ADR 0007's probe says they are available; a window file says
-   so. Nothing runs under `sudo` unless the user types it.
+4. **Counters.** Not collected: the probe of ADR 0007 was not run, so the report gives timing and
+   derived metrics only. Each window file says so.
 
 `kf baseline` times the baselines alone and writes `results/baseline/<problem id>-t<threads>.json`.
 

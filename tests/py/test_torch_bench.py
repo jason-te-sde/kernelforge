@@ -7,9 +7,16 @@ a speed.
 import pytest
 import torch
 
-from kernelforge.baseline import torch_bench
+from kernelforge.baseline import torch_bench, torch_moe
 from kernelforge.baseline.torch_bench import bench_torch
-from kernelforge.problems import AttentionProblem, GemmProblem, MoeProblem, problem_id
+from kernelforge.problems import (
+    PRIMARY,
+    SUPPLEMENTARY,
+    AttentionProblem,
+    GemmProblem,
+    MoeProblem,
+    problem_id,
+)
 
 FAST = {"min_seconds": 0.0, "min_repeats": 10}
 
@@ -77,3 +84,19 @@ def test_naive_attention_matches_sdpa():
 def test_bad_thread_count_is_rejected():
     with pytest.raises(ValueError, match="threads"):
         bench_torch(GemmProblem(8, 8, 8, "none"), 0, **FAST)
+
+
+def _share_with_expert_0(problem: MoeProblem) -> float:
+    generator = torch.Generator().manual_seed(torch_bench.SEED)
+    x, w_gate, gate_bias = torch_bench.moe_gate_inputs(problem, generator)
+    idx, _ = torch_moe.route(x, w_gate, gate_bias, problem.top_k)
+    return float((idx == 0).any(dim=1).float().mean())
+
+
+def test_the_moe_baseline_routes_like_the_kernel_inputs():
+    # Rule R4: W_gate ~ N(0,1)/sqrt(d). With it the 0.75 bias sends close to half of the tokens
+    # to expert 0, as on the kernel's inputs (docs/benchmarks.md: 27.3% unskewed, 51.2% skewed).
+    # The baseline draws its own inputs, so the shares are near those, not equal: 20.8% and
+    # 44.8%. A W_gate three times too wide gave 27.3% on the skewed problem.
+    assert 0.15 < _share_with_expert_0(PRIMARY["moe"]) < 0.35
+    assert 0.40 < _share_with_expert_0(SUPPLEMENTARY["moe_skew"]) < 0.60

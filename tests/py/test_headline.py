@@ -22,6 +22,7 @@ from kernelforge.evaluator.store import (
 from kernelforge.evaluator.window import close_window, open_window
 from kernelforge.problems import PRIMARY, SUPPLEMENTARY, problem_id
 from kernelforge.schedule.space import freeze
+from kernelforge.schedule.validate import validate_schedule
 from kernelforge.search.random_search import RandomSearch
 from kernelforge.search.runner import RunSpec, run_search
 from search_fakes import FakeEvaluator
@@ -180,15 +181,23 @@ def prepared(tmp_path):
             FakeEvaluator(store),
             root / "results" / "search" / pid,
         )
+    commit_all(root, "search results")
+    headline.write_plan(root, store)
+    commit_all(root, "headline plan")
     return root, store
+
+
+def commit_all(root: Path, message: str) -> None:
+    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(root), "commit", "-qm", message], check=True)
 
 
 def fake_baseline(problem, threads):
     return {"problem_id": problem_id(problem), "threads": threads, "variants": {}}
 
 
-def run_fake(root, store, **overrides):
-    evaluator = HeadlineFake(store)
+def run_fake(root, store, window=1, evaluator=None, **overrides):
+    evaluator = evaluator if evaluator is not None else HeadlineFake(store)
     determinism_calls: list[str] = []
 
     def determinism(entry):
@@ -198,7 +207,7 @@ def run_fake(root, store, **overrides):
     open_window(1.0)
     try:
         path = headline.run_headline(
-            1,
+            window,
             root=root,
             store=store,
             evaluator=evaluator,
@@ -385,3 +394,87 @@ def test_a_round_that_was_not_quiet_never_enters_the_entry_figures(prepared):
     assert first["quiet"] is False
     assert [r["quiet"] for r in first["rounds"]] == [True, True, False]
     assert first["repeats"] == 60  # the 30 samples of the noisy round are left out
+
+
+# --- The plan: one list for all three windows ------------------------------------------------
+
+
+def test_the_plan_holds_the_planned_list_and_loads_back(prepared):
+    root, store = prepared
+    entries, skipped = headline.plan_entries(store, root)
+    loaded, loaded_skipped = headline.load_plan(root)
+    assert loaded == entries and loaded_skipped == skipped
+    data = json.loads((root / "results" / "headline" / "plan.json").read_text(encoding="utf-8"))
+    assert [e["id"] for e in data["entries"]] == [e.id for e in entries]
+    assert data["entries"][0]["roles"][0] == "best"
+    assert data["entries"][0]["schedule"] == entries[0].raw
+
+
+def test_the_plan_is_never_remade(prepared):
+    root, store = prepared
+    with pytest.raises(ValueError, match="never remade"):
+        headline.write_plan(root, store)
+
+
+def test_no_plan_is_made_after_a_headline_record(prepared):
+    root, store = prepared
+    (root / "results" / "headline" / "plan.json").unlink()
+    entries, _ = headline.plan_entries(store, root)
+    HeadlineFake(store).evaluate(validate_schedule(entries[0].raw, entries[0].problem))
+    with pytest.raises(ValueError, match="before the first headline"):
+        headline.write_plan(root, store)
+
+
+def test_a_window_without_a_plan_measures_nothing(prepared):
+    root, store = prepared
+    (root / "results" / "headline" / "plan.json").unlink()
+    commit_all(root, "drop the plan")
+    evaluator = HeadlineFake(store)
+    with pytest.raises(ValueError, match="kf headline --plan"):
+        run_fake(root, store, evaluator=evaluator)
+    assert evaluator.calls == []
+
+
+def test_an_uncommitted_plan_makes_the_tree_dirty(prepared):
+    root, store = prepared
+    plan = root / "results" / "headline" / "plan.json"
+    plan.write_text(plan.read_text(encoding="utf-8") + " ", encoding="utf-8")
+    evaluator = HeadlineFake(store)
+    with pytest.raises(DirtyTreeError, match="clean working tree"):
+        run_fake(root, store, evaluator=evaluator)
+    assert evaluator.calls == []
+
+
+def test_a_planned_schedule_that_does_not_match_its_hash_is_refused(prepared):
+    root, _ = prepared
+    plan = root / "results" / "headline" / "plan.json"
+    data = json.loads(plan.read_text(encoding="utf-8"))
+    data["entries"][0]["schedule_hash"] = "0" * 64
+    plan.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="does not hash to"):
+        headline.load_plan(root)
+
+
+def test_every_window_times_the_planned_list_after_the_ranking_moves(prepared):
+    root, store = prepared
+    planned, _ = headline.load_plan(root)
+    best = planned[0].schedule_hash
+
+    class SlowBest(HeadlineFake):
+        """Window 1 finds the planned best much slower than its search value."""
+
+        def evaluate(self, vs, **kwargs):
+            result = super().evaluate(vs, **kwargs)
+            if vs.hash == best:
+                rec = self.store.by_record_id(problem_id(vs.problem), result.record_id)
+                object.__setattr__(rec, "timing", {**rec.timing, "median_ns": 10**9})
+            return result
+
+    _, first, _ = run_fake(root, store, window=1, evaluator=SlowBest(store))
+    # Ranked again from the store, the list would change: the slow best drops out of first place.
+    replanned, _ = headline.plan_entries(store, root)
+    assert [e.id for e in replanned] != [e.id for e in planned]
+    _, second, _ = run_fake(root, store, window=2)
+    _, third, _ = run_fake(root, store, window=3)
+    assert [h for h, _ in second.calls] == [h for h, _ in first.calls]
+    assert [h for h, _ in third.calls] == [h for h, _ in first.calls]

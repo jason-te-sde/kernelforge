@@ -21,8 +21,9 @@ The first release. Scope and its boundaries are in `docs/design/0008-scope.md`.
   it. Generated libraries own no threads and link no vendor library, and both are checked.
 - Schedule spaces per kernel kind, frozen with a hash before the first experiment on that kind.
 - Measurement protocol: a quiet gate, measurement windows, a machine lock, an append-only store
-  keyed by schedule, generator version, kernel headers and compiler flags, and a refusal to record
-  a headline measurement from a dirty tree.
+  keyed by schedule, generator version, kernel headers and compiler flags, a refusal to record a
+  headline measurement from a dirty tree, and one committed list of kernels for all three headline
+  windows (`kf headline --plan`).
 - A measured roofline from microbenchmarks of the NEON peak and of memory bandwidth, a traffic
   model for each operator, and an analytic cost model.
 - Three search methods on an equal trial budget: random, cost-model guided, and an agent that

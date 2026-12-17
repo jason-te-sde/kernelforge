@@ -95,6 +95,18 @@ def _randn(shape: tuple[int, ...], generator: torch.Generator, scale: float = 1.
     return torch.randn(*shape, generator=generator, dtype=torch.float32) * scale
 
 
+def moe_gate_inputs(
+    problem: MoeProblem, generator: torch.Generator
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """X, W_gate and the gate bias of a MoE problem, drawn first from `generator` (rule R4)."""
+    x = _randn((problem.tokens, problem.d_model), generator)
+    w_gate = _randn((problem.d_model, problem.experts), generator, 1.0 / math.sqrt(problem.d_model))
+    gate_bias = torch.zeros(problem.experts)
+    if problem.skew == "half_to_one":
+        gate_bias[0] = SKEW_BIAS
+    return x, w_gate, gate_bias
+
+
 def _workloads(problem: Problem, seed: int) -> dict[str, Callable[[], object]]:
     generator = torch.Generator().manual_seed(seed)
     if isinstance(problem, GemmProblem):
@@ -112,11 +124,7 @@ def _workloads(problem: Problem, seed: int) -> dict[str, Callable[[], object]]:
             "naive": lambda: naive_attention(q, k, v, problem.causal),
         }
     if isinstance(problem, MoeProblem):
-        x = _randn((problem.tokens, problem.d_model), generator)
-        w_gate = _randn((problem.d_model, problem.experts), generator, 0.1)
-        gate_bias = torch.zeros(problem.experts)
-        if problem.skew == "half_to_one":
-            gate_bias[0] = SKEW_BIAS
+        x, w_gate, gate_bias = moe_gate_inputs(problem, generator)
         w1 = _randn(
             (problem.experts, problem.d_model, problem.d_ff),
             generator,

@@ -142,7 +142,13 @@ def build_parser() -> argparse.ArgumentParser:
     headline = commands.add_parser(
         "headline", help="the final measurements of one window: re-measure, baselines, determinism"
     )
-    headline.add_argument("--window", type=int, required=True, choices=[1, 2, 3])
+    headline_mode = headline.add_mutually_exclusive_group(required=True)
+    headline_mode.add_argument("--window", type=int, choices=[1, 2, 3])
+    headline_mode.add_argument(
+        "--plan",
+        action="store_true",
+        help="fix the list all three windows time; run once before window 1 and commit it",
+    )
 
     baseline = commands.add_parser("baseline", help="time the PyTorch baselines")
     baseline.add_argument("--problem", action="append", default=None, help="a problem key")
@@ -579,7 +585,7 @@ def _headline_command(args: argparse.Namespace) -> int:
     from kernelforge.evaluator.store import DirtyTreeError
 
     try:
-        out = headline.run_headline(args.window)
+        out = headline.write_plan() if args.plan else headline.run_headline(args.window)
     except (headline.WindowRequired, DirtyTreeError, PausedOutsideWindow, ValueError) as error:
         print(f"kf headline: {error}", file=sys.stderr)
         return 1
