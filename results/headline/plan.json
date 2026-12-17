@@ -1,0 +1,1069 @@
+{
+  "entries": [
+    {
+      "id": "gemm-e0ac2b47be16",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "best",
+        "top5:agent"
+      ],
+      "schedule": {
+        "fuse_epilogue": false,
+        "inner_order": "ir_jr",
+        "k_unroll": 1,
+        "kc": 512,
+        "kind": "gemm",
+        "mc": 128,
+        "mr": 8,
+        "nc": 1024,
+        "nr": 8,
+        "outer_order": "jc_pc_ic",
+        "pack_a": true,
+        "pack_b": true,
+        "partition": "tiles2d",
+        "prefetch": "off",
+        "prefetch_distance": 2,
+        "threads": 8
+      },
+      "schedule_hash": "e0ac2b47be16e15ca26e88b31a386f036bc722c5a627ebfa73dc636f1676cae7"
+    },
+    {
+      "id": "gemm-7cb0b15c37f7",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "top5:agent"
+      ],
+      "schedule": {
+        "fuse_epilogue": false,
+        "inner_order": "ir_jr",
+        "k_unroll": 1,
+        "kc": 512,
+        "kind": "gemm",
+        "mc": 192,
+        "mr": 8,
+        "nc": 2048,
+        "nr": 8,
+        "outer_order": "jc_pc_ic",
+        "pack_a": true,
+        "pack_b": true,
+        "partition": "tiles2d",
+        "prefetch": "b",
+        "prefetch_distance": 2,
+        "threads": 8
+      },
+      "schedule_hash": "7cb0b15c37f765d8462aab5f6d37bdab7bb005a2ff20936a77edce0c62f700d9"
+    },
+    {
+      "id": "gemm-3040614c9438",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "top5:agent"
+      ],
+      "schedule": {
+        "fuse_epilogue": false,
+        "inner_order": "ir_jr",
+        "k_unroll": 1,
+        "kc": 512,
+        "kind": "gemm",
+        "mc": 192,
+        "mr": 8,
+        "nc": 512,
+        "nr": 8,
+        "outer_order": "jc_pc_ic",
+        "pack_a": true,
+        "pack_b": true,
+        "partition": "tiles2d",
+        "prefetch": "b",
+        "prefetch_distance": 2,
+        "threads": 8
+      },
+      "schedule_hash": "3040614c94381f11d29105c3c1c76a3e66bd5e2cc532fa7d6f712bec6ae986c8"
+    },
+    {
+      "id": "gemm-2394300165fa",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "top5:agent"
+      ],
+      "schedule": {
+        "fuse_epilogue": false,
+        "inner_order": "ir_jr",
+        "k_unroll": 1,
+        "kc": 512,
+        "kind": "gemm",
+        "mc": 192,
+        "mr": 8,
+        "nc": 2048,
+        "nr": 8,
+        "outer_order": "jc_pc_ic",
+        "pack_a": true,
+        "pack_b": true,
+        "partition": "tiles2d",
+        "prefetch": "b",
+        "prefetch_distance": 4,
+        "threads": 8
+      },
+      "schedule_hash": "2394300165fa9f408864412012570e7db805d0df5a2ece51d04a84c1ffe5ec45"
+    },
+    {
+      "id": "gemm-bb02f19b5a89",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "top5:agent"
+      ],
+      "schedule": {
+        "fuse_epilogue": false,
+        "inner_order": "ir_jr",
+        "k_unroll": 2,
+        "kc": 512,
+        "kind": "gemm",
+        "mc": 128,
+        "mr": 8,
+        "nc": 2048,
+        "nr": 8,
+        "outer_order": "jc_pc_ic",
+        "pack_a": true,
+        "pack_b": true,
+        "partition": "tiles2d",
+        "prefetch": "off",
+        "prefetch_distance": 2,
+        "threads": 8
+      },
+      "schedule_hash": "bb02f19b5a8928ed18b60dc90b01dbb7e99f7c7cdd62361791423f0084e1d5ae"
+    },
+    {
+      "id": "gemm-767cd163c5f0",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "fuse_epilogue": true,
+        "inner_order": "jr_ir",
+        "k_unroll": 2,
+        "kc": 192,
+        "kind": "gemm",
+        "mc": 64,
+        "mr": 4,
+        "nc": 4096,
+        "nr": 16,
+        "outer_order": "jc_pc_ic",
+        "pack_a": true,
+        "pack_b": true,
+        "partition": "tiles2d",
+        "prefetch": "off",
+        "prefetch_distance": 1,
+        "threads": 8
+      },
+      "schedule_hash": "767cd163c5f06d772a36d70e31f43fe88e66acdf5e01700d0a1e4dff423c7465"
+    },
+    {
+      "id": "gemm-145135b8470e",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "fuse_epilogue": true,
+        "inner_order": "ir_jr",
+        "k_unroll": 2,
+        "kc": 256,
+        "kind": "gemm",
+        "mc": 192,
+        "mr": 8,
+        "nc": 256,
+        "nr": 8,
+        "outer_order": "jc_ic_pc",
+        "pack_a": true,
+        "pack_b": false,
+        "partition": "cols",
+        "prefetch": "a",
+        "prefetch_distance": 2,
+        "threads": 8
+      },
+      "schedule_hash": "145135b8470ee0367ed1f0aa5b8046ba54d83a0e6825eabb0ccfce677c41842f"
+    },
+    {
+      "id": "gemm-4fa0611181fa",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "fuse_epilogue": true,
+        "inner_order": "ir_jr",
+        "k_unroll": 2,
+        "kc": 128,
+        "kind": "gemm",
+        "mc": 32,
+        "mr": 8,
+        "nc": 256,
+        "nr": 8,
+        "outer_order": "pc_ic_jc",
+        "pack_a": true,
+        "pack_b": false,
+        "partition": "tiles2d",
+        "prefetch": "ab",
+        "prefetch_distance": 1,
+        "threads": 8
+      },
+      "schedule_hash": "4fa0611181fa132f2d848cb93d0cdbfcabc58a24719bcae5b1a76594c174a519"
+    },
+    {
+      "id": "gemm-1ffeef3a77d6",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "fuse_epilogue": true,
+        "inner_order": "ir_jr",
+        "k_unroll": 1,
+        "kc": 256,
+        "kind": "gemm",
+        "mc": 192,
+        "mr": 8,
+        "nc": 512,
+        "nr": 8,
+        "outer_order": "jc_pc_ic",
+        "pack_a": true,
+        "pack_b": true,
+        "partition": "cols",
+        "prefetch": "ab",
+        "prefetch_distance": 1,
+        "threads": 8
+      },
+      "schedule_hash": "1ffeef3a77d6c749c8dd8f70898573af10275dd8d01c120ce361c0828d59d5c9"
+    },
+    {
+      "id": "gemm-43c4c4d3bf49",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "fuse_epilogue": true,
+        "inner_order": "ir_jr",
+        "k_unroll": 1,
+        "kc": 192,
+        "kind": "gemm",
+        "mc": 96,
+        "mr": 12,
+        "nc": 1024,
+        "nr": 8,
+        "outer_order": "pc_ic_jc",
+        "pack_a": true,
+        "pack_b": false,
+        "partition": "cols",
+        "prefetch": "off",
+        "prefetch_distance": 1,
+        "threads": 8
+      },
+      "schedule_hash": "43c4c4d3bf4905a87f5603e82f1ea56633ba497334b0e0c3f185fb29fe4c71c2"
+    },
+    {
+      "id": "gemm-7a66d0e243c4",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "top5:random"
+      ],
+      "schedule": {
+        "fuse_epilogue": true,
+        "inner_order": "jr_ir",
+        "k_unroll": 2,
+        "kc": 512,
+        "kind": "gemm",
+        "mc": 32,
+        "mr": 8,
+        "nc": 4096,
+        "nr": 8,
+        "outer_order": "pc_jc_ic",
+        "pack_a": true,
+        "pack_b": true,
+        "partition": "tiles2d",
+        "prefetch": "b",
+        "prefetch_distance": 1,
+        "threads": 8
+      },
+      "schedule_hash": "7a66d0e243c492d45ca4c5704446093762aa6e5b3751690e97f43cd96eb30c8e"
+    },
+    {
+      "id": "gemm-bed69f049a2d",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "top5:random"
+      ],
+      "schedule": {
+        "fuse_epilogue": true,
+        "inner_order": "jr_ir",
+        "k_unroll": 1,
+        "kc": 512,
+        "kind": "gemm",
+        "mc": 128,
+        "mr": 4,
+        "nc": 2048,
+        "nr": 16,
+        "outer_order": "pc_ic_jc",
+        "pack_a": false,
+        "pack_b": true,
+        "partition": "cols",
+        "prefetch": "off",
+        "prefetch_distance": 1,
+        "threads": 8
+      },
+      "schedule_hash": "bed69f049a2d94d3a3a366d9d2a8f16ca055cde0eef29408bc3d400aeb359e05"
+    },
+    {
+      "id": "gemm-81605a9b311b",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "top5:random"
+      ],
+      "schedule": {
+        "fuse_epilogue": false,
+        "inner_order": "ir_jr",
+        "k_unroll": 2,
+        "kc": 512,
+        "kind": "gemm",
+        "mc": 256,
+        "mr": 8,
+        "nc": 4096,
+        "nr": 8,
+        "outer_order": "pc_ic_jc",
+        "pack_a": true,
+        "pack_b": true,
+        "partition": "tiles2d",
+        "prefetch": "ab",
+        "prefetch_distance": 2,
+        "threads": 8
+      },
+      "schedule_hash": "81605a9b311b46d2c26210e350014d80a52f8f1cbc65ac30205d9b109d7fa039"
+    },
+    {
+      "id": "gemm-bde4c1850783",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "top5:random"
+      ],
+      "schedule": {
+        "fuse_epilogue": false,
+        "inner_order": "jr_ir",
+        "k_unroll": 1,
+        "kc": 256,
+        "kind": "gemm",
+        "mc": 128,
+        "mr": 8,
+        "nc": 512,
+        "nr": 8,
+        "outer_order": "pc_ic_jc",
+        "pack_a": true,
+        "pack_b": true,
+        "partition": "rows",
+        "prefetch": "off",
+        "prefetch_distance": 1,
+        "threads": 8
+      },
+      "schedule_hash": "bde4c18507832034f52ced98d8debfb1540f7f3504deffae124a52a953fc5701"
+    },
+    {
+      "id": "gemm-a3e31c42a9b7",
+      "kind": "gemm",
+      "problem_key": "gemm",
+      "roles": [
+        "top5:random"
+      ],
+      "schedule": {
+        "fuse_epilogue": true,
+        "inner_order": "jr_ir",
+        "k_unroll": 2,
+        "kc": 64,
+        "kind": "gemm",
+        "mc": 32,
+        "mr": 8,
+        "nc": 512,
+        "nr": 8,
+        "outer_order": "jc_pc_ic",
+        "pack_a": true,
+        "pack_b": true,
+        "partition": "tiles2d",
+        "prefetch": "off",
+        "prefetch_distance": 1,
+        "threads": 8
+      },
+      "schedule_hash": "a3e31c42a9b7eec8a965ea9f7d45e4dcc666826de375cc255c251a36713dda95"
+    },
+    {
+      "id": "gemm_mlp-75b4199cd26f",
+      "kind": "gemm",
+      "problem_key": "gemm_mlp",
+      "roles": [
+        "best",
+        "top5:cost",
+        "fused_best"
+      ],
+      "schedule": {
+        "fuse_epilogue": true,
+        "inner_order": "ir_jr",
+        "k_unroll": 2,
+        "kc": 256,
+        "kind": "gemm",
+        "mc": 256,
+        "mr": 8,
+        "nc": 4096,
+        "nr": 8,
+        "outer_order": "jc_ic_pc",
+        "pack_a": true,
+        "pack_b": false,
+        "partition": "cols",
+        "prefetch": "ab",
+        "prefetch_distance": 1,
+        "threads": 8
+      },
+      "schedule_hash": "75b4199cd26f3fb4a8498f78d45d6ee4394c83ea90d1e1c4926fd5f4a20ae437"
+    },
+    {
+      "id": "gemm_mlp-721749e8feb9",
+      "kind": "gemm",
+      "problem_key": "gemm_mlp",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "fuse_epilogue": true,
+        "inner_order": "jr_ir",
+        "k_unroll": 1,
+        "kc": 128,
+        "kind": "gemm",
+        "mc": 256,
+        "mr": 8,
+        "nc": 2048,
+        "nr": 8,
+        "outer_order": "jc_ic_pc",
+        "pack_a": true,
+        "pack_b": true,
+        "partition": "rows",
+        "prefetch": "ab",
+        "prefetch_distance": 4,
+        "threads": 8
+      },
+      "schedule_hash": "721749e8feb9885956c7c911e96850d927b0665153fd99ade2bfa8a6221cac8b"
+    },
+    {
+      "id": "gemm_mlp-cc46925bbcba",
+      "kind": "gemm",
+      "problem_key": "gemm_mlp",
+      "roles": [
+        "top5:cost",
+        "unfused_best"
+      ],
+      "schedule": {
+        "fuse_epilogue": false,
+        "inner_order": "ir_jr",
+        "k_unroll": 2,
+        "kc": 128,
+        "kind": "gemm",
+        "mc": 128,
+        "mr": 8,
+        "nc": 512,
+        "nr": 8,
+        "outer_order": "ic_pc_jc",
+        "pack_a": true,
+        "pack_b": false,
+        "partition": "cols",
+        "prefetch": "b",
+        "prefetch_distance": 1,
+        "threads": 8
+      },
+      "schedule_hash": "cc46925bbcba8efcfbf989435a02be4aff832153e9323e054931653d1a665dd3"
+    },
+    {
+      "id": "gemm_mlp-0f089d8bc971",
+      "kind": "gemm",
+      "problem_key": "gemm_mlp",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "fuse_epilogue": false,
+        "inner_order": "jr_ir",
+        "k_unroll": 1,
+        "kc": 128,
+        "kind": "gemm",
+        "mc": 256,
+        "mr": 8,
+        "nc": 2048,
+        "nr": 8,
+        "outer_order": "jc_ic_pc",
+        "pack_a": true,
+        "pack_b": true,
+        "partition": "rows",
+        "prefetch": "ab",
+        "prefetch_distance": 4,
+        "threads": 8
+      },
+      "schedule_hash": "0f089d8bc971028ec3163f34654438ec8f9ebd8cf26a1baa127d7927690118f3"
+    },
+    {
+      "id": "gemm_mlp-1b972bf6dd74",
+      "kind": "gemm",
+      "problem_key": "gemm_mlp",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "fuse_epilogue": true,
+        "inner_order": "ir_jr",
+        "k_unroll": 2,
+        "kc": 64,
+        "kind": "gemm",
+        "mc": 192,
+        "mr": 8,
+        "nc": 4096,
+        "nr": 8,
+        "outer_order": "pc_ic_jc",
+        "pack_a": true,
+        "pack_b": false,
+        "partition": "tiles2d",
+        "prefetch": "a",
+        "prefetch_distance": 2,
+        "threads": 8
+      },
+      "schedule_hash": "1b972bf6dd74ef13aa5627a05b1a97ac1d06b20600a7d072578e777ea1e5d7a1"
+    },
+    {
+      "id": "attention-220fde5e5ec8",
+      "kind": "attention",
+      "problem_key": "attention",
+      "roles": [
+        "best",
+        "top5:cost",
+        "fused_best"
+      ],
+      "schedule": {
+        "bc": 128,
+        "br": 128,
+        "exp_impl": "neon_poly",
+        "k_unroll": 2,
+        "kind": "attention",
+        "kv_prefetch": false,
+        "mr": 4,
+        "nr": 16,
+        "partition": "heads_x_q_blocks",
+        "threads": 8
+      },
+      "schedule_hash": "220fde5e5ec8257baf7304a38b631159bd8975573760c06b2bcd189bc8a49e73"
+    },
+    {
+      "id": "attention-5d1ee48b5781",
+      "kind": "attention",
+      "problem_key": "attention",
+      "roles": [
+        "top5:cost",
+        "top5:random"
+      ],
+      "schedule": {
+        "bc": 256,
+        "br": 128,
+        "exp_impl": "neon_poly",
+        "k_unroll": 1,
+        "kind": "attention",
+        "kv_prefetch": true,
+        "mr": 4,
+        "nr": 16,
+        "partition": "heads_x_q_blocks",
+        "threads": 8
+      },
+      "schedule_hash": "5d1ee48b57817af52fd928a1f510bc8719837339b3fc77f09cd701e1bf4c9c22"
+    },
+    {
+      "id": "attention-c867922e08bf",
+      "kind": "attention",
+      "problem_key": "attention",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "bc": 256,
+        "br": 128,
+        "exp_impl": "neon_poly",
+        "k_unroll": 1,
+        "kind": "attention",
+        "kv_prefetch": false,
+        "mr": 4,
+        "nr": 16,
+        "partition": "q_blocks",
+        "threads": 8
+      },
+      "schedule_hash": "c867922e08bfddf935e56f6e1b560ca14c3a413222273d058e712b595036695c"
+    },
+    {
+      "id": "attention-4c9cfce25bd7",
+      "kind": "attention",
+      "problem_key": "attention",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "bc": 256,
+        "br": 64,
+        "exp_impl": "neon_poly",
+        "k_unroll": 2,
+        "kind": "attention",
+        "kv_prefetch": true,
+        "mr": 4,
+        "nr": 16,
+        "partition": "heads_x_q_blocks",
+        "threads": 8
+      },
+      "schedule_hash": "4c9cfce25bd703a8e489bbc097691a1e6d894472248509a8be66ad077a5f268b"
+    },
+    {
+      "id": "attention-9100d36ca7b1",
+      "kind": "attention",
+      "problem_key": "attention",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "bc": 64,
+        "br": 128,
+        "exp_impl": "neon_poly",
+        "k_unroll": 1,
+        "kind": "attention",
+        "kv_prefetch": true,
+        "mr": 4,
+        "nr": 16,
+        "partition": "heads",
+        "threads": 8
+      },
+      "schedule_hash": "9100d36ca7b1a2b66ce55f0cc2690c7f614139095209c990f262bc38e09834be"
+    },
+    {
+      "id": "attention-738846ec72c7",
+      "kind": "attention",
+      "problem_key": "attention",
+      "roles": [
+        "top5:random"
+      ],
+      "schedule": {
+        "bc": 256,
+        "br": 128,
+        "exp_impl": "neon_poly",
+        "k_unroll": 2,
+        "kind": "attention",
+        "kv_prefetch": false,
+        "mr": 4,
+        "nr": 16,
+        "partition": "heads_x_q_blocks",
+        "threads": 8
+      },
+      "schedule_hash": "738846ec72c77e29325feb1a880f3db63307784febc5efe33035e8570afce6a5"
+    },
+    {
+      "id": "attention-0ccb7a8ffb7b",
+      "kind": "attention",
+      "problem_key": "attention",
+      "roles": [
+        "top5:random"
+      ],
+      "schedule": {
+        "bc": 64,
+        "br": 128,
+        "exp_impl": "neon_poly",
+        "k_unroll": 1,
+        "kind": "attention",
+        "kv_prefetch": true,
+        "mr": 4,
+        "nr": 16,
+        "partition": "heads_x_q_blocks",
+        "threads": 8
+      },
+      "schedule_hash": "0ccb7a8ffb7b276751023498f5a1b78fd5490f9ca72d05ae492319f13240e757"
+    },
+    {
+      "id": "attention-add56a8a7e21",
+      "kind": "attention",
+      "problem_key": "attention",
+      "roles": [
+        "top5:random"
+      ],
+      "schedule": {
+        "bc": 64,
+        "br": 64,
+        "exp_impl": "neon_poly",
+        "k_unroll": 2,
+        "kind": "attention",
+        "kv_prefetch": true,
+        "mr": 4,
+        "nr": 16,
+        "partition": "q_blocks",
+        "threads": 8
+      },
+      "schedule_hash": "add56a8a7e2115d6081868c51ecab03a0ee16ed540c6b234f4f87e15f63fae36"
+    },
+    {
+      "id": "attention-4b09d7d19be4",
+      "kind": "attention",
+      "problem_key": "attention",
+      "roles": [
+        "top5:random"
+      ],
+      "schedule": {
+        "bc": 128,
+        "br": 64,
+        "exp_impl": "neon_poly",
+        "k_unroll": 1,
+        "kind": "attention",
+        "kv_prefetch": true,
+        "mr": 8,
+        "nr": 8,
+        "partition": "heads_x_q_blocks",
+        "threads": 8
+      },
+      "schedule_hash": "4b09d7d19be4c09c3a9b19643942c79b148cf95bb46199d140f09bff91ce9ede"
+    },
+    {
+      "id": "attention-593d326accc5",
+      "kind": "attention_unfused",
+      "problem_key": "attention",
+      "roles": [
+        "unfused_best"
+      ],
+      "schedule": {
+        "gemm": {
+          "fuse_epilogue": true,
+          "inner_order": "ir_jr",
+          "k_unroll": 1,
+          "kc": 384,
+          "kind": "gemm",
+          "mc": 64,
+          "mr": 4,
+          "nc": 512,
+          "nr": 16,
+          "outer_order": "jc_pc_ic",
+          "pack_a": false,
+          "pack_b": true,
+          "partition": "tiles2d",
+          "prefetch": "a",
+          "prefetch_distance": 1,
+          "threads": 6
+        },
+        "kind": "attention_unfused"
+      },
+      "schedule_hash": "593d326accc599df968940ff2f73d05653bd20b2ef861ca057b2a6d83a837972"
+    },
+    {
+      "id": "moe-b028218a18d0",
+      "kind": "moe",
+      "problem_key": "moe",
+      "roles": [
+        "best",
+        "top5:cost"
+      ],
+      "schedule": {
+        "fuse_combine": true,
+        "fuse_gating": true,
+        "fuse_gelu": true,
+        "k_unroll": 1,
+        "kc": 256,
+        "kind": "moe",
+        "mc": 192,
+        "mr": 8,
+        "nc": 1024,
+        "nr": 12,
+        "partition": "by_expert",
+        "threads": 8
+      },
+      "schedule_hash": "b028218a18d09384e2c6a26d2c2cf9397b45d3af76ab811eb64145807090ee7c"
+    },
+    {
+      "id": "moe-c209c62bd836",
+      "kind": "moe",
+      "problem_key": "moe",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "fuse_combine": true,
+        "fuse_gating": true,
+        "fuse_gelu": true,
+        "k_unroll": 1,
+        "kc": 512,
+        "kind": "moe",
+        "mc": 192,
+        "mr": 8,
+        "nc": 256,
+        "nr": 12,
+        "partition": "by_tiles",
+        "threads": 8
+      },
+      "schedule_hash": "c209c62bd8369d923a0864d69576cfe9ad20190f9cea3bae5ed76e7e9df874b5"
+    },
+    {
+      "id": "moe-a48699b6681e",
+      "kind": "moe",
+      "problem_key": "moe",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "fuse_combine": true,
+        "fuse_gating": true,
+        "fuse_gelu": false,
+        "k_unroll": 1,
+        "kc": 384,
+        "kind": "moe",
+        "mc": 192,
+        "mr": 12,
+        "nc": 1024,
+        "nr": 8,
+        "partition": "by_tiles",
+        "threads": 8
+      },
+      "schedule_hash": "a48699b6681e8964c03cf18c78e356a96bb5bb0c49256ad2ecb8dc7b4232dca3"
+    },
+    {
+      "id": "moe-ce3c0627dbc4",
+      "kind": "moe",
+      "problem_key": "moe",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "fuse_combine": false,
+        "fuse_gating": false,
+        "fuse_gelu": true,
+        "k_unroll": 1,
+        "kc": 128,
+        "kind": "moe",
+        "mc": 192,
+        "mr": 12,
+        "nc": 1024,
+        "nr": 8,
+        "partition": "by_tiles",
+        "threads": 8
+      },
+      "schedule_hash": "ce3c0627dbc49ac08592c6cf3c19dccf71951971ee61fc040efc2b761cd0d368"
+    },
+    {
+      "id": "moe-9134369d23e6",
+      "kind": "moe",
+      "problem_key": "moe",
+      "roles": [
+        "top5:cost"
+      ],
+      "schedule": {
+        "fuse_combine": false,
+        "fuse_gating": true,
+        "fuse_gelu": false,
+        "k_unroll": 1,
+        "kc": 512,
+        "kind": "moe",
+        "mc": 256,
+        "mr": 8,
+        "nc": 512,
+        "nr": 12,
+        "partition": "by_expert",
+        "threads": 8
+      },
+      "schedule_hash": "9134369d23e6fad2702e574c5ac13c1090216e71c44c4d53d292dc82bfdb0a51"
+    },
+    {
+      "id": "moe-abd43fb1b14e",
+      "kind": "moe",
+      "problem_key": "moe",
+      "roles": [
+        "top5:random"
+      ],
+      "schedule": {
+        "fuse_combine": false,
+        "fuse_gating": true,
+        "fuse_gelu": true,
+        "k_unroll": 1,
+        "kc": 64,
+        "kind": "moe",
+        "mc": 256,
+        "mr": 4,
+        "nc": 512,
+        "nr": 16,
+        "partition": "by_expert",
+        "threads": 8
+      },
+      "schedule_hash": "abd43fb1b14e5b627afba00089f24c75839e18f113e8d56a4e0556555c95bd75"
+    },
+    {
+      "id": "moe-dbc7e72fa148",
+      "kind": "moe",
+      "problem_key": "moe",
+      "roles": [
+        "top5:random"
+      ],
+      "schedule": {
+        "fuse_combine": false,
+        "fuse_gating": false,
+        "fuse_gelu": false,
+        "k_unroll": 2,
+        "kc": 256,
+        "kind": "moe",
+        "mc": 192,
+        "mr": 12,
+        "nc": 1024,
+        "nr": 8,
+        "partition": "by_tiles",
+        "threads": 8
+      },
+      "schedule_hash": "dbc7e72fa148387cdb22231682076edcd87a248b0416125170db2c5c3b808dcf"
+    },
+    {
+      "id": "moe-f9f570c4e59b",
+      "kind": "moe",
+      "problem_key": "moe",
+      "roles": [
+        "top5:random"
+      ],
+      "schedule": {
+        "fuse_combine": false,
+        "fuse_gating": false,
+        "fuse_gelu": true,
+        "k_unroll": 1,
+        "kc": 64,
+        "kind": "moe",
+        "mc": 192,
+        "mr": 8,
+        "nc": 256,
+        "nr": 8,
+        "partition": "by_tiles",
+        "threads": 8
+      },
+      "schedule_hash": "f9f570c4e59b9d378a9f2bd17b96b9afd474f2ae593274d00c838d0458b1b882"
+    },
+    {
+      "id": "moe-924bd77d9a2d",
+      "kind": "moe",
+      "problem_key": "moe",
+      "roles": [
+        "top5:random"
+      ],
+      "schedule": {
+        "fuse_combine": true,
+        "fuse_gating": true,
+        "fuse_gelu": false,
+        "k_unroll": 1,
+        "kc": 256,
+        "kind": "moe",
+        "mc": 128,
+        "mr": 4,
+        "nc": 2048,
+        "nr": 16,
+        "partition": "by_expert",
+        "threads": 8
+      },
+      "schedule_hash": "924bd77d9a2db753393d1594a5123d3d61cbcfc2c20df8f44bd720ee426a5e85"
+    },
+    {
+      "id": "moe-69a3a77d691b",
+      "kind": "moe",
+      "problem_key": "moe",
+      "roles": [
+        "top5:random"
+      ],
+      "schedule": {
+        "fuse_combine": true,
+        "fuse_gating": true,
+        "fuse_gelu": false,
+        "k_unroll": 2,
+        "kc": 256,
+        "kind": "moe",
+        "mc": 192,
+        "mr": 8,
+        "nc": 512,
+        "nr": 12,
+        "partition": "by_expert",
+        "threads": 8
+      },
+      "schedule_hash": "69a3a77d691b765d17b1615c70631f46aeae546bdff543b1ec7644145c1eb4b7"
+    },
+    {
+      "id": "attention_causal-220fde5e5ec8",
+      "kind": "attention",
+      "problem_key": "attention_causal",
+      "roles": [
+        "parent_best"
+      ],
+      "schedule": {
+        "bc": 128,
+        "br": 128,
+        "exp_impl": "neon_poly",
+        "k_unroll": 2,
+        "kind": "attention",
+        "kv_prefetch": false,
+        "mr": 4,
+        "nr": 16,
+        "partition": "heads_x_q_blocks",
+        "threads": 8
+      },
+      "schedule_hash": "220fde5e5ec8257baf7304a38b631159bd8975573760c06b2bcd189bc8a49e73"
+    },
+    {
+      "id": "attention_long-220fde5e5ec8",
+      "kind": "attention",
+      "problem_key": "attention_long",
+      "roles": [
+        "parent_best"
+      ],
+      "schedule": {
+        "bc": 128,
+        "br": 128,
+        "exp_impl": "neon_poly",
+        "k_unroll": 2,
+        "kind": "attention",
+        "kv_prefetch": false,
+        "mr": 4,
+        "nr": 16,
+        "partition": "heads_x_q_blocks",
+        "threads": 8
+      },
+      "schedule_hash": "220fde5e5ec8257baf7304a38b631159bd8975573760c06b2bcd189bc8a49e73"
+    },
+    {
+      "id": "moe_skew-b028218a18d0",
+      "kind": "moe",
+      "problem_key": "moe_skew",
+      "roles": [
+        "parent_best"
+      ],
+      "schedule": {
+        "fuse_combine": true,
+        "fuse_gating": true,
+        "fuse_gelu": true,
+        "k_unroll": 1,
+        "kc": 256,
+        "kind": "moe",
+        "mc": 192,
+        "mr": 8,
+        "nc": 1024,
+        "nr": 12,
+        "partition": "by_expert",
+        "threads": 8
+      },
+      "schedule_hash": "b028218a18d09384e2c6a26d2c2cf9397b45d3af76ab811eb64145807090ee7c"
+    }
+  ],
+  "repo_commit": "f82f10345d6b6aed4a01df1f7473d3e85c6554cb",
+  "skipped": {},
+  "written_at": "2026-12-17T18:29:53Z"
+}
