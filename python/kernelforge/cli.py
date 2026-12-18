@@ -15,6 +15,7 @@ from kernelforge.schedule.space import VALUE_SETS
 HARDWARE_JSON = "results/hardware/m2.json"
 QUIET_JSON = "results/hardware/quiet.json"
 NOISE_JSON = "results/hardware/noise-check.json"
+HEAT_JSON = "results/hardware/heat-check.json"
 MICROKERNEL_JSON = "results/hardware/microkernel.json"
 AGENT_DIR = "results/agent"
 SMOKE_TRIALS = 2
@@ -81,6 +82,17 @@ def build_parser() -> argparse.ArgumentParser:
     noise = commands.add_parser("noise-check", help="slowdown of a kernel beside busy processes")
     noise.add_argument("--problem", default="gemm", help="a key of PRIMARY (default gemm)")
     noise.add_argument("--out", type=Path, default=None, help=f"default {NOISE_JSON}")
+
+    heat = commands.add_parser(
+        "heat-check", help="slowdown of the planned best kernel under load and after a rest"
+    )
+    heat.add_argument("--problem", default="gemm", help="a problem key of the headline plan")
+    heat.add_argument("--hot-seconds", type=float, default=240.0, help="continuous load")
+    heat.add_argument(
+        "--rest-seconds", type=float, default=300.0, help="idle time before the rested runs"
+    )
+    heat.add_argument("--rested-runs", type=int, default=5)
+    heat.add_argument("--out", type=Path, default=None, help=f"default {HEAT_JSON}")
 
     check = commands.add_parser(
         "check-flaw",
@@ -232,6 +244,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _window_command(args)
     elif args.command == "noise-check":
         return _noise_command(args)
+    elif args.command == "heat-check":
+        return _heat_command(args)
     elif args.command == "check-flaw":
         return _check_flaw_command(args)
     elif args.command == "search":
@@ -764,6 +778,86 @@ def _noise_command(args: argparse.Namespace) -> int:
             sampler.stop()
             loaded_sampler.stop()
     print(json.dumps({"wrote": _shown(out), "remeasure_all_noisy": record["remeasure_all_noisy"]}))
+    return 0
+
+
+def _heat_command(args: argparse.Namespace) -> int:
+    import time
+
+    from kernelforge import headline
+    from kernelforge.codegen import generate
+    from kernelforge.codegen.compile import KernelCache, default_flags
+    from kernelforge.evaluator.bench import BenchResult, bench_binary, run_bench
+    from kernelforge.evaluator.evaluator import INPUT_SEED, TOLERANCES_FILE
+    from kernelforge.evaluator.heat import heat_check
+    from kernelforge.evaluator.lock import MachineLock
+    from kernelforge.evaluator.machine import machine_record, parse_therm, run_text
+    from kernelforge.problems import problem_id
+    from kernelforge.schedule.validate import validate_schedule
+
+    root = paths.repo_root()
+    out = args.out if args.out is not None else root / HEAT_JSON
+    try:
+        entries, _ = headline.load_plan(root)
+    except ValueError as error:
+        raise SystemExit(f"kf heat-check: {error}") from error
+    entry = next((e for e in entries if e.problem_key == args.problem and "best" in e.roles), None)
+    if entry is None:
+        raise SystemExit(f"kf heat-check: the headline plan has no best entry for {args.problem}")
+    vs = validate_schedule(entry.raw, entry.problem)
+    lib = KernelCache.default().build(generate(vs), default_flags(root))
+    exe = bench_binary()
+
+    # Each timing is a fresh kf-bench process, timed as the headline times it. Nothing is stored.
+    def measure() -> list[int]:
+        result = run_bench(
+            exe,
+            lib,
+            vs.problem,
+            seed=INPUT_SEED,
+            mode="validate-time",
+            timing=dict(headline.HEADLINE_TIMING),
+            workers=vs.schedule.threads,
+            reference_cache=paths.cache_dir() / "reference",
+            tolerances=root / TOLERANCES_FILE,
+        )
+        if not isinstance(result, BenchResult) or result.status != "ok":
+            raise SystemExit(f"kf heat-check: {entry.id} did not time cleanly: {result}")
+        return list(result.timing["samples_ns"])
+
+    def thermal() -> str | None:
+        return parse_therm(run_text(["pmset", "-g", "therm"]))
+
+    meta = {
+        "problem": problem_id(entry.problem),
+        "entry": entry.id,
+        "schedule_hash": entry.schedule_hash,
+        "plan": headline.PLAN_FILE.as_posix(),
+        "timing": dict(headline.HEADLINE_TIMING),
+        "machine": machine_record(),
+    }
+    with MachineLock():
+        record = heat_check(
+            measure,
+            time.monotonic,
+            time.sleep,
+            thermal,
+            out,
+            meta,
+            hot_s=args.hot_seconds,
+            rest_s=args.rest_seconds,
+            rested_runs=args.rested_runs,
+        )
+    summary = record["summary"]
+    print(
+        json.dumps(
+            {
+                "wrote": _shown(out),
+                "hot_slowdown": round(summary["hot_slowdown"], 3),
+                "rested_slowdown": round(summary["rested_slowdown"], 3),
+            }
+        )
+    )
     return 0
 
 
