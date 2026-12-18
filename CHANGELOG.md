@@ -24,6 +24,8 @@ The first release. Scope and its boundaries are in `docs/design/0008-scope.md`.
   keyed by schedule, generator version, kernel headers and compiler flags, a refusal to record a
   headline measurement from a dirty tree, and one committed list of kernels for all three headline
   windows (`kf headline --plan`).
+- `kf heat-check`, which times one kernel under continuous load and again after a rest: the
+  measurement machine is fanless and slows under load without a thermal warning.
 - A measured roofline from microbenchmarks of the NEON peak and of memory bandwidth, a traffic
   model for each operator, and an analytic cost model.
 - Three search methods on an equal trial budget: random, cost-model guided, and an agent that

@@ -148,6 +148,32 @@ A figure that is above the 5% line used by the search analysis is reported as it
 value of the best-known kernel settles the best-known time of its problem, and the search verdict
 uses the re-measured values (`docs/search.md`).
 
+### Heat
+
+The measurement machine is a fanless MacBook Air (`Mac14,2`). Under continuous load it slows down
+without `pmset -g therm` recording a thermal or performance warning, so the thermal state of every
+record reads `nominal` all the same.
+
+- Window 1 timed its three rounds back to back in about four minutes. Taking each entry's round
+  median over its round 1 median, 40 of the 43 entries ran slower in round 2 and 42 in round 3; the
+  median ratio was 1.05 for round 2 and 1.08 for round 3 (`results/headline/window-1.json`).
+- `kf heat-check`, a diagnostic outside the headline protocol, times the best GEMM kernel of the
+  plan in fresh `kf-bench` processes for 240 s without a pause, rests for 300 s, and times it five
+  more times, with the headline timing settings (`results/hardware/heat-check.json`). The first
+  timing had a median of 36.93 ms; the timings of the last minute of load, 43.11 ms (1.17 times
+  the first); the timings after the rest, 36.35 ms. `pmset` recorded no warning before the load,
+  after it, or at the end.
+
+What this means for the headline figures:
+
+- The protocol was fixed before window 1 and does not change between windows, so the three
+  windows stay comparable. Their pooled medians mix samples from a cool and a warm machine, and
+  are reported as they are.
+- Every round times the entries in the same order, so an entry early in a round runs on a cooler
+  machine than one late in it. A difference of a few percent between entries of one problem is
+  not resolved by the headline figures.
+- The PyTorch baselines are timed after the three rounds, on a warm machine.
+
 ## What the tables show
 
 `kf report --out <dir>` renders the tables and figures from the committed results; it measures
