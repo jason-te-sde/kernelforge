@@ -29,3 +29,10 @@ uv run --locked kf reproduce --quick
 `kf reproduce --full` validates and times every shape of the experiments (hours), and
 `kf reproduce --replay` re-measures the committed agent proposals; its output says "re-measured
 recorded proposals".
+
+## Related work
+
+kernelforge is a small experiment in an established direction: schedule search with cost models
+(TVM, AutoTVM, Ansor, MetaSchedule, the Halide autoscheduler) and language models that write or
+optimize kernels (KernelBench, AlphaEvolve, Autocomp, KernelCraft, MobileKernelBench).
+`docs/related-work.md` cites them and says how this repository's setting differs.
