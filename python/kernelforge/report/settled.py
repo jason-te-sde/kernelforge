@@ -76,6 +76,68 @@ def headline_values(windows: Sequence[Path]) -> tuple[dict[str, dict[str, Any]],
     return values, left_out
 
 
+def _variant_median(value: Any) -> int | None:
+    """A baseline variant is stored either as its median in ns or as a dict with `median_ns`."""
+    raw = value.get("median_ns") if isinstance(value, dict) else value
+    return None if raw is None else int(raw)
+
+
+def baseline_values(windows: Sequence[Path]) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+    """The settled value of every PyTorch baseline timed quietly in every window.
+
+    Keyed `<problem_id>-t<threads>`; each variant's value is the median of its window medians.
+    A baseline that is absent or not quiet in a window is left out, keyed `baseline:<key>`.
+    """
+    loaded = [json.loads(Path(w).read_text(encoding="utf-8")) for w in windows]
+    labels = [str(data.get("window_index", position)) for position, data in enumerate(loaded, 1)]
+    meta: dict[str, dict[str, Any]] = {}
+    seen: dict[str, dict[int, dict[str, Any]]] = defaultdict(dict)
+    noisy: dict[str, list[str]] = defaultdict(list)
+    for position, data in enumerate(loaded):
+        for item in data.get("baselines", []):
+            key = f"{item['problem_id']}-t{item['threads']}"
+            meta.setdefault(key, item)
+            if item.get("quiet") is True:
+                seen[key][position] = item
+            else:
+                noisy[key].append(labels[position])
+    values: dict[str, dict[str, Any]] = {}
+    left_out: dict[str, str] = {}
+    for key, item in meta.items():
+        if len(seen[key]) == len(loaded):
+            variants: dict[str, dict[str, Any]] = {}
+            for name in item["variants"]:
+                per_window = [
+                    _variant_median(seen[key][p]["variants"].get(name)) for p in range(len(loaded))
+                ]
+                if any(m is None for m in per_window):
+                    continue
+                medians = [int(m) for m in per_window if m is not None]
+                variants[name] = {
+                    "label": item["labels"][name],
+                    "window_medians_ns": medians,
+                    "value_ns": int(statistics.median(medians)),
+                }
+            values[key] = {
+                "problem_id": item["problem_id"],
+                "threads": item["threads"],
+                "variants": variants,
+            }
+            continue
+        absent = [
+            labels[p]
+            for p in range(len(loaded))
+            if p not in seen[key] and labels[p] not in noisy[key]
+        ]
+        parts = []
+        if noisy[key]:
+            parts.append("not quiet in window " + ", ".join(noisy[key]))
+        if absent:
+            parts.append("absent from window " + ", ".join(absent))
+        left_out[f"baseline:{key}"] = "; ".join(parts)
+    return values, left_out
+
+
 def settled_best(values: dict[str, dict[str, Any]]) -> dict[str, str]:
     """The listed kernel with the lowest value of each problem key; ties go to the lower hash."""
     best: dict[str, tuple[int, str, str]] = {}
@@ -107,6 +169,35 @@ def _search_values(store: MeasurementStore, pid: str) -> dict[str, int]:
             digest = rec.key.schedule_hash
             out[digest] = min(out.get(digest, ns), ns)
     return out
+
+
+def add_search_values(store: MeasurementStore, values: dict[str, dict[str, Any]]) -> None:
+    """Gives every listed kernel `search_ns`: the pre-headline search value of its schedule on its
+    own problem, or None when it has none."""
+    tables: dict[str, dict[str, int]] = {}
+    for item in values.values():
+        pid = item["problem_id"]
+        if pid not in tables:
+            tables[pid] = _search_values(store, pid)
+        item["search_ns"] = tables[pid].get(item["schedule_hash"])
+
+
+REQUIRED_KEYS = ("best", "entries", "fusion", "spread", "verdict", "windows")
+
+
+def load_settled(root: Path) -> dict[str, Any] | None:
+    """`results/headline/settled.json` as a dict, None when absent.
+
+    Raises ValueError naming the file and the key when a top-level key is missing.
+    """
+    path = Path(root) / SETTLED_FILE
+    if not path.is_file():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for key in REQUIRED_KEYS:
+        if not isinstance(data, dict) or key not in data:
+            raise ValueError(f"{SETTLED_FILE.as_posix()} is malformed: missing key {key!r}")
+    return data  # type: ignore[no-any-return]
 
 
 def _label(header: dict[str, Any], default_kind: str) -> str:
@@ -200,7 +291,10 @@ def write_settled(root: Path) -> Path:
     root = Path(root)
     windows = sorted((root / RESULT_DIR).glob("window-*.json"))
     values, left_out = headline_values(windows)
+    baselines, baseline_left_out = baseline_values(windows)
+    left_out.update(baseline_left_out)
     store = MeasurementStore(root)
+    add_search_values(store, values)
     verdict: dict[str, Any] = {}
     for key, problem in PRIMARY.items():
         pid = problem_id(problem)
@@ -218,6 +312,7 @@ def write_settled(root: Path) -> Path:
     document = {
         "windows": [json.loads(w.read_text(encoding="utf-8"))["window_id"] for w in windows],
         "entries": values,
+        "baselines": baselines,
         "left_out": left_out,
         "best": {k: v for k, v in settled_best(values).items() if k in PRIMARY},
         "fusion": _fusion(values, root),

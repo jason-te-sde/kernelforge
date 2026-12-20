@@ -734,6 +734,7 @@ def _export_command(args: argparse.Namespace) -> int:
     root = paths.repo_root()
     out = args.out if args.out is not None else root / "generated"
     result = export_best(MeasurementStore(root), root, out)
+    print(f"source: {result['source']}")
     for name in result["exported"]:
         print(f"exported {_shown(out / name)}")
     for key, reason in sorted(result["skipped"].items()):

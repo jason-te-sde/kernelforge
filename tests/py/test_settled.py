@@ -201,6 +201,10 @@ def test_write_settled_matches_committed_windows(tmp_path):
     assert verdict["deepseek-v4-pro-0813"]["helped"] is True
     assert verdict["qwen3.8-max"]["helped"] is False
     assert data["verdict"]["gemm"]["search_only"]
+    assert abs(data["entries"]["gemm-7a66d0e243c4"]["search_ns"] - 55.70e6) < 0.01e6
+    assert abs(data["entries"]["gemm-e0ac2b47be16"]["search_ns"] - 36.118e6) < 0.01e6
+    variants = data["baselines"]["gemm-2048x2048x2048-none-t8"]["variants"]
+    assert [v["label"] for v in variants.values()] == ["torch.mm"]
 
 
 def test_same_hash_in_another_problem_does_not_change_the_value(tmp_path):
@@ -213,3 +217,99 @@ def test_same_hash_in_another_problem_does_not_change_the_value(tmp_path):
     # b is 1200 ns here, outside 1.05 x 1000; the other problem's 100 ns must not leak in
     assert out["runs"] == {"random-gemm-s0": 101}
     assert out["best_ns"] == 1000
+
+
+def baseline(variants: dict, threads: int = 8, quiet: bool = True, pid: str = "p") -> dict:
+    return {
+        "problem_id": pid,
+        "threads": threads,
+        "quiet": quiet,
+        "labels": {name: f"torch.{name}" for name in variants},
+        "variants": variants,
+    }
+
+
+def write_baseline_windows(tmp_path: Path, per_window: list[list[dict]]) -> list[Path]:
+    paths = []
+    for index, items in enumerate(per_window, start=1):
+        path = tmp_path / f"window-{index}.json"
+        path.write_text(
+            json.dumps({"window_id": f"w{index}", "window_index": index, "baselines": items}),
+            encoding="utf-8",
+        )
+        paths.append(path)
+    return paths
+
+
+def test_baseline_value_is_median_of_window_medians(tmp_path):
+    windows = write_baseline_windows(
+        tmp_path, [[baseline({"mm": {"median_ns": m}})] for m in (30, 50, 40)]
+    )
+    values, left_out = settled.baseline_values(windows)
+    assert left_out == {}
+    item = values["p-t8"]
+    assert (item["problem_id"], item["threads"]) == ("p", 8)
+    assert item["variants"]["mm"] == {
+        "label": "torch.mm",
+        "window_medians_ns": [30, 50, 40],
+        "value_ns": 40,
+    }
+
+
+def test_baseline_reads_int_and_dict_variants(tmp_path):
+    per_window = [
+        [baseline({"mm": 30})],
+        [baseline({"mm": {"median_ns": 50, "cv": 0.1}})],
+        [baseline({"mm": 40})],
+    ]
+    values, _ = settled.baseline_values(write_baseline_windows(tmp_path, per_window))
+    assert values["p-t8"]["variants"]["mm"]["window_medians_ns"] == [30, 50, 40]
+
+
+def test_baseline_not_quiet_in_a_window_is_left_out(tmp_path):
+    per_window = [
+        [baseline({"mm": 30})],
+        [baseline({"mm": 30}, quiet=False)],
+        [baseline({"mm": 30})],
+    ]
+    values, left_out = settled.baseline_values(write_baseline_windows(tmp_path, per_window))
+    assert values == {}
+    assert "window 2" in left_out["baseline:p-t8"]
+
+
+def test_baseline_missing_from_a_window_is_left_out(tmp_path):
+    per_window = [[baseline({"mm": 30})], [], [baseline({"mm": 30})]]
+    values, left_out = settled.baseline_values(write_baseline_windows(tmp_path, per_window))
+    assert values == {}
+    assert "absent from window 2" in left_out["baseline:p-t8"]
+
+
+def test_entries_carry_search_ns(tmp_path):
+    root, store = make_root(tmp_path)
+    store.append(record(PID, h("a"), 1500))
+    store.append(replace(record(PID, h("b"), 1040), record_id="hb", headline=True))
+    per_window = [[entry("gemm-a", h("a"), 1000), entry("gemm-b", h("b"), 1040)]] * 3
+    values, _ = settled.headline_values(write_windows(tmp_path, per_window))
+    settled.add_search_values(store, values)
+    assert values["gemm-a"]["search_ns"] == 1500
+    assert values["gemm-b"]["search_ns"] is None
+
+
+def test_load_settled_absent_is_none(tmp_path):
+    assert settled.load_settled(tmp_path) is None
+
+
+def test_load_settled_missing_key_names_it(tmp_path):
+    path = tmp_path / settled.SETTLED_FILE
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"windows": [], "entries": {}}), encoding="utf-8")
+    with pytest.raises(ValueError, match=r"settled\.json.*best"):
+        settled.load_settled(tmp_path)
+
+
+def test_load_settled_returns_the_document(tmp_path):
+    doc = {k: {} for k in ("best", "entries", "fusion", "spread", "verdict", "windows")}
+    path = tmp_path / settled.SETTLED_FILE
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    assert settled.load_settled(tmp_path) == doc

@@ -16,7 +16,7 @@ from kernelforge.codegen import generate
 from kernelforge.evaluator.store import MeasurementStore
 from kernelforge.headline import load_plan
 from kernelforge.problems import PRIMARY, Problem, problem_id
-from kernelforge.report.settled import SETTLED_FILE
+from kernelforge.report.settled import SETTLED_FILE, load_settled
 from kernelforge.schedule.validate import validate_schedule
 from kernelforge.search.best import all_problems, find_best
 
@@ -47,7 +47,9 @@ def render(key: str, raw: dict[str, Any], schedule_hash: str, source: str) -> st
 def _settled_best(root: Path) -> tuple[dict[str, tuple[dict[str, Any], str]], dict[str, str]]:
     """The settled best of each primary problem from `settled.json`, with its raw schedule from
     the headline plan, and the reason for each primary problem without one."""
-    settled = json.loads((root / SETTLED_FILE).read_text(encoding="utf-8"))
+    settled = load_settled(root)
+    if settled is None:
+        raise ValueError(f"{SETTLED_FILE.as_posix()} is absent")
     entries = {e.id: e for e in load_plan(root)[0]}
     found: dict[str, tuple[dict[str, Any], str]] = {}
     skipped: dict[str, str] = {}

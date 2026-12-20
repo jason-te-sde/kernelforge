@@ -65,3 +65,9 @@ def test_space_freeze_refuses_unknown_kind():
     with pytest.raises(SystemExit) as exit_info:
         main(["space", "freeze", "--kind", "nope"])
     assert exit_info.value.code == 2
+
+
+def test_export_best_prints_its_source(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(paths, "repo_root", lambda: tmp_path)
+    assert main(["export-best", "--out", str(tmp_path / "out")]) == 0
+    assert "source: search" in capsys.readouterr().out

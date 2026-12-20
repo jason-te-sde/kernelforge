@@ -139,7 +139,17 @@ def _write_settled_fixture(root, raw, entry_id="gemm-aaaaaaaaaaaa"):
         json.dumps({"entries": [plan_entry], "skipped": {}}), encoding="utf-8"
     )
     (headline / "settled.json").write_text(
-        json.dumps({"best": {"gemm": entry_id}, "entries": {entry_id: {}}}), encoding="utf-8"
+        json.dumps(
+            {
+                "best": {"gemm": entry_id},
+                "entries": {entry_id: {}},
+                "fusion": {},
+                "spread": {},
+                "verdict": {},
+                "windows": [],
+            }
+        ),
+        encoding="utf-8",
     )
     return schedule_hash
 

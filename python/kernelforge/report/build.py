@@ -20,7 +20,7 @@ from kernelforge.model.traffic_gemm import gemm_traffic
 from kernelforge.model.traffic_moe import traffic_moe
 from kernelforge.problems import PRIMARY, problem_id
 from kernelforge.report import plots, tables
-from kernelforge.report.settled import SETTLED_FILE
+from kernelforge.report.settled import load_settled
 from kernelforge.schedule.validate import validate_schedule
 from kernelforge.search.analysis import load_logs
 from kernelforge.search.best import all_problems
@@ -71,10 +71,9 @@ def roofline_points(
 
 
 def _settled_section(root: Path) -> str:
-    path = root / SETTLED_FILE
-    if not path.is_file():
+    settled = load_settled(root)
+    if settled is None:
         return ""
-    settled = json.loads(path.read_text(encoding="utf-8"))
     entries = settled["entries"]
     rows = []
     for key, entry_id in settled["best"].items():

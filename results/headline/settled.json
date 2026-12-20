@@ -1,4 +1,270 @@
 {
+  "baselines": {
+    "attention-h8-l2048-d64-causal-t1": {
+      "problem_id": "attention-h8-l2048-d64-causal",
+      "threads": 1,
+      "variants": {
+        "naive": {
+          "label": "naive matmul + softmax + matmul",
+          "value_ns": 82658979,
+          "window_medians_ns": [
+            82576146,
+            83584771,
+            82658979
+          ]
+        },
+        "sdpa": {
+          "label": "torch.nn.functional.scaled_dot_product_attention",
+          "value_ns": 29577083,
+          "window_medians_ns": [
+            29888708,
+            29071333,
+            29577083
+          ]
+        }
+      }
+    },
+    "attention-h8-l2048-d64-causal-t8": {
+      "problem_id": "attention-h8-l2048-d64-causal",
+      "threads": 8,
+      "variants": {
+        "naive": {
+          "label": "naive matmul + softmax + matmul",
+          "value_ns": 40228041,
+          "window_medians_ns": [
+            40097625,
+            41685125,
+            40228041
+          ]
+        },
+        "sdpa": {
+          "label": "torch.nn.functional.scaled_dot_product_attention",
+          "value_ns": 9063188,
+          "window_medians_ns": [
+            8991229,
+            9212958,
+            9063188
+          ]
+        }
+      }
+    },
+    "attention-h8-l2048-d64-noncausal-t1": {
+      "problem_id": "attention-h8-l2048-d64-noncausal",
+      "threads": 1,
+      "variants": {
+        "naive": {
+          "label": "naive matmul + softmax + matmul",
+          "value_ns": 65505041,
+          "window_medians_ns": [
+            65411854,
+            66776500,
+            65505041
+          ]
+        },
+        "sdpa": {
+          "label": "torch.nn.functional.scaled_dot_product_attention",
+          "value_ns": 45143395,
+          "window_medians_ns": [
+            45143395,
+            44688604,
+            45160937
+          ]
+        }
+      }
+    },
+    "attention-h8-l2048-d64-noncausal-t8": {
+      "problem_id": "attention-h8-l2048-d64-noncausal",
+      "threads": 8,
+      "variants": {
+        "naive": {
+          "label": "naive matmul + softmax + matmul",
+          "value_ns": 32191417,
+          "window_medians_ns": [
+            32191417,
+            33170958,
+            32191104
+          ]
+        },
+        "sdpa": {
+          "label": "torch.nn.functional.scaled_dot_product_attention",
+          "value_ns": 14679666,
+          "window_medians_ns": [
+            14679666,
+            14452416,
+            14754312
+          ]
+        }
+      }
+    },
+    "attention-h8-l4096-d64-noncausal-t1": {
+      "problem_id": "attention-h8-l4096-d64-noncausal",
+      "threads": 1,
+      "variants": {
+        "naive": {
+          "label": "naive matmul + softmax + matmul",
+          "value_ns": 278397604,
+          "window_medians_ns": [
+            278254250,
+            281740250,
+            278397604
+          ]
+        },
+        "sdpa": {
+          "label": "torch.nn.functional.scaled_dot_product_attention",
+          "value_ns": 181150437,
+          "window_medians_ns": [
+            183794166,
+            178342541,
+            181150437
+          ]
+        }
+      }
+    },
+    "attention-h8-l4096-d64-noncausal-t8": {
+      "problem_id": "attention-h8-l4096-d64-noncausal",
+      "threads": 8,
+      "variants": {
+        "naive": {
+          "label": "naive matmul + softmax + matmul",
+          "value_ns": 143418625,
+          "window_medians_ns": [
+            143085979,
+            149042500,
+            143418625
+          ]
+        },
+        "sdpa": {
+          "label": "torch.nn.functional.scaled_dot_product_attention",
+          "value_ns": 56484791,
+          "window_medians_ns": [
+            56484791,
+            60337250,
+            52726896
+          ]
+        }
+      }
+    },
+    "gemm-2048x2048x2048-none-t1": {
+      "problem_id": "gemm-2048x2048x2048-none",
+      "threads": 1,
+      "variants": {
+        "mm": {
+          "label": "torch.mm",
+          "value_ns": 17852271,
+          "window_medians_ns": [
+            18220479,
+            17852271,
+            17537416
+          ]
+        }
+      }
+    },
+    "gemm-2048x2048x2048-none-t8": {
+      "problem_id": "gemm-2048x2048x2048-none",
+      "threads": 8,
+      "variants": {
+        "mm": {
+          "label": "torch.mm",
+          "value_ns": 17782417,
+          "window_medians_ns": [
+            17523250,
+            18237229,
+            17782417
+          ]
+        }
+      }
+    },
+    "gemm-512x4096x1024-bias_gelu-t1": {
+      "problem_id": "gemm-512x4096x1024-bias_gelu",
+      "threads": 1,
+      "variants": {
+        "addmm_gelu": {
+          "label": "torch.addmm + GELU (tanh)",
+          "value_ns": 13498041,
+          "window_medians_ns": [
+            13498041,
+            13685542,
+            13047500
+          ]
+        }
+      }
+    },
+    "gemm-512x4096x1024-bias_gelu-t8": {
+      "problem_id": "gemm-512x4096x1024-bias_gelu",
+      "threads": 8,
+      "variants": {
+        "addmm_gelu": {
+          "label": "torch.addmm + GELU (tanh)",
+          "value_ns": 6952750,
+          "window_medians_ns": [
+            6952750,
+            7058375,
+            6890312
+          ]
+        }
+      }
+    },
+    "moe-t1024-d1024-f2048-e8-k2-half_to_one-t1": {
+      "problem_id": "moe-t1024-d1024-f2048-e8-k2-half_to_one",
+      "threads": 1,
+      "variants": {
+        "moe_forward": {
+          "label": "hand-written PyTorch MoE layer (per-expert loop; not an optimised library operator)",
+          "value_ns": 43087479,
+          "window_medians_ns": [
+            42933396,
+            43989354,
+            43087479
+          ]
+        }
+      }
+    },
+    "moe-t1024-d1024-f2048-e8-k2-half_to_one-t8": {
+      "problem_id": "moe-t1024-d1024-f2048-e8-k2-half_to_one",
+      "threads": 8,
+      "variants": {
+        "moe_forward": {
+          "label": "hand-written PyTorch MoE layer (per-expert loop; not an optimised library operator)",
+          "value_ns": 34406166,
+          "window_medians_ns": [
+            34333375,
+            35784708,
+            34406166
+          ]
+        }
+      }
+    },
+    "moe-t1024-d1024-f2048-e8-k2-none-t1": {
+      "problem_id": "moe-t1024-d1024-f2048-e8-k2-none",
+      "threads": 1,
+      "variants": {
+        "moe_forward": {
+          "label": "hand-written PyTorch MoE layer (per-expert loop; not an optimised library operator)",
+          "value_ns": 43230416,
+          "window_medians_ns": [
+            43230416,
+            43973167,
+            43065687
+          ]
+        }
+      }
+    },
+    "moe-t1024-d1024-f2048-e8-k2-none-t8": {
+      "problem_id": "moe-t1024-d1024-f2048-e8-k2-none",
+      "threads": 8,
+      "variants": {
+        "moe_forward": {
+          "label": "hand-written PyTorch MoE layer (per-expert loop; not an optimised library operator)",
+          "value_ns": 34697875,
+          "window_medians_ns": [
+            34331458,
+            35660792,
+            34697875
+          ]
+        }
+      }
+    }
+  },
   "best": {
     "attention": "attention-738846ec72c7",
     "gemm": "gemm-e0ac2b47be16",
@@ -13,6 +279,7 @@
         "top5:random"
       ],
       "schedule_hash": "0ccb7a8ffb7b276751023498f5a1b78fd5490f9ca72d05ae492319f13240e757",
+      "search_ns": 32037375,
       "value_ns": 31509083,
       "window_medians_ns": [
         30268645,
@@ -29,6 +296,7 @@
         "fused_best"
       ],
       "schedule_hash": "220fde5e5ec8257baf7304a38b631159bd8975573760c06b2bcd189bc8a49e73",
+      "search_ns": 29252709,
       "value_ns": 27498229,
       "window_medians_ns": [
         26205417,
@@ -43,6 +311,7 @@
         "top5:random"
       ],
       "schedule_hash": "4b09d7d19be4c09c3a9b19643942c79b148cf95bb46199d140f09bff91ce9ede",
+      "search_ns": 33373208,
       "value_ns": 33845625,
       "window_medians_ns": [
         33063291,
@@ -57,6 +326,7 @@
         "top5:cost"
       ],
       "schedule_hash": "4c9cfce25bd703a8e489bbc097691a1e6d894472248509a8be66ad077a5f268b",
+      "search_ns": 30461791,
       "value_ns": 28748666,
       "window_medians_ns": [
         27732958,
@@ -71,6 +341,7 @@
         "unfused_best"
       ],
       "schedule_hash": "593d326accc599df968940ff2f73d05653bd20b2ef861ca057b2a6d83a837972",
+      "search_ns": 56299375,
       "value_ns": 48640520,
       "window_medians_ns": [
         48140249,
@@ -86,6 +357,7 @@
         "top5:random"
       ],
       "schedule_hash": "5d1ee48b57817af52fd928a1f510bc8719837339b3fc77f09cd701e1bf4c9c22",
+      "search_ns": 29395709,
       "value_ns": 30918583,
       "window_medians_ns": [
         28974833,
@@ -100,6 +372,7 @@
         "top5:random"
       ],
       "schedule_hash": "738846ec72c77e29325feb1a880f3db63307784febc5efe33035e8570afce6a5",
+      "search_ns": 29389583,
       "value_ns": 27378979,
       "window_medians_ns": [
         26782896,
@@ -114,6 +387,7 @@
         "top5:cost"
       ],
       "schedule_hash": "9100d36ca7b1a2b66ce55f0cc2690c7f614139095209c990f262bc38e09834be",
+      "search_ns": 30994375,
       "value_ns": 31162020,
       "window_medians_ns": [
         30257020,
@@ -128,6 +402,7 @@
         "top5:random"
       ],
       "schedule_hash": "add56a8a7e2115d6081868c51ecab03a0ee16ed540c6b234f4f87e15f63fae36",
+      "search_ns": 32874083,
       "value_ns": 30204354,
       "window_medians_ns": [
         30204354,
@@ -142,6 +417,7 @@
         "top5:cost"
       ],
       "schedule_hash": "c867922e08bfddf935e56f6e1b560ca14c3a413222273d058e712b595036695c",
+      "search_ns": 30237500,
       "value_ns": 30649000,
       "window_medians_ns": [
         29153437,
@@ -156,6 +432,7 @@
         "parent_best"
       ],
       "schedule_hash": "220fde5e5ec8257baf7304a38b631159bd8975573760c06b2bcd189bc8a49e73",
+      "search_ns": null,
       "value_ns": 14975333,
       "window_medians_ns": [
         14860667,
@@ -170,6 +447,7 @@
         "parent_best"
       ],
       "schedule_hash": "220fde5e5ec8257baf7304a38b631159bd8975573760c06b2bcd189bc8a49e73",
+      "search_ns": null,
       "value_ns": 112481645,
       "window_medians_ns": [
         109210021,
@@ -184,6 +462,7 @@
         "top5:cost"
       ],
       "schedule_hash": "145135b8470ee0367ed1f0aa5b8046ba54d83a0e6825eabb0ccfce677c41842f",
+      "search_ns": 58873959,
       "value_ns": 55451312,
       "window_medians_ns": [
         53082292,
@@ -198,6 +477,7 @@
         "top5:cost"
       ],
       "schedule_hash": "1ffeef3a77d6c749c8dd8f70898573af10275dd8d01c120ce361c0828d59d5c9",
+      "search_ns": 59990791,
       "value_ns": 42772041,
       "window_medians_ns": [
         41440854,
@@ -212,6 +492,7 @@
         "top5:agent"
       ],
       "schedule_hash": "2394300165fa9f408864412012570e7db805d0df5a2ece51d04a84c1ffe5ec45",
+      "search_ns": 36190833,
       "value_ns": 40629541,
       "window_medians_ns": [
         38961396,
@@ -226,6 +507,7 @@
         "top5:agent"
       ],
       "schedule_hash": "3040614c94381f11d29105c3c1c76a3e66bd5e2cc532fa7d6f712bec6ae986c8",
+      "search_ns": 36166667,
       "value_ns": 40370750,
       "window_medians_ns": [
         38723062,
@@ -240,6 +522,7 @@
         "top5:cost"
       ],
       "schedule_hash": "43c4c4d3bf4905a87f5603e82f1ea56633ba497334b0e0c3f185fb29fe4c71c2",
+      "search_ns": 60539458,
       "value_ns": 58119541,
       "window_medians_ns": [
         56829312,
@@ -254,6 +537,7 @@
         "top5:cost"
       ],
       "schedule_hash": "4fa0611181fa132f2d848cb93d0cdbfcabc58a24719bcae5b1a76594c174a519",
+      "search_ns": 59736916,
       "value_ns": 54991667,
       "window_medians_ns": [
         54600937,
@@ -268,6 +552,7 @@
         "top5:cost"
       ],
       "schedule_hash": "767cd163c5f06d772a36d70e31f43fe88e66acdf5e01700d0a1e4dff423c7465",
+      "search_ns": 58585625,
       "value_ns": 43706167,
       "window_medians_ns": [
         40621625,
@@ -282,6 +567,7 @@
         "top5:random"
       ],
       "schedule_hash": "7a66d0e243c492d45ca4c5704446093762aa6e5b3751690e97f43cd96eb30c8e",
+      "search_ns": 55696750,
       "value_ns": 40469646,
       "window_medians_ns": [
         39022229,
@@ -296,6 +582,7 @@
         "top5:agent"
       ],
       "schedule_hash": "7cb0b15c37f765d8462aab5f6d37bdab7bb005a2ff20936a77edce0c62f700d9",
+      "search_ns": 36164750,
       "value_ns": 40258333,
       "window_medians_ns": [
         38496292,
@@ -310,6 +597,7 @@
         "top5:random"
       ],
       "schedule_hash": "81605a9b311b46d2c26210e350014d80a52f8f1cbc65ac30205d9b109d7fa039",
+      "search_ns": 64459875,
       "value_ns": 45584583,
       "window_medians_ns": [
         44031563,
@@ -324,6 +612,7 @@
         "top5:random"
       ],
       "schedule_hash": "a3e31c42a9b7eec8a965ea9f7d45e4dcc666826de375cc255c251a36713dda95",
+      "search_ns": 70583958,
       "value_ns": 42033500,
       "window_medians_ns": [
         42033500,
@@ -338,6 +627,7 @@
         "top5:agent"
       ],
       "schedule_hash": "bb02f19b5a8928ed18b60dc90b01dbb7e99f7c7cdd62361791423f0084e1d5ae",
+      "search_ns": 36228250,
       "value_ns": 40359541,
       "window_medians_ns": [
         38473250,
@@ -352,6 +642,7 @@
         "top5:random"
       ],
       "schedule_hash": "bde4c18507832034f52ced98d8debfb1540f7f3504deffae124a52a953fc5701",
+      "search_ns": 67706958,
       "value_ns": 46139021,
       "window_medians_ns": [
         46127333,
@@ -366,6 +657,7 @@
         "top5:random"
       ],
       "schedule_hash": "bed69f049a2d94d3a3a366d9d2a8f16ca055cde0eef29408bc3d400aeb359e05",
+      "search_ns": 64196250,
       "value_ns": 48350750,
       "window_medians_ns": [
         46217292,
@@ -381,6 +673,7 @@
         "top5:agent"
       ],
       "schedule_hash": "e0ac2b47be16e15ca26e88b31a386f036bc722c5a627ebfa73dc636f1676cae7",
+      "search_ns": 36118333,
       "value_ns": 39922354,
       "window_medians_ns": [
         38499083,
@@ -395,6 +688,7 @@
         "top5:cost"
       ],
       "schedule_hash": "0f089d8bc971028ec3163f34654438ec8f9ebd8cf26a1baa127d7927690118f3",
+      "search_ns": 18946375,
       "value_ns": 15015541,
       "window_medians_ns": [
         14814250,
@@ -409,6 +703,7 @@
         "top5:cost"
       ],
       "schedule_hash": "1b972bf6dd74ef13aa5627a05b1a97ac1d06b20600a7d072578e777ea1e5d7a1",
+      "search_ns": 19291167,
       "value_ns": 16695500,
       "window_medians_ns": [
         16695500,
@@ -423,6 +718,7 @@
         "top5:cost"
       ],
       "schedule_hash": "721749e8feb9885956c7c911e96850d927b0665153fd99ade2bfa8a6221cac8b",
+      "search_ns": 18800875,
       "value_ns": 15273791,
       "window_medians_ns": [
         15099583,
@@ -439,6 +735,7 @@
         "fused_best"
       ],
       "schedule_hash": "75b4199cd26f3fb4a8498f78d45d6ee4394c83ea90d1e1c4926fd5f4a20ae437",
+      "search_ns": 18088250,
       "value_ns": 17740791,
       "window_medians_ns": [
         17680750,
@@ -454,6 +751,7 @@
         "unfused_best"
       ],
       "schedule_hash": "cc46925bbcba8efcfbf989435a02be4aff832153e9323e054931653d1a665dd3",
+      "search_ns": 18910416,
       "value_ns": 16101500,
       "window_medians_ns": [
         15983542,
@@ -468,6 +766,7 @@
         "top5:random"
       ],
       "schedule_hash": "69a3a77d691b765d17b1615c70631f46aeae546bdff543b1ec7644145c1eb4b7",
+      "search_ns": 71841833,
       "value_ns": 53885895,
       "window_medians_ns": [
         53475312,
@@ -482,6 +781,7 @@
         "top5:cost"
       ],
       "schedule_hash": "9134369d23e6fad2702e574c5ac13c1090216e71c44c4d53d292dc82bfdb0a51",
+      "search_ns": 54007209,
       "value_ns": 53118479,
       "window_medians_ns": [
         50444187,
@@ -496,6 +796,7 @@
         "top5:random"
       ],
       "schedule_hash": "924bd77d9a2db753393d1594a5123d3d61cbcfc2c20df8f44bd720ee426a5e85",
+      "search_ns": 66877083,
       "value_ns": 54897896,
       "window_medians_ns": [
         54208146,
@@ -510,6 +811,7 @@
         "top5:cost"
       ],
       "schedule_hash": "a48699b6681e8964c03cf18c78e356a96bb5bb0c49256ad2ecb8dc7b4232dca3",
+      "search_ns": 52698625,
       "value_ns": 55201041,
       "window_medians_ns": [
         54313729,
@@ -524,6 +826,7 @@
         "top5:random"
       ],
       "schedule_hash": "abd43fb1b14e5b627afba00089f24c75839e18f113e8d56a4e0556555c95bd75",
+      "search_ns": 59518458,
       "value_ns": 51039770,
       "window_medians_ns": [
         48645187,
@@ -539,6 +842,7 @@
         "top5:cost"
       ],
       "schedule_hash": "b028218a18d09384e2c6a26d2c2cf9397b45d3af76ab811eb64145807090ee7c",
+      "search_ns": 50729041,
       "value_ns": 54566646,
       "window_medians_ns": [
         52715854,
@@ -553,6 +857,7 @@
         "top5:cost"
       ],
       "schedule_hash": "c209c62bd8369d923a0864d69576cfe9ad20190f9cea3bae5ed76e7e9df874b5",
+      "search_ns": 52011208,
       "value_ns": 53984750,
       "window_medians_ns": [
         52645208,
@@ -567,6 +872,7 @@
         "top5:cost"
       ],
       "schedule_hash": "ce3c0627dbc49ac08592c6cf3c19dccf71951971ee61fc040efc2b761cd0d368",
+      "search_ns": 52991083,
       "value_ns": 55652688,
       "window_medians_ns": [
         55488895,
@@ -581,6 +887,7 @@
         "top5:random"
       ],
       "schedule_hash": "dbc7e72fa148387cdb22231682076edcd87a248b0416125170db2c5c3b808dcf",
+      "search_ns": 60840000,
       "value_ns": 56540874,
       "window_medians_ns": [
         54925646,
@@ -595,6 +902,7 @@
         "top5:random"
       ],
       "schedule_hash": "f9f570c4e59b9d378a9f2bd17b96b9afd474f2ae593274d00c838d0458b1b882",
+      "search_ns": 62360667,
       "value_ns": 53679667,
       "window_medians_ns": [
         52961958,
@@ -609,6 +917,7 @@
         "parent_best"
       ],
       "schedule_hash": "b028218a18d09384e2c6a26d2c2cf9397b45d3af76ab811eb64145807090ee7c",
+      "search_ns": null,
       "value_ns": 69983021,
       "window_medians_ns": [
         69983021,
