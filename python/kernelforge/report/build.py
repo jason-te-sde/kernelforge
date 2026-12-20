@@ -226,6 +226,10 @@ def build_report(
         sections.append(_settled_section(root))
         settled = load_settled(root)
         if settled is None:
+            sections.append(
+                "\nNo settled values (results/headline/settled.json): "
+                f"the tables below use the latest window, {windows[-1].name}.\n"
+            )
             sections.append("\n### Best kernels\n\n" + tables.best_table(latest, hw))
             sections.append("\n### Against PyTorch\n\n" + tables.baseline_table(latest))
             sections.append("\n### Fusion\n\n" + tables.fusion_table(latest, hw))

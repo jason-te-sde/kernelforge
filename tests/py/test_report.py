@@ -198,3 +198,23 @@ def test_settled_verdict_heading_is_in_ms_and_only_gemm_has_a_table(tmp_path):
     assert verdict.count("Re-measured:") == 1
     assert verdict.index("Re-measured:") > verdict.index("**gemm**")
     assert verdict.index("Re-measured:") < verdict.index("**gemm_mlp**")
+
+
+def test_report_says_when_settled_json_is_missing(tmp_path):
+    root = tmp_path / "repo"
+    shutil.copytree(REAL / "results" / "hardware", root / "results" / "hardware")
+    headline = root / "results" / "headline"
+    headline.mkdir(parents=True)
+    for n in (1, 2, 3):
+        shutil.copy(REAL / "results" / "headline" / f"window-{n}.json", headline)
+    shutil.copy(REAL / "results" / "headline" / "plan.json", headline / "plan.json")
+    build.build_report(root, tmp_path / "out")
+    text = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
+    note = (
+        "No settled values (results/headline/settled.json): "
+        "the tables below use the latest window, window-3.json."
+    )
+    assert note in text
+    shutil.copy(REAL / "results" / "headline" / "settled.json", headline / "settled.json")
+    build.build_report(root, tmp_path / "out2")
+    assert "No settled values" not in (tmp_path / "out2" / "report.md").read_text(encoding="utf-8")
