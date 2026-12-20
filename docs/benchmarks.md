@@ -168,7 +168,9 @@ record reads `nominal` all the same.
   more times, with the headline timing settings (`results/hardware/heat-check.json`). The first
   timing had a median of 36.93 ms; the timings of the last minute of load, 43.11 ms (1.17 times
   the first); the timings after the rest, 36.35 ms. `pmset` recorded no warning before the load,
-  after it, or at the end.
+  after it, or at the end. `--entry ID` (repeatable) times the given plan entries in turn under
+  one load instead, and `--tail-seconds` sets the end of the load that the summary compares with
+  the first timing.
 
 What this means for the headline figures:
 

@@ -5,9 +5,10 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 from kernelforge import __version__, paths
 from kernelforge.schedule.space import VALUE_SETS
@@ -92,6 +93,20 @@ def build_parser() -> argparse.ArgumentParser:
         "--rest-seconds", type=float, default=300.0, help="idle time before the rested runs"
     )
     heat.add_argument("--rested-runs", type=int, default=5)
+    heat.add_argument(
+        "--entry",
+        action="append",
+        default=None,
+        metavar="ID",
+        help="a plan entry id to time (repeat to time several in turn); default: the best of "
+        "--problem",
+    )
+    heat.add_argument(
+        "--tail-seconds",
+        type=float,
+        default=60.0,
+        help="the end of the load that the summary compares with the first timing",
+    )
     heat.add_argument("--out", type=Path, default=None, help=f"default {HEAT_JSON}")
 
     check = commands.add_parser(
@@ -825,44 +840,64 @@ def _heat_command(args: argparse.Namespace) -> int:
         entries, _ = headline.load_plan(root)
     except ValueError as error:
         raise SystemExit(f"kf heat-check: {error}") from error
-    entry = next((e for e in entries if e.problem_key == args.problem and "best" in e.roles), None)
-    if entry is None:
-        raise SystemExit(f"kf heat-check: the headline plan has no best entry for {args.problem}")
-    vs = validate_schedule(entry.raw, entry.problem)
-    lib = KernelCache.default().build(generate(vs), default_flags(root))
+    if args.entry:
+        by_id = {e.id: e for e in entries}
+        for entry_id in args.entry:
+            if entry_id not in by_id:
+                raise SystemExit(f"kf heat-check: {entry_id} is not an entry of the headline plan")
+        chosen = [by_id[entry_id] for entry_id in dict.fromkeys(args.entry)]
+    else:
+        best = next(
+            (e for e in entries if e.problem_key == args.problem and "best" in e.roles), None
+        )
+        if best is None:
+            raise SystemExit(
+                f"kf heat-check: the headline plan has no best entry for {args.problem}"
+            )
+        chosen = [best]
+    kernels = []
+    for entry in chosen:
+        vs = validate_schedule(entry.raw, entry.problem)
+        kernels.append((entry, vs, KernelCache.default().build(generate(vs), default_flags(root))))
     exe = bench_binary()
 
     # Each timing is a fresh kf-bench process, timed as the headline times it. Nothing is stored.
-    def measure() -> list[int]:
-        result = run_bench(
-            exe,
-            lib,
-            vs.problem,
-            seed=INPUT_SEED,
-            mode="validate-time",
-            timing=dict(headline.HEADLINE_TIMING),
-            workers=vs.schedule.threads,
-            reference_cache=paths.cache_dir() / "reference",
-            tolerances=root / TOLERANCES_FILE,
-        )
-        if not isinstance(result, BenchResult) or result.status != "ok":
-            raise SystemExit(f"kf heat-check: {entry.id} did not time cleanly: {result}")
-        return list(result.timing["samples_ns"])
+    def measure_one(entry: Any, vs: Any, lib: Any) -> Callable[[], list[int]]:
+        def measure() -> list[int]:
+            result = run_bench(
+                exe,
+                lib,
+                vs.problem,
+                seed=INPUT_SEED,
+                mode="validate-time",
+                timing=dict(headline.HEADLINE_TIMING),
+                workers=vs.schedule.threads,
+                reference_cache=paths.cache_dir() / "reference",
+                tolerances=root / TOLERANCES_FILE,
+            )
+            if not isinstance(result, BenchResult) or result.status != "ok":
+                raise SystemExit(f"kf heat-check: {entry.id} did not time cleanly: {result}")
+            return list(result.timing["samples_ns"])
+
+        return measure
+
+    measures = {entry.id: measure_one(entry, vs, lib) for entry, vs, lib in kernels}
 
     def thermal() -> str | None:
         return parse_therm(run_text(["pmset", "-g", "therm"]))
 
+    several = len(chosen) > 1
     meta = {
-        "problem": problem_id(entry.problem),
-        "entry": entry.id,
-        "schedule_hash": entry.schedule_hash,
+        "problem": problem_id(chosen[0].problem),
+        "entry": [e.id for e in chosen] if several else chosen[0].id,
+        "schedule_hash": [e.schedule_hash for e in chosen] if several else chosen[0].schedule_hash,
         "plan": headline.PLAN_FILE.as_posix(),
         "timing": dict(headline.HEADLINE_TIMING),
         "machine": machine_record(),
     }
     with MachineLock():
         record = heat_check(
-            measure,
+            measures,
             time.monotonic,
             time.sleep,
             thermal,
@@ -871,17 +906,24 @@ def _heat_command(args: argparse.Namespace) -> int:
             hot_s=args.hot_seconds,
             rest_s=args.rest_seconds,
             rested_runs=args.rested_runs,
+            tail_s=args.tail_seconds,
         )
     summary = record["summary"]
-    print(
-        json.dumps(
-            {
-                "wrote": _shown(out),
-                "hot_slowdown": round(summary["hot_slowdown"], 3),
-                "rested_slowdown": round(summary["rested_slowdown"], 3),
+    shown: dict[str, Any] = {"wrote": _shown(out)}
+    if several:
+        shown["entries"] = {
+            entry_id: {
+                "hot_slowdown": round(per["hot_slowdown"], 3),
+                "rested_slowdown": round(per["rested_slowdown"], 3),
             }
-        )
-    )
+            for entry_id, per in summary["entries"].items()
+        }
+        if "pairs" in summary:
+            shown["hot_ratio_median"] = round(summary["pairs"]["hot_ratio_median"], 3)
+    else:
+        shown["hot_slowdown"] = round(summary["hot_slowdown"], 3)
+        shown["rested_slowdown"] = round(summary["rested_slowdown"], 3)
+    print(json.dumps(shown))
     return 0
 
 

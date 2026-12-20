@@ -1,4 +1,5 @@
 import json
+import statistics
 from pathlib import Path
 
 import pytest
@@ -45,7 +46,7 @@ def run(tmp_path: Path, **kwargs):
     machine = FakeMachine()
     out = tmp_path / "results" / "hardware" / "heat-check.json"
     record = heat_check(
-        machine.measure,
+        {"gemm-e0ac2b47be16": machine.measure},
         machine.clock,
         machine.sleep,
         machine.thermal,
@@ -137,3 +138,126 @@ def test_the_command_times_the_planned_best_of_the_problem(
     monkeypatch.setattr(paths, "repo_root", lambda: tmp_path)
     with pytest.raises(SystemExit, match="no best entry for gemm"):
         cli.main(["heat-check"])
+
+
+def run_two(tmp_path: Path, **kwargs):
+    """Entries `a` and `b`: `a` times at the machine's level, `b` at twice that level."""
+    machine = FakeMachine()
+    out = tmp_path / "soak.json"
+
+    def measure_a() -> list[int]:
+        return machine.measure()
+
+    def measure_b() -> list[int]:
+        return [2 * ns for ns in machine.measure()]
+
+    record = heat_check(
+        {"a": measure_a, "b": measure_b},
+        machine.clock,
+        machine.sleep,
+        machine.thermal,
+        out,
+        {"problem": "p", "entry": ["a", "b"]},
+        **{"hot_s": 120.0, "rest_s": 300.0, "rested_runs": 3, "tail_s": 60.0, **kwargs},
+    )
+    return machine, out, record
+
+
+def test_two_entries_alternate_in_hot_and_rested_phases(tmp_path: Path):
+    machine, _, record = run_two(tmp_path)
+    hot = [row["entry"] for row in record["hot"]]
+    assert hot == ["a", "b"] * (len(hot) // 2) and len(hot) == 12
+    assert [row["entry"] for row in record["rested"]] == ["a", "b"] * 3
+    assert machine.slept == [300.0]
+
+
+def test_two_entries_summary_has_per_entry_and_pairs(tmp_path: Path):
+    _, _, record = run_two(tmp_path)
+    summary = record["summary"]
+    assert set(summary) == {"entries", "pairs"}
+    for entry in ("a", "b"):
+        rows = [row for row in record["hot"] if row["entry"] == entry]
+        first = rows[0]["median_ns"]
+        tail = [r["median_ns"] for r in rows if r["t_s"] >= rows[-1]["t_s"] - 60.0]
+        per = summary["entries"][entry]
+        assert per["first_median_ns"] == first
+        assert per["hot_tail_median_ns"] == int(statistics.median(tail))
+        assert per["hot_tail_timings"] == len(tail)
+        assert set(per) == {
+            "first_median_ns",
+            "hot_tail_median_ns",
+            "hot_tail_timings",
+            "hot_slowdown",
+            "rested_median_ns",
+            "rested_slowdown",
+        }
+    ratios = [
+        record["hot"][i]["median_ns"] / record["hot"][i + 1]["median_ns"]
+        for i in range(0, len(record["hot"]), 2)
+    ]
+    pairs = summary["pairs"]
+    assert pairs["first"] == "a" and pairs["second"] == "b" and pairs["n"] == len(ratios)
+    assert pairs["hot_ratio_median"] == pytest.approx(statistics.median(ratios))
+    q1, _, q3 = statistics.quantiles(ratios, n=4, method="inclusive")
+    assert pairs["hot_ratio_q1"] == pytest.approx(q1)
+    assert pairs["hot_ratio_q3"] == pytest.approx(q3)
+
+
+def test_three_entries_have_no_pairs(tmp_path: Path):
+    machine = FakeMachine()
+    record = heat_check(
+        {k: machine.measure for k in "abc"},
+        machine.clock,
+        machine.sleep,
+        machine.thermal,
+        tmp_path / "x.json",
+        {},
+        hot_s=60.0,
+        rest_s=0.0,
+        rested_runs=1,
+        tail_s=30.0,
+    )
+    assert set(record["summary"]) == {"entries"}
+    assert set(record["summary"]["entries"]) == {"a", "b", "c"}
+
+
+def test_one_entry_record_unchanged(tmp_path: Path):
+    _, _, record = run(tmp_path)
+    assert "entry" not in record["hot"][0]
+    assert record["entry"] == "gemm-e0ac2b47be16"
+    assert set(record["summary"]) == {
+        "first_median_ns",
+        "hot_tail_median_ns",
+        "hot_tail_timings",
+        "hot_slowdown",
+        "rested_median_ns",
+        "rested_slowdown",
+    }
+
+
+def test_empty_measures_is_rejected_before_writing(tmp_path: Path):
+    machine = FakeMachine()
+    out = tmp_path / "results" / "x.json"
+    with pytest.raises(ValueError):
+        heat_check({}, machine.clock, machine.sleep, machine.thermal, out, {})
+    assert not (tmp_path / "results").exists()
+    assert machine.thermal_reads == 0
+
+
+def test_heat_check_unknown_entry_exits_naming_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    plan = tmp_path / "results" / "headline" / "plan.json"
+    plan.parent.mkdir(parents=True)
+    plan.write_text(json.dumps({"entries": [], "skipped": {}}))
+    monkeypatch.setattr(paths, "repo_root", lambda: tmp_path)
+    with pytest.raises(SystemExit, match="gemm-nope"):
+        cli.main(["heat-check", "--entry", "gemm-nope"])
+
+
+def test_heat_check_parses_entry_and_tail_seconds():
+    parser = cli.build_parser()
+    args = parser.parse_args(
+        ["heat-check", "--entry", "gemm-1", "--entry", "gemm-2", "--tail-seconds", "300"]
+    )
+    assert args.entry == ["gemm-1", "gemm-2"] and args.tail_seconds == 300.0
+    default = parser.parse_args(["heat-check"])
+    assert default.entry is None and default.tail_seconds == 60.0
