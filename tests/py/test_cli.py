@@ -38,7 +38,7 @@ def test_version_flag_exits_zero_in_process(capsys):
     with pytest.raises(SystemExit) as exit_info:
         main(["--version"])
     assert exit_info.value.code == 0
-    assert capsys.readouterr().out.strip() == "kernelforge 0.1.0.dev0"
+    assert capsys.readouterr().out.strip() == f"kernelforge {__version__}"
 
 
 def test_unknown_flag_is_a_usage_error():

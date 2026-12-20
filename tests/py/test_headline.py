@@ -25,7 +25,7 @@ from kernelforge.schedule.space import freeze
 from kernelforge.schedule.validate import validate_schedule
 from kernelforge.search.random_search import RandomSearch
 from kernelforge.search.runner import RunSpec, run_search
-from search_fakes import FakeEvaluator
+from search_fakes import FakeEvaluator, record
 
 QUIET = LoadSnapshot(0.1, 0.5, 0, "normal", True, False, "nominal")
 
@@ -460,20 +460,12 @@ def test_every_window_times_the_planned_list_after_the_ranking_moves(prepared):
     planned, _ = headline.load_plan(root)
     best = planned[0].schedule_hash
 
-    class SlowBest(HeadlineFake):
-        """Window 1 finds the planned best much slower than its search value."""
-
-        def evaluate(self, vs, **kwargs):
-            result = super().evaluate(vs, **kwargs)
-            if vs.hash == best:
-                rec = self.store.by_record_id(problem_id(vs.problem), result.record_id)
-                object.__setattr__(rec, "timing", {**rec.timing, "median_ns": 10**9})
-            return result
-
-    _, first, _ = run_fake(root, store, window=1, evaluator=SlowBest(store))
-    # Ranked again from the store, the list no longer moves: the ranking ignores headline records.
+    _, first, _ = run_fake(root, store, window=1)
+    # A slow quiet search record for the planned best moves the ranking: it drops out of first
+    # place. (Headline records cannot move it.) The windows must still time the committed plan.
+    store.append(record(problem_id(PRIMARY["gemm"]), best, 10**9))
     replanned, _ = headline.plan_entries(store, root)
-    assert [e.id for e in replanned] == [e.id for e in planned]
+    assert [e.id for e in replanned] != [e.id for e in planned]
     _, second, _ = run_fake(root, store, window=2)
     _, third, _ = run_fake(root, store, window=3)
     assert [h for h, _ in second.calls] == [h for h, _ in first.calls]
