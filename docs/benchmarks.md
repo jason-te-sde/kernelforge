@@ -154,15 +154,67 @@ A figure that is above the 5% line used by the search analysis is reported as it
 value of the best-known kernel settles the best-known time of its problem, and the search verdict
 uses the re-measured values (`docs/search.md`).
 
+The three windows ran on 2026-12-18, 12-19 and 12-20, each from 07:00 UTC for about five minutes
+(`window_id` `d5c530bdaae1`, `ae7092764cda` and `292561a605b7`). All 43 entries were quiet in every
+window, and in every window the nine kernels the plan marks as best gave byte-identical outputs.
+The between-window spread is above 5% for all 43 entries: its median over them is 0.172 (0.053 to
+0.243, `results/headline/settled.json`, `spread`). Window 2 makes most of it: every entry was
+slower in window 2 than in window 1 (median ratio 1.177, 1.046 to 1.255), while windows 3 and 1
+differ by a median of 2.9% (at most 7.6%; computed from the three window files).
+
+### Window 2
+
+The Mac was in interactive use during window 2: a web browser was open, and it was playing video
+with sound for most of the window (macOS power assertions read right after the window closed). The
+other CPU load the window file records had a median of 1.09 cores over the 129 round timings,
+against 0.17 in window 1 and 0.18 in window 3; every timing still passed the quiet gate, whose
+calibrated limit is 2.21 cores (`results/hardware/quiet.json`, ADR 0004). The protocol counts a
+quiet timing as it is, and the plan fixed before window 1 relies on medians over three windows on
+different days for exactly this case, so window 2 stands. Its effect on the settled values is
+small: the median of three window medians is window 3's value for 39 of the 43 entries and window
+1's for the other 4. The PyTorch baselines of window 2 moved much less than the kernels (window 2
+over window 1, 0.970 to 1.068), which fits the kernels' static split of the work over all eight
+cores: one busy core holds up the whole kernel, while `torch.mm` and `scaled_dot_product_attention`
+run largely in Accelerate. That explanation was not tested.
+
+For window 3 the window script waited, inside the booked slot, until the Mac had had no input for
+10 minutes and nothing held an audio or video wake lock; it had been idle for 39 minutes at 07:00
+UTC. The protocol (gate, plan, timing) was unchanged.
+
+### Settled values
+
+`kf headline --settle` writes `results/headline/settled.json` from the three window files: the value
+of every listed kernel (the median of its three window medians), its search value and FLOP rate, the
+best-known kernel of each primary problem, the fused and unfused pair of the GEMM + bias + GELU
+problem, the PyTorch baselines (the median of their three window medians), the spread, and the
+search verdict under both readings `docs/search.md` defines. `kf export-best`, `kf report` and the
+README take their numbers from it. The re-measure changed the best-known kernel of three problems:
+
+| Problem | Planned best (search) | Settled best | Settled value (ms) |
+| --- | --- | --- | --- |
+| GEMM | `e0ac2b47be16` | `e0ac2b47be16` (agent) | 39.92 |
+| GEMM + bias + GELU | `75b4199cd26f` (fused, 17.74 ms) | `0f089d8bc971` (unfused) | 15.02 |
+| Attention | `220fde5e5ec8` (27.50 ms) | `738846ec72c7` (random search) | 27.38 |
+| MoE | `b028218a18d0` (54.57 ms) | `abd43fb1b14e` (random search) | 51.04 |
+
+The attention pair differs by less than the spread between windows; the rule picks the lower value
+all the same. Fusing the GEMM epilogue shows no measurable gain: the best fused kernel,
+`721749e8feb9`, settles at 15.27 ms.
+
 ### Heat
 
 The measurement machine is a fanless MacBook Air (`Mac14,2`). Under continuous load it slows down
 without `pmset -g therm` recording a thermal or performance warning, so the thermal state of every
 record reads `nominal` all the same.
 
-- Window 1 timed its three rounds back to back in about four minutes. Taking each entry's round
-  median over its round 1 median, 40 of the 43 entries ran slower in round 2 and 42 in round 3; the
-  median ratio was 1.05 for round 2 and 1.08 for round 3 (`results/headline/window-1.json`).
+- Each window timed its three rounds back to back in about four minutes. Taking each entry's round
+  median over its round 1 median (the three window files):
+
+  | Window | Round 2 over round 1, median | Slower in round 2 | Round 3 over round 1, median | Slower in round 3 |
+  | --- | --- | --- | --- | --- |
+  | 1 | 1.050 | 40 of 43 | 1.080 | 42 of 43 |
+  | 2 | 1.042 | 35 of 43 | 1.065 | 40 of 43 |
+  | 3 | 1.053 | 42 of 43 | 1.090 | 43 of 43 |
 - `kf heat-check`, a diagnostic outside the headline protocol, times the best GEMM kernel of the
   plan in fresh `kf-bench` processes for 240 s without a pause, rests for 300 s, and times it five
   more times, with the headline timing settings (`results/hardware/heat-check.json`). The first
@@ -182,6 +234,46 @@ What this means for the headline figures:
   not resolved by the headline figures.
 - The PyTorch baselines are timed after the three rounds, on a warm machine.
 
+## Search conditions
+
+The search experiments did not measure every method under the same conditions. All of them used
+the same kernel code, compiler flags and compiler (one key in the measurement store), but:
+
+- the random and cost-model runs on GEMM (2026-12-08) timed their trials back to back for hours:
+  compile, validate, time, next trial;
+- the agent runs (2026-12-12 and 12-13) waited for the model's reply between trials, so the
+  machine cooled between timings.
+
+The headline windows re-measured the top five schedules of each method side by side. Every random
+and cost-model schedule came out faster than the search had measured it, and every agent schedule
+slower; the best schedule random search found, `7a66d0e243c4`, settled at 40.47 ms against
+39.92 ms for the best-known one, an agent's, after search values of 55.70 and 36.12 ms
+(`results/headline/settled.json`, `entries.<id>.value_ns` and `search_ns`; every schedule is listed
+in `docs/agent.md`, "After the headline windows").
+
+`kf heat-check --entry gemm-7a66d0e243c4 --entry gemm-e0ac2b47be16 --hot-seconds 1500
+--rest-seconds 300 --rested-runs 3 --tail-seconds 300` timed the two schedules in turn, in fresh
+`kf-bench` processes with the headline timing settings, under one load of 1,500 s, then rested
+300 s and timed each three more times (`results/hardware/soak-check.json`, 2026-12-20, the Mac
+idle):
+
+| | `7a66d0e243c4` (random search) | `e0ac2b47be16` (agent, best known) |
+| --- | --- | --- |
+| First timing (ms) | 38.57 | 37.09 |
+| Last 300 s of load, median (ms) | 49.40 | 49.54 |
+| Slowdown under load | 1.28 | 1.34 |
+| After the rest, median (ms) | 37.44 | 37.65 |
+
+Over the 432 back-to-back pairs of the load, the first schedule's time over the second's has a
+median of 0.995 (quartiles 0.980 and 1.006). `pmset` recorded no thermal warning at any point.
+
+So the two schedules are equally fast, and sustained load alone slows them by 28 and 34% after 25
+minutes. That accounts for most of the gap between the search values of random search
+(timed under hours of load) and of the agents (timed on a cooler machine). The pre-registered
+verdict counts trials and stands as `docs/agent.md` reports it; what the trial counts measure is
+how soon each method crossed the 5% line under the measurements the search took, not which method
+finds faster kernels.
+
 ## What the tables show
 
 `kf report --out <dir>` renders the tables and figures from the committed results; it measures
@@ -194,7 +286,10 @@ and quartiles. Three notes recorded during the experiments travel with the table
 - the bandwidth coefficient of the cost model is not identifiable at 2048x2048x2048;
 - the best-known GEMM kernel's own spread is wider than the 5% line the trials are scored against,
   so the headline re-measure settles the best-known value, and a verdict computed from an
-  incomplete summary is marked provisional.
+  incomplete summary is marked provisional. With `results/headline/settled.json` present, the
+  report's best-kernel, PyTorch and fusion tables and the roofline use the settled values; the
+  search tables keep the search values, as `kf analyze` computes them from the search records
+  only.
 
 ## The baselines and the NEON peak
 
@@ -230,5 +325,9 @@ fails on a mismatch, a missing file or key, or an unclosed span.
 `kf export-best` writes `generated/<problem id>.cc` for every problem that has a best-known
 schedule: the generated source, led by a comment that names the problem and holds the schedule as
 JSON. A problem with no search results yet (or a supplementary problem not yet measured by a
-headline window) is skipped with the reason printed, never filled in. `generated/` is re-exported
-after the headline windows, because the headline re-measure can change which schedule is best.
+headline window) is skipped with the reason printed, never filled in. Once
+`results/headline/settled.json` exists, it exports the settled best of each primary problem instead
+and prints `source: settled`; supplementary problems are then not exported, since the windows
+measured them only with the planned best of their parent. `generated/` was re-exported after the
+headline windows (GEMM unchanged; the other three primary problems moved to their settled bests),
+and the Transformer block was re-timed with those kernels (`docs/torch-ops.md`).

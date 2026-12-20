@@ -2,8 +2,8 @@
 
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/). The numbers of a release live in
-`README.md` and `docs/benchmarks.md`, which are checked against the committed result files, and are
-not repeated here.
+`README.md`, whose every measured number CI checks against the committed result files, and in
+`docs/benchmarks.md`, which names the result file of each number. They are not repeated here.
 
 ## [Unreleased]
 
@@ -24,8 +24,14 @@ The first release. Scope and its boundaries are in `docs/design/0008-scope.md`.
   keyed by schedule, generator version, kernel headers and compiler flags, a refusal to record a
   headline measurement from a dirty tree, and one committed list of kernels for all three headline
   windows (`kf headline --plan`).
-- `kf heat-check`, which times one kernel under continuous load and again after a rest: the
-  measurement machine is fanless and slows under load without a thermal warning.
+- `kf heat-check`, which times one kernel, or several plan entries in turn (`--entry`), under
+  continuous load and again after a rest: the measurement machine is fanless and slows under load
+  without a thermal warning.
+- `kf headline --settle`, which settles the three headline windows into one file
+  (`results/headline/settled.json`): the value of every re-measured kernel (the median of its
+  three window medians), the best-known kernels, the PyTorch baselines, and the search verdict
+  recomputed with the re-measured values beside the search-only one. `kf export-best` and
+  `kf report` read it.
 - A measured roofline from microbenchmarks of the NEON peak and of memory bandwidth, a traffic
   model for each operator, and an analytic cost model.
 - Three search methods on an equal trial budget: random, cost-model guided, and an agent that

@@ -60,6 +60,9 @@ jobs:
           bash tests/scripts/preflight_test.sh
           bash tests/scripts/check_flaws_test.sh
 
+      - name: README numbers
+        run: bash scripts/check-readme-numbers.sh
+
       - name: Configure
         env:
           CC: clang-18
