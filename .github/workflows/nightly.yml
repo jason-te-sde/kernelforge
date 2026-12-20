@@ -1,0 +1,67 @@
+name: nightly
+
+# A wider sweep than the per-push generated-kernels job: 300 sampled schedules per kind, validated
+# against the fp64 reference. The seed is the UTC date, printed, so a failure can be replayed with
+# KF_SEED=<date> KF_SAMPLES=300.
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generated-kernels:
+    name: generated-kernels (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04-arm]
+    env:
+      KF_SAMPLES: "300"
+      KF_BENCH_BIN: ${{ github.workspace }}/build/ci/src/kf-bench
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++-14
+          echo "CXX=g++-14" >> "$GITHUB_ENV"
+
+      - name: Install the toolchain (macOS)
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: brew install ninja
+
+      - name: Choose the seed
+        run: |
+          seed="$(date -u +%Y%m%d)"
+          echo "KF_SEED=$seed" >> "$GITHUB_ENV"
+          echo "seed=$seed samples=$KF_SAMPLES"
+
+      - name: Build kf-bench
+        run: |
+          cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/ci --target kf-bench
+
+      - name: Validate random GEMM schedules
+        run: uv run --locked pytest -s -q tests/py/test_bench.py::test_random_gemm_schedules_validate
+
+      - name: Validate random attention schedules
+        run: >
+          uv run --locked pytest -s -q
+          tests/py/test_codegen_attention.py::test_random_attention_schedules_validate
+
+      - name: Validate random MoE schedules
+        run: >
+          uv run --locked pytest -s -q
+          tests/py/test_codegen_moe.py::test_random_moe_schedules_validate

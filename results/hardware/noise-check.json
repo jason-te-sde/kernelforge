@@ -1,0 +1,38 @@
+{
+  "busy_processes": 2,
+  "problem": "gemm-2048x2048x2048-none",
+  "remeasure_all_noisy": false,
+  "results": [
+    {
+      "busy_ns": 204945625,
+      "quiet_ns": 157677083,
+      "slowdown": 1.2997806726295158,
+      "threads": 8
+    },
+    {
+      "busy_ns": 742187375,
+      "quiet_ns": 696955333,
+      "slowdown": 1.0648994847421591,
+      "threads": 1
+    }
+  ],
+  "schedule": {
+    "fuse_epilogue": false,
+    "inner_order": "jr_ir",
+    "k_unroll": 4,
+    "kc": 256,
+    "kind": "gemm",
+    "mc": 128,
+    "mr": 8,
+    "nc": 1024,
+    "nr": 12,
+    "outer_order": "jc_pc_ic",
+    "pack_a": true,
+    "pack_b": true,
+    "partition": "rows",
+    "prefetch": "off",
+    "prefetch_distance": 1,
+    "threads": 8
+  },
+  "slowdown_limit": 2.0
+}

@@ -1,0 +1,7 @@
+{
+  "quiet_max_other_cores": 2.2122453413401617,
+  "blocked_above_other_cores": 3.2122453413401617,
+  "remeasure_all_noisy": false,
+  "idle_p95_1s": 2.341824063586332,
+  "idle_p95_10s": 1.962245341340162
+}

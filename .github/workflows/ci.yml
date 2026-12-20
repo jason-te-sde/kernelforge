@@ -1,0 +1,415 @@
+name: ci
+
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      # The whole history, so that check-hygiene.sh scans every commit message.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build clang-18 clang-tidy-18
+
+      - name: Install the Python tools
+        run: uv sync --locked
+
+      # abi.h is the fixed C ABI text and keeps its own layout. generated/ is the output of the
+      # generator, led by a one-line schedule comment; it is validated by the tests, not reflowed.
+      - name: clang-format
+        run: >
+          git ls-files -z -- '*.h' '*.cc' ':!include/kf/abi.h' ':!generated'
+          | xargs -0 -r uv run --locked clang-format --dry-run --Werror
+
+      - name: ruff
+        run: |
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+
+      - name: Layering
+        run: bash scripts/check-layering.sh
+
+      - name: Hygiene
+        run: bash scripts/check-hygiene.sh
+
+      - name: Script tests
+        run: |
+          bash tests/scripts/hygiene_test.sh
+          bash tests/scripts/layering_test.sh
+          bash tests/scripts/readme_commands_test.sh
+          bash tests/scripts/version_test.sh
+          bash tests/scripts/preflight_test.sh
+          bash tests/scripts/check_flaws_test.sh
+
+      - name: README numbers
+        run: bash scripts/check-readme-numbers.sh
+
+      - name: Configure
+        env:
+          CC: clang-18
+          CXX: clang++-18
+        run: >
+          cmake -S . -B build/lint -G Ninja -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DKF_BUILD_TESTS=OFF
+
+      - name: clang-tidy
+        run: >
+          git ls-files -z -- 'src/*.cc'
+          | xargs -0 -r clang-tidy-18 -p build/lint --quiet -warnings-as-errors='*'
+
+  build-test:
+    name: build-test (${{ matrix.compiler }}, ${{ matrix.build_type }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [apple-clang, gcc-14, clang-18]
+        build_type: [Debug, Release]
+        include:
+          - { compiler: apple-clang, os: macos-15, cc: clang, cxx: clang++ }
+          - { compiler: gcc-14, os: ubuntu-24.04-arm, cc: gcc-14, cxx: g++-14, apt: g++-14 }
+          - { compiler: clang-18, os: ubuntu-24.04-arm, cc: clang-18, cxx: clang++-18, apt: clang-18 }
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build ${{ matrix.apt }}
+
+      - name: Install the toolchain (macOS)
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: brew install ninja
+
+      - name: Show the toolchain
+        run: |
+          cmake --version
+          "$CXX" --version
+
+      - name: Configure
+        run: cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+
+      - name: Build
+        run: cmake --build build/ci
+
+      - name: Check the binaries for vendor libraries
+        run: bash scripts/check-objects.sh build/ci/tests/ThreadPool_test build/ci/tests/Timer_test build/ci/tests/Inputs_test build/ci/src/kf-peak build/ci/src/kf-stream build/ci/src/kf-ref-dump build/ci/src/kf-bench build/ci/src/kf-microkernel
+
+      - name: Test
+        run: ctest --test-dir build/ci --output-on-failure --no-tests=error
+
+      - name: Python tests
+        env:
+          KF_BENCH_BIN: ${{ github.workspace }}/build/ci/src/kf-bench
+        run: uv run --locked pytest -q -m "not live"
+
+  # The C++ tests under AddressSanitizer and UBSan, and the thread pool under ThreadSanitizer.
+  # Any report fails the test that caused it, because the build uses -fno-sanitize-recover=all.
+  sanitize:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    env:
+      CC: clang-18
+      CXX: clang++-18
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build clang-18 libclang-rt-18-dev
+
+      - name: Configure (asan)
+        run: cmake --preset asan
+
+      - name: Build (asan)
+        run: cmake --build --preset asan
+
+      - name: Test (asan)
+        env:
+          ASAN_OPTIONS: detect_leaks=1:strict_string_checks=1
+          UBSAN_OPTIONS: print_stacktrace=1
+        run: ctest --preset asan --exclude-regex '_script$'
+
+      # ThreadSanitizer maps memory at fixed addresses, which a high-entropy ASLR layout breaks.
+      - name: Lower the address-space randomisation
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Configure (tsan)
+        run: cmake --preset tsan
+
+      - name: Build (tsan)
+        run: cmake --build --preset tsan --target ThreadPool_test
+
+      - name: Test (tsan)
+        run: ctest --preset tsan --tests-regex '^ThreadPool_test$'
+
+  # Random GEMM schedules, generated, compiled and validated by kf-bench on both operating
+  # systems. The seed comes from the run number and is printed, so a failure can be replayed.
+  generated-kernels:
+    name: generated-kernels (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04-arm]
+    env:
+      KF_SEED: ${{ github.run_number }}
+      KF_BENCH_BIN: ${{ github.workspace }}/build/ci/src/kf-bench
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++-14
+          echo "CXX=g++-14" >> "$GITHUB_ENV"
+
+      - name: Install the toolchain (macOS)
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: brew install ninja
+
+      - name: Build kf-bench
+        run: |
+          cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/ci --target kf-bench
+
+      - name: Validate random schedules
+        run: >
+          uv run --locked pytest -s -q
+          tests/py/test_bench.py::test_random_gemm_schedules_validate
+
+  # Random and cost-model search for 10 trials each on a small GEMM, with the real evaluator, and
+  # the agent search replayed from the recorded smoke transcripts (real replies, each with its
+  # provider response id). No network call and no key: the replay backend reads the cassette.
+  search-smoke:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      CXX: g++-14
+      KF_BENCH_BIN: ${{ github.workspace }}/build/ci/src/kf-bench
+      KF_SEARCH_SMOKE: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++-14
+
+      - name: Build kf-bench
+        run: |
+          cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/ci --target kf-bench
+
+      - name: Random and cost search, agent replay
+        run: uv run --locked pytest -q tests/py/test_search_smoke.py
+
+  # The PyTorch extension (KF_BUILD_TORCH_EXT): kernelforge._native over the kernels exported to
+  # generated/, the custom ops, and the Transformer block, checked against PyTorch. The default
+  # build-test jobs above do not configure the option and are unchanged. A missing extension fails
+  # the tests here instead of skipping them.
+  torch-ext:
+    name: torch-ext (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04-arm]
+    env:
+      KF_REQUIRE_NATIVE: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++-14
+          echo "CXX=g++-14" >> "$GITHUB_ENV"
+
+      - name: Install the toolchain (macOS)
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: brew install ninja
+
+      - name: Install the Python tools
+        run: uv sync --locked
+
+      - name: Build the extension
+        run: |
+          cmake -S . -B build/torch-ext -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DKF_BUILD_TESTS=OFF -DKF_BUILD_TORCH_EXT=ON \
+            -DPython3_EXECUTABLE="$PWD/.venv/bin/python"
+          cmake --build build/torch-ext
+
+      # The kernel libraries create no threads (the pool they are handed does); the module links
+      # the runtime and its pool, so only the vendor-library check applies to it.
+      - name: Check the libraries for vendor libraries and threads
+        run: |
+          bash scripts/check-objects.sh --no-threads python/kernelforge/kf_gen_*.so
+          bash scripts/check-objects.sh python/kernelforge/_native*.so
+
+      - name: Custom ops and block tests
+        run: uv run --locked pytest -q tests/py/test_torch_ops.py
+
+  # The injected-flaw matrix: each deliberate flaw is compiled into the sampled schedules of its
+  # kind and the validation must reject it (scripts/run-flaws.sh, docs/validation.md). The same
+  # schedules built without the flaw must pass, so that the validation also raises no false
+  # alarm. kf-bench is built once per job; topk_unstable_tie builds its own C++ tree instead.
+  flaws:
+    name: flaws (${{ matrix.flaw }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        flaw:
+          - gemm_drop_k_tail
+          - gemm_edge_tile_skip
+          - pack_b_stride_slip
+          - partition_overlap
+          - gelu_wrong_constant
+          - softmax_no_rescale
+          - causal_off_by_one
+          - moe_drop_overflow_tokens
+          - topk_unstable_tie
+    env:
+      CXX: g++-14
+      KF_BENCH_BIN: ${{ github.workspace }}/build/ci/src/kf-bench
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++-14
+
+      - name: Build kf-bench
+        if: matrix.flaw != 'topk_unstable_tie'
+        run: |
+          cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/ci --target kf-bench
+
+      - name: The flaw is caught
+        run: bash scripts/run-flaws.sh ${{ matrix.flaw }}
+
+      - name: The same schedules without the flaw pass
+        if: matrix.flaw != 'topk_unstable_tie'
+        run: bash scripts/run-flaws.sh --control ${{ matrix.flaw }}
+
+  # Random multi-threaded schedules of every kind, compiled with -fsanitize=thread and run by a
+  # kf-bench built with the tsan preset, on the validation shapes. The seed comes from the run
+  # number and is printed. A kernel with a deliberate race (partition_overlap) must be reported.
+  tsan-generated:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    env:
+      CC: clang-18
+      CXX: clang++-18
+      KF_SEED: ${{ github.run_number }}
+      KF_SAMPLES: "10"
+      KF_TSAN_BENCH: ${{ github.workspace }}/build/tsan/src/kf-bench
+      # A missing sanitizer binary must fail the tests, not skip them.
+      KF_REQUIRE_TSAN: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install the toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build clang-18 libclang-rt-18-dev
+
+      # ThreadSanitizer maps memory at fixed addresses, which a high-entropy ASLR layout breaks.
+      - name: Lower the address-space randomisation
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Build kf-bench (tsan)
+        run: |
+          cmake --preset tsan
+          cmake --build --preset tsan --target kf-bench
+
+      - name: Validate sampled schedules under ThreadSanitizer
+        run: uv run --locked pytest -s -q tests/py/test_tsan_generated.py
+
+  # A fresh checkout with cold caches runs the commands the README gives for `kf reproduce --quick`
+  # (spec section 14): sync, configure, build, validate. Nothing is restored from a cache.
+  clean-clone:
+    name: clean-clone (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04-arm]
+    env:
+      KF_CACHE_DIR: ${{ github.workspace }}/../kf-cold-cache
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+
+      - name: Install the toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build g++-14
+          echo "CXX=g++-14" >> "$GITHUB_ENV"
+
+      - name: Install the toolchain (macOS)
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: brew install ninja
+
+      - name: The cache is cold
+        run: test ! -e "$KF_CACHE_DIR"
+
+      - name: Run the README commands
+        run: bash scripts/run-readme-commands.sh quick

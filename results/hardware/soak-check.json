@@ -1,0 +1,6168 @@
+{
+  "entry": [
+    "gemm-7a66d0e243c4",
+    "gemm-e0ac2b47be16"
+  ],
+  "hot": [
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 38567271,
+      "min_ns": 36829833,
+      "repeats": 30,
+      "t_s": 1.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 37085104,
+      "min_ns": 35991250,
+      "repeats": 30,
+      "t_s": 3.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 37159125,
+      "min_ns": 36511208,
+      "repeats": 30,
+      "t_s": 4.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 36520188,
+      "min_ns": 35856125,
+      "repeats": 30,
+      "t_s": 5.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 38818875,
+      "min_ns": 36502000,
+      "repeats": 30,
+      "t_s": 7.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 36682958,
+      "min_ns": 35980209,
+      "repeats": 30,
+      "t_s": 8.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 37959541,
+      "min_ns": 36526042,
+      "repeats": 30,
+      "t_s": 10.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 37013625,
+      "min_ns": 36065208,
+      "repeats": 30,
+      "t_s": 11.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 37836875,
+      "min_ns": 36796375,
+      "repeats": 30,
+      "t_s": 13.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 38059833,
+      "min_ns": 36525708,
+      "repeats": 30,
+      "t_s": 14.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 39813292,
+      "min_ns": 36785584,
+      "repeats": 30,
+      "t_s": 15.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 39816645,
+      "min_ns": 36630625,
+      "repeats": 30,
+      "t_s": 17.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 40013542,
+      "min_ns": 37018833,
+      "repeats": 30,
+      "t_s": 18.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 39984937,
+      "min_ns": 37566334,
+      "repeats": 30,
+      "t_s": 20.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 39004979,
+      "min_ns": 37598000,
+      "repeats": 30,
+      "t_s": 21.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 38932208,
+      "min_ns": 37115958,
+      "repeats": 30,
+      "t_s": 23.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 40315958,
+      "min_ns": 37576208,
+      "repeats": 30,
+      "t_s": 24.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41619333,
+      "min_ns": 37444542,
+      "repeats": 30,
+      "t_s": 26.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 39675625,
+      "min_ns": 37672084,
+      "repeats": 30,
+      "t_s": 27.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41328542,
+      "min_ns": 37398417,
+      "repeats": 30,
+      "t_s": 29.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 39884271,
+      "min_ns": 37801208,
+      "repeats": 30,
+      "t_s": 30.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 40391916,
+      "min_ns": 37954292,
+      "repeats": 30,
+      "t_s": 32.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 41033646,
+      "min_ns": 37943792,
+      "repeats": 30,
+      "t_s": 33.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 40360229,
+      "min_ns": 37414417,
+      "repeats": 30,
+      "t_s": 35.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 40761062,
+      "min_ns": 37713125,
+      "repeats": 30,
+      "t_s": 36.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 40938666,
+      "min_ns": 38003625,
+      "repeats": 30,
+      "t_s": 38.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 40475562,
+      "min_ns": 37811750,
+      "repeats": 30,
+      "t_s": 40.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 40124749,
+      "min_ns": 38103375,
+      "repeats": 30,
+      "t_s": 41.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42363270,
+      "min_ns": 38318375,
+      "repeats": 30,
+      "t_s": 43.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 39830771,
+      "min_ns": 37686042,
+      "repeats": 30,
+      "t_s": 44.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 41054146,
+      "min_ns": 37687083,
+      "repeats": 30,
+      "t_s": 46.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41173499,
+      "min_ns": 38162375,
+      "repeats": 30,
+      "t_s": 47.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42860999,
+      "min_ns": 38084584,
+      "repeats": 30,
+      "t_s": 49.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41725770,
+      "min_ns": 37909333,
+      "repeats": 30,
+      "t_s": 50.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 41824187,
+      "min_ns": 38317708,
+      "repeats": 30,
+      "t_s": 52.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41632688,
+      "min_ns": 37809750,
+      "repeats": 30,
+      "t_s": 53.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 41373896,
+      "min_ns": 38059250,
+      "repeats": 30,
+      "t_s": 55.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41102062,
+      "min_ns": 38362458,
+      "repeats": 30,
+      "t_s": 56.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42690854,
+      "min_ns": 38641125,
+      "repeats": 30,
+      "t_s": 58.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41518354,
+      "min_ns": 38391292,
+      "repeats": 30,
+      "t_s": 60.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 41511875,
+      "min_ns": 39392250,
+      "repeats": 30,
+      "t_s": 61.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 40993166,
+      "min_ns": 38731125,
+      "repeats": 30,
+      "t_s": 63.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 41551583,
+      "min_ns": 38358834,
+      "repeats": 30,
+      "t_s": 64.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41444375,
+      "min_ns": 37906625,
+      "repeats": 30,
+      "t_s": 66.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 41410166,
+      "min_ns": 38135708,
+      "repeats": 30,
+      "t_s": 67.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41218541,
+      "min_ns": 37853916,
+      "repeats": 30,
+      "t_s": 69.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 40827229,
+      "min_ns": 38110167,
+      "repeats": 30,
+      "t_s": 70.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 40558646,
+      "min_ns": 37952791,
+      "repeats": 30,
+      "t_s": 72.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42248500,
+      "min_ns": 38396250,
+      "repeats": 30,
+      "t_s": 73.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41490479,
+      "min_ns": 38039209,
+      "repeats": 30,
+      "t_s": 75.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 41725416,
+      "min_ns": 38222333,
+      "repeats": 30,
+      "t_s": 77.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42081395,
+      "min_ns": 38686083,
+      "repeats": 30,
+      "t_s": 78.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42091791,
+      "min_ns": 38612916,
+      "repeats": 30,
+      "t_s": 80.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41503917,
+      "min_ns": 38346084,
+      "repeats": 30,
+      "t_s": 82.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42408625,
+      "min_ns": 38141958,
+      "repeats": 30,
+      "t_s": 83.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 40864666,
+      "min_ns": 38270958,
+      "repeats": 30,
+      "t_s": 85.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 41710271,
+      "min_ns": 38365125,
+      "repeats": 30,
+      "t_s": 86.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41049604,
+      "min_ns": 38755208,
+      "repeats": 30,
+      "t_s": 88.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 40228916,
+      "min_ns": 38100167,
+      "repeats": 30,
+      "t_s": 90.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41513333,
+      "min_ns": 38712166,
+      "repeats": 30,
+      "t_s": 91.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43030542,
+      "min_ns": 38958666,
+      "repeats": 30,
+      "t_s": 93.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42523020,
+      "min_ns": 38177417,
+      "repeats": 30,
+      "t_s": 94.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43667145,
+      "min_ns": 39010542,
+      "repeats": 30,
+      "t_s": 96.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42102396,
+      "min_ns": 38570667,
+      "repeats": 30,
+      "t_s": 97.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43654521,
+      "min_ns": 38982500,
+      "repeats": 30,
+      "t_s": 99.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43407792,
+      "min_ns": 39668125,
+      "repeats": 30,
+      "t_s": 101.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43005854,
+      "min_ns": 38827208,
+      "repeats": 30,
+      "t_s": 102.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43593145,
+      "min_ns": 38816833,
+      "repeats": 30,
+      "t_s": 104.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43058875,
+      "min_ns": 38501875,
+      "repeats": 30,
+      "t_s": 105.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42360416,
+      "min_ns": 38798500,
+      "repeats": 30,
+      "t_s": 107.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42370396,
+      "min_ns": 38931666,
+      "repeats": 30,
+      "t_s": 109.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42463937,
+      "min_ns": 39353000,
+      "repeats": 30,
+      "t_s": 110.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43380625,
+      "min_ns": 39033542,
+      "repeats": 30,
+      "t_s": 112.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42347313,
+      "min_ns": 39400292,
+      "repeats": 30,
+      "t_s": 113.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42511687,
+      "min_ns": 38530042,
+      "repeats": 30,
+      "t_s": 115.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42682354,
+      "min_ns": 38750708,
+      "repeats": 30,
+      "t_s": 116.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 40406042,
+      "min_ns": 38194250,
+      "repeats": 30,
+      "t_s": 118.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42433374,
+      "min_ns": 38707750,
+      "repeats": 30,
+      "t_s": 120.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42482354,
+      "min_ns": 39327166,
+      "repeats": 30,
+      "t_s": 121.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43785916,
+      "min_ns": 39217125,
+      "repeats": 30,
+      "t_s": 123.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43465270,
+      "min_ns": 39065375,
+      "repeats": 30,
+      "t_s": 124.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42789354,
+      "min_ns": 38814625,
+      "repeats": 30,
+      "t_s": 126.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42130375,
+      "min_ns": 39068417,
+      "repeats": 30,
+      "t_s": 127.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43343292,
+      "min_ns": 38748292,
+      "repeats": 30,
+      "t_s": 129.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42315479,
+      "min_ns": 39055500,
+      "repeats": 30,
+      "t_s": 131.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43670729,
+      "min_ns": 38484917,
+      "repeats": 30,
+      "t_s": 132.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43250417,
+      "min_ns": 38267833,
+      "repeats": 30,
+      "t_s": 134.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43816104,
+      "min_ns": 39341250,
+      "repeats": 30,
+      "t_s": 135.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44957624,
+      "min_ns": 39385250,
+      "repeats": 30,
+      "t_s": 137.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43229000,
+      "min_ns": 38749750,
+      "repeats": 30,
+      "t_s": 139.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43444938,
+      "min_ns": 39035000,
+      "repeats": 30,
+      "t_s": 140.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43709437,
+      "min_ns": 38668708,
+      "repeats": 30,
+      "t_s": 142.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43748062,
+      "min_ns": 39059291,
+      "repeats": 30,
+      "t_s": 143.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42040020,
+      "min_ns": 39695667,
+      "repeats": 30,
+      "t_s": 145.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42610437,
+      "min_ns": 39489041,
+      "repeats": 30,
+      "t_s": 147.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44504563,
+      "min_ns": 39239500,
+      "repeats": 30,
+      "t_s": 148.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42448021,
+      "min_ns": 38695000,
+      "repeats": 30,
+      "t_s": 150.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43805854,
+      "min_ns": 39508292,
+      "repeats": 30,
+      "t_s": 151.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43510999,
+      "min_ns": 39075750,
+      "repeats": 30,
+      "t_s": 153.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43804041,
+      "min_ns": 39620375,
+      "repeats": 30,
+      "t_s": 155.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42908625,
+      "min_ns": 39011709,
+      "repeats": 30,
+      "t_s": 156.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43108937,
+      "min_ns": 38745291,
+      "repeats": 30,
+      "t_s": 158.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42509583,
+      "min_ns": 38931250,
+      "repeats": 30,
+      "t_s": 159.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42632708,
+      "min_ns": 39379084,
+      "repeats": 30,
+      "t_s": 161.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43025354,
+      "min_ns": 39512542,
+      "repeats": 30,
+      "t_s": 163.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44370167,
+      "min_ns": 38662917,
+      "repeats": 30,
+      "t_s": 164.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43935521,
+      "min_ns": 39064416,
+      "repeats": 30,
+      "t_s": 166.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45091479,
+      "min_ns": 39691791,
+      "repeats": 30,
+      "t_s": 167.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43337020,
+      "min_ns": 38315250,
+      "repeats": 30,
+      "t_s": 169.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42039250,
+      "min_ns": 39763542,
+      "repeats": 30,
+      "t_s": 171.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43697708,
+      "min_ns": 38916875,
+      "repeats": 30,
+      "t_s": 172.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45021000,
+      "min_ns": 39491833,
+      "repeats": 30,
+      "t_s": 174.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44641416,
+      "min_ns": 39012291,
+      "repeats": 30,
+      "t_s": 175.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44275417,
+      "min_ns": 39741000,
+      "repeats": 30,
+      "t_s": 177.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43486750,
+      "min_ns": 39023125,
+      "repeats": 30,
+      "t_s": 179.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44410292,
+      "min_ns": 38855750,
+      "repeats": 30,
+      "t_s": 180.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42951896,
+      "min_ns": 39613750,
+      "repeats": 30,
+      "t_s": 182.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44419250,
+      "min_ns": 38815042,
+      "repeats": 30,
+      "t_s": 183.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43236729,
+      "min_ns": 39765417,
+      "repeats": 30,
+      "t_s": 185.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43605041,
+      "min_ns": 39813500,
+      "repeats": 30,
+      "t_s": 187.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44149333,
+      "min_ns": 39177000,
+      "repeats": 30,
+      "t_s": 188.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44764708,
+      "min_ns": 38837417,
+      "repeats": 30,
+      "t_s": 190.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43449750,
+      "min_ns": 38755500,
+      "repeats": 30,
+      "t_s": 192.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43624208,
+      "min_ns": 38882167,
+      "repeats": 30,
+      "t_s": 193.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44520104,
+      "min_ns": 38900041,
+      "repeats": 30,
+      "t_s": 195.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43552937,
+      "min_ns": 39685750,
+      "repeats": 30,
+      "t_s": 196.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44624937,
+      "min_ns": 39050208,
+      "repeats": 30,
+      "t_s": 198.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44621562,
+      "min_ns": 39700209,
+      "repeats": 30,
+      "t_s": 200.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42650021,
+      "min_ns": 38817542,
+      "repeats": 30,
+      "t_s": 201.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45578520,
+      "min_ns": 40165666,
+      "repeats": 30,
+      "t_s": 203.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42943562,
+      "min_ns": 39799041,
+      "repeats": 30,
+      "t_s": 204.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42161021,
+      "min_ns": 38933542,
+      "repeats": 30,
+      "t_s": 206.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44846771,
+      "min_ns": 39152000,
+      "repeats": 30,
+      "t_s": 208.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44203416,
+      "min_ns": 39721375,
+      "repeats": 30,
+      "t_s": 209.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44989166,
+      "min_ns": 39282833,
+      "repeats": 30,
+      "t_s": 211.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44439896,
+      "min_ns": 38647917,
+      "repeats": 30,
+      "t_s": 213.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45463000,
+      "min_ns": 39160583,
+      "repeats": 30,
+      "t_s": 214.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44550750,
+      "min_ns": 40812916,
+      "repeats": 30,
+      "t_s": 216.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42704625,
+      "min_ns": 40142875,
+      "repeats": 30,
+      "t_s": 217.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42757791,
+      "min_ns": 39371125,
+      "repeats": 30,
+      "t_s": 219.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44828083,
+      "min_ns": 39449291,
+      "repeats": 30,
+      "t_s": 221.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44435396,
+      "min_ns": 39761208,
+      "repeats": 30,
+      "t_s": 222.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44768771,
+      "min_ns": 39070125,
+      "repeats": 30,
+      "t_s": 224.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43363104,
+      "min_ns": 39816000,
+      "repeats": 30,
+      "t_s": 225.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45076833,
+      "min_ns": 39098083,
+      "repeats": 30,
+      "t_s": 227.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44033979,
+      "min_ns": 39302334,
+      "repeats": 30,
+      "t_s": 229.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42886896,
+      "min_ns": 39216459,
+      "repeats": 30,
+      "t_s": 230.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44178124,
+      "min_ns": 38739875,
+      "repeats": 30,
+      "t_s": 232.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43203354,
+      "min_ns": 38999209,
+      "repeats": 30,
+      "t_s": 234.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44620000,
+      "min_ns": 39821875,
+      "repeats": 30,
+      "t_s": 235.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44394541,
+      "min_ns": 40327917,
+      "repeats": 30,
+      "t_s": 237.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43595146,
+      "min_ns": 39141000,
+      "repeats": 30,
+      "t_s": 238.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44242895,
+      "min_ns": 39725750,
+      "repeats": 30,
+      "t_s": 240.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44077500,
+      "min_ns": 40739792,
+      "repeats": 30,
+      "t_s": 242.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44508000,
+      "min_ns": 39150584,
+      "repeats": 30,
+      "t_s": 243.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45562291,
+      "min_ns": 40651584,
+      "repeats": 30,
+      "t_s": 245.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44608520,
+      "min_ns": 39152209,
+      "repeats": 30,
+      "t_s": 247.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44806604,
+      "min_ns": 38844916,
+      "repeats": 30,
+      "t_s": 248.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 41704666,
+      "min_ns": 39647208,
+      "repeats": 30,
+      "t_s": 250.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44352062,
+      "min_ns": 39674083,
+      "repeats": 30,
+      "t_s": 251.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45149687,
+      "min_ns": 39052334,
+      "repeats": 30,
+      "t_s": 253.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44967833,
+      "min_ns": 38960084,
+      "repeats": 30,
+      "t_s": 255.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43201604,
+      "min_ns": 38960958,
+      "repeats": 30,
+      "t_s": 256.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44405437,
+      "min_ns": 40376959,
+      "repeats": 30,
+      "t_s": 258.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45369604,
+      "min_ns": 39775459,
+      "repeats": 30,
+      "t_s": 260.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44504604,
+      "min_ns": 38656958,
+      "repeats": 30,
+      "t_s": 261.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42884938,
+      "min_ns": 39833333,
+      "repeats": 30,
+      "t_s": 263.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44292187,
+      "min_ns": 39723625,
+      "repeats": 30,
+      "t_s": 264.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44628645,
+      "min_ns": 40180875,
+      "repeats": 30,
+      "t_s": 266.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43538187,
+      "min_ns": 38871375,
+      "repeats": 30,
+      "t_s": 268.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44221708,
+      "min_ns": 39661541,
+      "repeats": 30,
+      "t_s": 269.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44436353,
+      "min_ns": 39318333,
+      "repeats": 30,
+      "t_s": 271.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44670166,
+      "min_ns": 39206291,
+      "repeats": 30,
+      "t_s": 272.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43593729,
+      "min_ns": 40185833,
+      "repeats": 30,
+      "t_s": 274.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44609313,
+      "min_ns": 39009875,
+      "repeats": 30,
+      "t_s": 276.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44503854,
+      "min_ns": 39753959,
+      "repeats": 30,
+      "t_s": 277.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43623083,
+      "min_ns": 40374458,
+      "repeats": 30,
+      "t_s": 279.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43632708,
+      "min_ns": 39596125,
+      "repeats": 30,
+      "t_s": 281.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43994646,
+      "min_ns": 39657833,
+      "repeats": 30,
+      "t_s": 282.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43846354,
+      "min_ns": 39815667,
+      "repeats": 30,
+      "t_s": 284.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44180458,
+      "min_ns": 39401917,
+      "repeats": 30,
+      "t_s": 285.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41756521,
+      "min_ns": 39036333,
+      "repeats": 30,
+      "t_s": 287.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43982875,
+      "min_ns": 39251959,
+      "repeats": 30,
+      "t_s": 289.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43227062,
+      "min_ns": 39164542,
+      "repeats": 30,
+      "t_s": 290.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44014625,
+      "min_ns": 40036500,
+      "repeats": 30,
+      "t_s": 292.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43495792,
+      "min_ns": 39890167,
+      "repeats": 30,
+      "t_s": 293.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44832667,
+      "min_ns": 39054959,
+      "repeats": 30,
+      "t_s": 295.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43880021,
+      "min_ns": 40345083,
+      "repeats": 30,
+      "t_s": 297.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45056583,
+      "min_ns": 40197750,
+      "repeats": 30,
+      "t_s": 298.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44969563,
+      "min_ns": 39825708,
+      "repeats": 30,
+      "t_s": 300.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44340937,
+      "min_ns": 40658541,
+      "repeats": 30,
+      "t_s": 302.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44603145,
+      "min_ns": 38625250,
+      "repeats": 30,
+      "t_s": 303.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44631312,
+      "min_ns": 39148625,
+      "repeats": 30,
+      "t_s": 305.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45593896,
+      "min_ns": 39191375,
+      "repeats": 30,
+      "t_s": 306.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42656833,
+      "min_ns": 39691208,
+      "repeats": 30,
+      "t_s": 308.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45078999,
+      "min_ns": 39702250,
+      "repeats": 30,
+      "t_s": 310.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44368812,
+      "min_ns": 39342875,
+      "repeats": 30,
+      "t_s": 311.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42298770,
+      "min_ns": 39513958,
+      "repeats": 30,
+      "t_s": 313.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42822291,
+      "min_ns": 39165458,
+      "repeats": 30,
+      "t_s": 315.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44976646,
+      "min_ns": 39748209,
+      "repeats": 30,
+      "t_s": 316.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43185375,
+      "min_ns": 40189250,
+      "repeats": 30,
+      "t_s": 318.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45273979,
+      "min_ns": 38812708,
+      "repeats": 30,
+      "t_s": 319.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42609125,
+      "min_ns": 40290500,
+      "repeats": 30,
+      "t_s": 321.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42756083,
+      "min_ns": 39730083,
+      "repeats": 30,
+      "t_s": 323.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45243187,
+      "min_ns": 39053250,
+      "repeats": 30,
+      "t_s": 324.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45922979,
+      "min_ns": 39713084,
+      "repeats": 30,
+      "t_s": 326.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44529604,
+      "min_ns": 39476250,
+      "repeats": 30,
+      "t_s": 328.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44462395,
+      "min_ns": 41259291,
+      "repeats": 30,
+      "t_s": 329.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45112021,
+      "min_ns": 40298500,
+      "repeats": 30,
+      "t_s": 331.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45833396,
+      "min_ns": 38910291,
+      "repeats": 30,
+      "t_s": 333.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44749438,
+      "min_ns": 39285083,
+      "repeats": 30,
+      "t_s": 334.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45364771,
+      "min_ns": 38796792,
+      "repeats": 30,
+      "t_s": 336.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44397395,
+      "min_ns": 39135833,
+      "repeats": 30,
+      "t_s": 338.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45682562,
+      "min_ns": 38878917,
+      "repeats": 30,
+      "t_s": 339.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45779375,
+      "min_ns": 39021333,
+      "repeats": 30,
+      "t_s": 341.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45834208,
+      "min_ns": 39904125,
+      "repeats": 30,
+      "t_s": 342.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44428521,
+      "min_ns": 39756958,
+      "repeats": 30,
+      "t_s": 344.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44470521,
+      "min_ns": 40940333,
+      "repeats": 30,
+      "t_s": 346.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 42209000,
+      "min_ns": 39068833,
+      "repeats": 30,
+      "t_s": 347.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44070479,
+      "min_ns": 40042167,
+      "repeats": 30,
+      "t_s": 349.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43257625,
+      "min_ns": 40076333,
+      "repeats": 30,
+      "t_s": 351.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44926041,
+      "min_ns": 39134709,
+      "repeats": 30,
+      "t_s": 352.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44334396,
+      "min_ns": 39116041,
+      "repeats": 30,
+      "t_s": 354.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45719625,
+      "min_ns": 39557667,
+      "repeats": 30,
+      "t_s": 356.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44271583,
+      "min_ns": 38963166,
+      "repeats": 30,
+      "t_s": 357.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44799500,
+      "min_ns": 39755417,
+      "repeats": 30,
+      "t_s": 359.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45404687,
+      "min_ns": 40678791,
+      "repeats": 30,
+      "t_s": 360.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45445646,
+      "min_ns": 40337000,
+      "repeats": 30,
+      "t_s": 362.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45345958,
+      "min_ns": 39895333,
+      "repeats": 30,
+      "t_s": 364.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45885708,
+      "min_ns": 38644542,
+      "repeats": 30,
+      "t_s": 365.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44649666,
+      "min_ns": 40281583,
+      "repeats": 30,
+      "t_s": 367.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 42220271,
+      "min_ns": 39638666,
+      "repeats": 30,
+      "t_s": 369.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45814312,
+      "min_ns": 40300250,
+      "repeats": 30,
+      "t_s": 370.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45963896,
+      "min_ns": 39829541,
+      "repeats": 30,
+      "t_s": 372.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44336333,
+      "min_ns": 39125958,
+      "repeats": 30,
+      "t_s": 374.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45313771,
+      "min_ns": 39317500,
+      "repeats": 30,
+      "t_s": 375.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45281354,
+      "min_ns": 40327417,
+      "repeats": 30,
+      "t_s": 377.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45336062,
+      "min_ns": 39687708,
+      "repeats": 30,
+      "t_s": 379.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43803750,
+      "min_ns": 39600875,
+      "repeats": 30,
+      "t_s": 380.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45421625,
+      "min_ns": 39138708,
+      "repeats": 30,
+      "t_s": 382.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44686979,
+      "min_ns": 39154125,
+      "repeats": 30,
+      "t_s": 383.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44488292,
+      "min_ns": 39761625,
+      "repeats": 30,
+      "t_s": 385.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44078396,
+      "min_ns": 39077750,
+      "repeats": 30,
+      "t_s": 387.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43895417,
+      "min_ns": 39928417,
+      "repeats": 30,
+      "t_s": 388.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45767146,
+      "min_ns": 39018250,
+      "repeats": 30,
+      "t_s": 390.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45489416,
+      "min_ns": 41089750,
+      "repeats": 30,
+      "t_s": 392.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43759583,
+      "min_ns": 38916333,
+      "repeats": 30,
+      "t_s": 393.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 46281749,
+      "min_ns": 40552417,
+      "repeats": 30,
+      "t_s": 395.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45480437,
+      "min_ns": 40381875,
+      "repeats": 30,
+      "t_s": 397.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45620708,
+      "min_ns": 39458833,
+      "repeats": 30,
+      "t_s": 398.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45487166,
+      "min_ns": 39053000,
+      "repeats": 30,
+      "t_s": 400.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41894062,
+      "min_ns": 39845375,
+      "repeats": 30,
+      "t_s": 402.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 43565104,
+      "min_ns": 39129792,
+      "repeats": 30,
+      "t_s": 403.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45514604,
+      "min_ns": 39813750,
+      "repeats": 30,
+      "t_s": 405.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45430916,
+      "min_ns": 39644125,
+      "repeats": 30,
+      "t_s": 407.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43764812,
+      "min_ns": 39029708,
+      "repeats": 30,
+      "t_s": 408.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 45247624,
+      "min_ns": 40451167,
+      "repeats": 30,
+      "t_s": 410.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 44007833,
+      "min_ns": 39660375,
+      "repeats": 30,
+      "t_s": 412.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44866583,
+      "min_ns": 40372917,
+      "repeats": 30,
+      "t_s": 413.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 41948146,
+      "min_ns": 39267375,
+      "repeats": 30,
+      "t_s": 415.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44899604,
+      "min_ns": 39132875,
+      "repeats": 30,
+      "t_s": 416.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 43927521,
+      "min_ns": 39172292,
+      "repeats": 30,
+      "t_s": 418.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44653083,
+      "min_ns": 39407458,
+      "repeats": 30,
+      "t_s": 420.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 46732416,
+      "min_ns": 39965750,
+      "repeats": 30,
+      "t_s": 421.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44941021,
+      "min_ns": 40840500,
+      "repeats": 30,
+      "t_s": 423.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 46139270,
+      "min_ns": 41579542,
+      "repeats": 30,
+      "t_s": 425.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44384395,
+      "min_ns": 39375083,
+      "repeats": 30,
+      "t_s": 426.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45955250,
+      "min_ns": 40367125,
+      "repeats": 30,
+      "t_s": 428.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 44962958,
+      "min_ns": 40619000,
+      "repeats": 30,
+      "t_s": 430.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45995063,
+      "min_ns": 39864542,
+      "repeats": 30,
+      "t_s": 431.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 46610687,
+      "min_ns": 40328000,
+      "repeats": 30,
+      "t_s": 433.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47018396,
+      "min_ns": 41645459,
+      "repeats": 30,
+      "t_s": 435.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 46951417,
+      "min_ns": 40470792,
+      "repeats": 30,
+      "t_s": 437.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 46862395,
+      "min_ns": 41718334,
+      "repeats": 30,
+      "t_s": 438.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 46783875,
+      "min_ns": 40308291,
+      "repeats": 30,
+      "t_s": 440.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 46499958,
+      "min_ns": 43307209,
+      "repeats": 30,
+      "t_s": 442.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 46684083,
+      "min_ns": 40353500,
+      "repeats": 30,
+      "t_s": 443.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 46599520,
+      "min_ns": 43696209,
+      "repeats": 30,
+      "t_s": 445.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 46090417,
+      "min_ns": 42086958,
+      "repeats": 30,
+      "t_s": 447.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 46319229,
+      "min_ns": 41812208,
+      "repeats": 30,
+      "t_s": 449.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47264020,
+      "min_ns": 42251333,
+      "repeats": 30,
+      "t_s": 450.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47279166,
+      "min_ns": 39963417,
+      "repeats": 30,
+      "t_s": 452.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 46043979,
+      "min_ns": 40547625,
+      "repeats": 30,
+      "t_s": 454.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47372333,
+      "min_ns": 43275167,
+      "repeats": 30,
+      "t_s": 455.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47362979,
+      "min_ns": 40479916,
+      "repeats": 30,
+      "t_s": 457.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 45905770,
+      "min_ns": 39977542,
+      "repeats": 30,
+      "t_s": 459.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47591146,
+      "min_ns": 40885542,
+      "repeats": 30,
+      "t_s": 461.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48061854,
+      "min_ns": 41819750,
+      "repeats": 30,
+      "t_s": 462.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47781771,
+      "min_ns": 41514208,
+      "repeats": 30,
+      "t_s": 464.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47498979,
+      "min_ns": 44316917,
+      "repeats": 30,
+      "t_s": 466.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47298771,
+      "min_ns": 42151166,
+      "repeats": 30,
+      "t_s": 468.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48644229,
+      "min_ns": 41581667,
+      "repeats": 30,
+      "t_s": 469.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47828833,
+      "min_ns": 40173458,
+      "repeats": 30,
+      "t_s": 471.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47971833,
+      "min_ns": 40278334,
+      "repeats": 30,
+      "t_s": 473.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47536083,
+      "min_ns": 41710000,
+      "repeats": 30,
+      "t_s": 475.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47522062,
+      "min_ns": 44131834,
+      "repeats": 30,
+      "t_s": 476.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47109999,
+      "min_ns": 42060333,
+      "repeats": 30,
+      "t_s": 478.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49516583,
+      "min_ns": 41645167,
+      "repeats": 30,
+      "t_s": 480.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48288083,
+      "min_ns": 42781708,
+      "repeats": 30,
+      "t_s": 482.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49479812,
+      "min_ns": 41710250,
+      "repeats": 30,
+      "t_s": 484.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47978229,
+      "min_ns": 42167709,
+      "repeats": 30,
+      "t_s": 485.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49453937,
+      "min_ns": 42504791,
+      "repeats": 30,
+      "t_s": 487.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47800562,
+      "min_ns": 42412708,
+      "repeats": 30,
+      "t_s": 489.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48592187,
+      "min_ns": 44170083,
+      "repeats": 30,
+      "t_s": 491.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47418104,
+      "min_ns": 42218750,
+      "repeats": 30,
+      "t_s": 492.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48258021,
+      "min_ns": 41545083,
+      "repeats": 30,
+      "t_s": 494.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47795167,
+      "min_ns": 41642750,
+      "repeats": 30,
+      "t_s": 496.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48684208,
+      "min_ns": 44092667,
+      "repeats": 30,
+      "t_s": 498.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48185938,
+      "min_ns": 41172083,
+      "repeats": 30,
+      "t_s": 500.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48009562,
+      "min_ns": 41730000,
+      "repeats": 30,
+      "t_s": 501.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47848854,
+      "min_ns": 42007625,
+      "repeats": 30,
+      "t_s": 503.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48966896,
+      "min_ns": 41568750,
+      "repeats": 30,
+      "t_s": 505.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47837271,
+      "min_ns": 44572375,
+      "repeats": 30,
+      "t_s": 507.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48237562,
+      "min_ns": 43029834,
+      "repeats": 30,
+      "t_s": 508.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47856604,
+      "min_ns": 42442958,
+      "repeats": 30,
+      "t_s": 510.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47746854,
+      "min_ns": 43359583,
+      "repeats": 30,
+      "t_s": 512.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47791333,
+      "min_ns": 41015208,
+      "repeats": 30,
+      "t_s": 514.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47907188,
+      "min_ns": 43504417,
+      "repeats": 30,
+      "t_s": 516.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49049041,
+      "min_ns": 41806334,
+      "repeats": 30,
+      "t_s": 517.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48050416,
+      "min_ns": 40724334,
+      "repeats": 30,
+      "t_s": 519.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48028041,
+      "min_ns": 42141792,
+      "repeats": 30,
+      "t_s": 521.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48688583,
+      "min_ns": 41787917,
+      "repeats": 30,
+      "t_s": 523.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47990583,
+      "min_ns": 42460959,
+      "repeats": 30,
+      "t_s": 525.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48346562,
+      "min_ns": 41867667,
+      "repeats": 30,
+      "t_s": 526.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47798354,
+      "min_ns": 42244250,
+      "repeats": 30,
+      "t_s": 528.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47071562,
+      "min_ns": 41629875,
+      "repeats": 30,
+      "t_s": 530.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47979812,
+      "min_ns": 40648333,
+      "repeats": 30,
+      "t_s": 532.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 46804937,
+      "min_ns": 40150083,
+      "repeats": 30,
+      "t_s": 533.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47852688,
+      "min_ns": 42031000,
+      "repeats": 30,
+      "t_s": 535.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48293167,
+      "min_ns": 41554000,
+      "repeats": 30,
+      "t_s": 537.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48193354,
+      "min_ns": 43281292,
+      "repeats": 30,
+      "t_s": 539.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47780979,
+      "min_ns": 42855292,
+      "repeats": 30,
+      "t_s": 540.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47969749,
+      "min_ns": 42668375,
+      "repeats": 30,
+      "t_s": 542.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48234646,
+      "min_ns": 40607917,
+      "repeats": 30,
+      "t_s": 544.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47699479,
+      "min_ns": 41379083,
+      "repeats": 30,
+      "t_s": 546.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47565792,
+      "min_ns": 41364834,
+      "repeats": 30,
+      "t_s": 547.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47868041,
+      "min_ns": 42348375,
+      "repeats": 30,
+      "t_s": 549.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47592229,
+      "min_ns": 43710042,
+      "repeats": 30,
+      "t_s": 551.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47973833,
+      "min_ns": 41352333,
+      "repeats": 30,
+      "t_s": 553.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48019458,
+      "min_ns": 43793666,
+      "repeats": 30,
+      "t_s": 554.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48030604,
+      "min_ns": 41915667,
+      "repeats": 30,
+      "t_s": 556.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48422000,
+      "min_ns": 41737166,
+      "repeats": 30,
+      "t_s": 558.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47966041,
+      "min_ns": 41562333,
+      "repeats": 30,
+      "t_s": 560.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47887729,
+      "min_ns": 44194416,
+      "repeats": 30,
+      "t_s": 562.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48084708,
+      "min_ns": 42046750,
+      "repeats": 30,
+      "t_s": 563.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48136729,
+      "min_ns": 41422166,
+      "repeats": 30,
+      "t_s": 565.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 46848437,
+      "min_ns": 41065417,
+      "repeats": 30,
+      "t_s": 567.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48253229,
+      "min_ns": 41349000,
+      "repeats": 30,
+      "t_s": 569.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47401854,
+      "min_ns": 41285417,
+      "repeats": 30,
+      "t_s": 570.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47985479,
+      "min_ns": 44323750,
+      "repeats": 30,
+      "t_s": 572.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47636145,
+      "min_ns": 41554583,
+      "repeats": 30,
+      "t_s": 574.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47547937,
+      "min_ns": 42032459,
+      "repeats": 30,
+      "t_s": 576.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47810291,
+      "min_ns": 40957209,
+      "repeats": 30,
+      "t_s": 577.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48508375,
+      "min_ns": 42471834,
+      "repeats": 30,
+      "t_s": 579.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 46911875,
+      "min_ns": 42081084,
+      "repeats": 30,
+      "t_s": 581.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47887083,
+      "min_ns": 43931125,
+      "repeats": 30,
+      "t_s": 583.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47020312,
+      "min_ns": 42119667,
+      "repeats": 30,
+      "t_s": 584.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48515333,
+      "min_ns": 41833917,
+      "repeats": 30,
+      "t_s": 586.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47862562,
+      "min_ns": 40172333,
+      "repeats": 30,
+      "t_s": 588.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48348145,
+      "min_ns": 41556917,
+      "repeats": 30,
+      "t_s": 590.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47876333,
+      "min_ns": 40305875,
+      "repeats": 30,
+      "t_s": 591.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47840000,
+      "min_ns": 41685083,
+      "repeats": 30,
+      "t_s": 593.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47781791,
+      "min_ns": 42239458,
+      "repeats": 30,
+      "t_s": 595.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47514687,
+      "min_ns": 41806875,
+      "repeats": 30,
+      "t_s": 597.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47946708,
+      "min_ns": 40580583,
+      "repeats": 30,
+      "t_s": 598.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48275270,
+      "min_ns": 42932459,
+      "repeats": 30,
+      "t_s": 600.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47067854,
+      "min_ns": 42874500,
+      "repeats": 30,
+      "t_s": 602.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48099020,
+      "min_ns": 42124625,
+      "repeats": 30,
+      "t_s": 604.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47953792,
+      "min_ns": 41232125,
+      "repeats": 30,
+      "t_s": 606.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48449437,
+      "min_ns": 44376458,
+      "repeats": 30,
+      "t_s": 607.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47823479,
+      "min_ns": 41702250,
+      "repeats": 30,
+      "t_s": 609.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47828563,
+      "min_ns": 42079500,
+      "repeats": 30,
+      "t_s": 611.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47276937,
+      "min_ns": 41877375,
+      "repeats": 30,
+      "t_s": 613.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48965875,
+      "min_ns": 44152291,
+      "repeats": 30,
+      "t_s": 614.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47636500,
+      "min_ns": 42076750,
+      "repeats": 30,
+      "t_s": 616.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48176312,
+      "min_ns": 41594833,
+      "repeats": 30,
+      "t_s": 618.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48064250,
+      "min_ns": 40514875,
+      "repeats": 30,
+      "t_s": 620.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48065917,
+      "min_ns": 40731584,
+      "repeats": 30,
+      "t_s": 621.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47786792,
+      "min_ns": 40545875,
+      "repeats": 30,
+      "t_s": 623.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47150021,
+      "min_ns": 41523042,
+      "repeats": 30,
+      "t_s": 625.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 46244145,
+      "min_ns": 42308792,
+      "repeats": 30,
+      "t_s": 627.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47707104,
+      "min_ns": 41792459,
+      "repeats": 30,
+      "t_s": 628.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47726625,
+      "min_ns": 42035125,
+      "repeats": 30,
+      "t_s": 630.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47594416,
+      "min_ns": 43187167,
+      "repeats": 30,
+      "t_s": 632.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47491312,
+      "min_ns": 42193584,
+      "repeats": 30,
+      "t_s": 634.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48796333,
+      "min_ns": 41639667,
+      "repeats": 30,
+      "t_s": 635.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47519270,
+      "min_ns": 42201083,
+      "repeats": 30,
+      "t_s": 637.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48417646,
+      "min_ns": 41576417,
+      "repeats": 30,
+      "t_s": 639.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 46521833,
+      "min_ns": 42574833,
+      "repeats": 30,
+      "t_s": 641.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47588750,
+      "min_ns": 41683000,
+      "repeats": 30,
+      "t_s": 642.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48034083,
+      "min_ns": 40416458,
+      "repeats": 30,
+      "t_s": 644.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47694021,
+      "min_ns": 43499333,
+      "repeats": 30,
+      "t_s": 646.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48072542,
+      "min_ns": 42235875,
+      "repeats": 30,
+      "t_s": 648.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48299437,
+      "min_ns": 41897083,
+      "repeats": 30,
+      "t_s": 650.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47964666,
+      "min_ns": 42309875,
+      "repeats": 30,
+      "t_s": 651.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47978729,
+      "min_ns": 44028333,
+      "repeats": 30,
+      "t_s": 653.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47309292,
+      "min_ns": 41736208,
+      "repeats": 30,
+      "t_s": 655.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48137395,
+      "min_ns": 43677709,
+      "repeats": 30,
+      "t_s": 657.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47435854,
+      "min_ns": 42176458,
+      "repeats": 30,
+      "t_s": 658.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48477937,
+      "min_ns": 42848708,
+      "repeats": 30,
+      "t_s": 660.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48319770,
+      "min_ns": 42995125,
+      "repeats": 30,
+      "t_s": 662.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48457312,
+      "min_ns": 43927833,
+      "repeats": 30,
+      "t_s": 664.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49175125,
+      "min_ns": 42346833,
+      "repeats": 30,
+      "t_s": 666.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47733687,
+      "min_ns": 41784042,
+      "repeats": 30,
+      "t_s": 667.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 46990145,
+      "min_ns": 40793625,
+      "repeats": 30,
+      "t_s": 669.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48548583,
+      "min_ns": 41886375,
+      "repeats": 30,
+      "t_s": 671.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48615145,
+      "min_ns": 42180375,
+      "repeats": 30,
+      "t_s": 673.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48790812,
+      "min_ns": 44183458,
+      "repeats": 30,
+      "t_s": 675.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47517124,
+      "min_ns": 44530667,
+      "repeats": 30,
+      "t_s": 676.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48978146,
+      "min_ns": 41626000,
+      "repeats": 30,
+      "t_s": 678.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47974479,
+      "min_ns": 41894542,
+      "repeats": 30,
+      "t_s": 680.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50186896,
+      "min_ns": 42204375,
+      "repeats": 30,
+      "t_s": 682.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47741166,
+      "min_ns": 44568417,
+      "repeats": 30,
+      "t_s": 684.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48667729,
+      "min_ns": 41866958,
+      "repeats": 30,
+      "t_s": 686.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47905917,
+      "min_ns": 41691042,
+      "repeats": 30,
+      "t_s": 688.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47924020,
+      "min_ns": 44150875,
+      "repeats": 30,
+      "t_s": 689.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47833812,
+      "min_ns": 43367042,
+      "repeats": 30,
+      "t_s": 691.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48490542,
+      "min_ns": 41716083,
+      "repeats": 30,
+      "t_s": 693.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48072541,
+      "min_ns": 42167417,
+      "repeats": 30,
+      "t_s": 695.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48358229,
+      "min_ns": 42322875,
+      "repeats": 30,
+      "t_s": 697.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48045749,
+      "min_ns": 40457375,
+      "repeats": 30,
+      "t_s": 698.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47630354,
+      "min_ns": 41917416,
+      "repeats": 30,
+      "t_s": 700.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47857499,
+      "min_ns": 42216500,
+      "repeats": 30,
+      "t_s": 702.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49635979,
+      "min_ns": 44175625,
+      "repeats": 30,
+      "t_s": 704.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47198145,
+      "min_ns": 42191458,
+      "repeats": 30,
+      "t_s": 706.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47514021,
+      "min_ns": 43962750,
+      "repeats": 30,
+      "t_s": 707.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48174417,
+      "min_ns": 40966417,
+      "repeats": 30,
+      "t_s": 709.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49784708,
+      "min_ns": 44039542,
+      "repeats": 30,
+      "t_s": 711.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47875271,
+      "min_ns": 41157834,
+      "repeats": 30,
+      "t_s": 713.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49945292,
+      "min_ns": 41786625,
+      "repeats": 30,
+      "t_s": 714.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47721145,
+      "min_ns": 41314125,
+      "repeats": 30,
+      "t_s": 716.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47679250,
+      "min_ns": 43204500,
+      "repeats": 30,
+      "t_s": 718.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47881312,
+      "min_ns": 42153625,
+      "repeats": 30,
+      "t_s": 720.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49530458,
+      "min_ns": 44616916,
+      "repeats": 30,
+      "t_s": 722.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 46809937,
+      "min_ns": 42753958,
+      "repeats": 30,
+      "t_s": 723.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48855812,
+      "min_ns": 43179209,
+      "repeats": 30,
+      "t_s": 725.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47925354,
+      "min_ns": 42569291,
+      "repeats": 30,
+      "t_s": 727.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48012562,
+      "min_ns": 44125333,
+      "repeats": 30,
+      "t_s": 729.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47378333,
+      "min_ns": 42249791,
+      "repeats": 30,
+      "t_s": 730.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48552687,
+      "min_ns": 41759666,
+      "repeats": 30,
+      "t_s": 732.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47996083,
+      "min_ns": 42098208,
+      "repeats": 30,
+      "t_s": 734.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47718812,
+      "min_ns": 41798375,
+      "repeats": 30,
+      "t_s": 736.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48432083,
+      "min_ns": 42145042,
+      "repeats": 30,
+      "t_s": 737.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47797021,
+      "min_ns": 44195083,
+      "repeats": 30,
+      "t_s": 739.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47946354,
+      "min_ns": 42104250,
+      "repeats": 30,
+      "t_s": 741.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47983291,
+      "min_ns": 44220417,
+      "repeats": 30,
+      "t_s": 743.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 46947083,
+      "min_ns": 41726084,
+      "repeats": 30,
+      "t_s": 745.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48370083,
+      "min_ns": 41788041,
+      "repeats": 30,
+      "t_s": 746.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47927812,
+      "min_ns": 41317542,
+      "repeats": 30,
+      "t_s": 748.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48523375,
+      "min_ns": 41612666,
+      "repeats": 30,
+      "t_s": 750.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47992750,
+      "min_ns": 42064000,
+      "repeats": 30,
+      "t_s": 752.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48391208,
+      "min_ns": 41453000,
+      "repeats": 30,
+      "t_s": 753.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49339021,
+      "min_ns": 41469583,
+      "repeats": 30,
+      "t_s": 755.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48838791,
+      "min_ns": 44065625,
+      "repeats": 30,
+      "t_s": 757.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47782833,
+      "min_ns": 42086791,
+      "repeats": 30,
+      "t_s": 759.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48424896,
+      "min_ns": 41679875,
+      "repeats": 30,
+      "t_s": 761.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47888813,
+      "min_ns": 44440083,
+      "repeats": 30,
+      "t_s": 762.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48459312,
+      "min_ns": 42241583,
+      "repeats": 30,
+      "t_s": 764.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48052250,
+      "min_ns": 40459667,
+      "repeats": 30,
+      "t_s": 766.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47850833,
+      "min_ns": 42404541,
+      "repeats": 30,
+      "t_s": 768.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48414729,
+      "min_ns": 42083292,
+      "repeats": 30,
+      "t_s": 769.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49002229,
+      "min_ns": 41784125,
+      "repeats": 30,
+      "t_s": 771.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47946625,
+      "min_ns": 41608875,
+      "repeats": 30,
+      "t_s": 773.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47653083,
+      "min_ns": 41818041,
+      "repeats": 30,
+      "t_s": 775.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47239958,
+      "min_ns": 42131708,
+      "repeats": 30,
+      "t_s": 777.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48833146,
+      "min_ns": 42413417,
+      "repeats": 30,
+      "t_s": 778.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48580853,
+      "min_ns": 42249584,
+      "repeats": 30,
+      "t_s": 780.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48703771,
+      "min_ns": 44974417,
+      "repeats": 30,
+      "t_s": 782.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48574187,
+      "min_ns": 44681417,
+      "repeats": 30,
+      "t_s": 784.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49327333,
+      "min_ns": 43065500,
+      "repeats": 30,
+      "t_s": 786.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48343479,
+      "min_ns": 41178333,
+      "repeats": 30,
+      "t_s": 787.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48939604,
+      "min_ns": 41722458,
+      "repeats": 30,
+      "t_s": 789.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48690250,
+      "min_ns": 42160417,
+      "repeats": 30,
+      "t_s": 791.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49687146,
+      "min_ns": 43839375,
+      "repeats": 30,
+      "t_s": 793.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48120041,
+      "min_ns": 42414875,
+      "repeats": 30,
+      "t_s": 795.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49369583,
+      "min_ns": 44456250,
+      "repeats": 30,
+      "t_s": 796.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48204604,
+      "min_ns": 41794250,
+      "repeats": 30,
+      "t_s": 798.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47921333,
+      "min_ns": 41832334,
+      "repeats": 30,
+      "t_s": 800.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47995437,
+      "min_ns": 43399167,
+      "repeats": 30,
+      "t_s": 802.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48185125,
+      "min_ns": 41463750,
+      "repeats": 30,
+      "t_s": 803.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47555458,
+      "min_ns": 44165917,
+      "repeats": 30,
+      "t_s": 805.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48339146,
+      "min_ns": 45805958,
+      "repeats": 30,
+      "t_s": 807.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47961812,
+      "min_ns": 41011542,
+      "repeats": 30,
+      "t_s": 809.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48219167,
+      "min_ns": 42560250,
+      "repeats": 30,
+      "t_s": 811.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47926000,
+      "min_ns": 42274083,
+      "repeats": 30,
+      "t_s": 812.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48738291,
+      "min_ns": 41627959,
+      "repeats": 30,
+      "t_s": 814.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48028083,
+      "min_ns": 40991042,
+      "repeats": 30,
+      "t_s": 816.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48448938,
+      "min_ns": 41714167,
+      "repeats": 30,
+      "t_s": 818.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47490021,
+      "min_ns": 44633583,
+      "repeats": 30,
+      "t_s": 819.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48861250,
+      "min_ns": 45502084,
+      "repeats": 30,
+      "t_s": 821.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48185208,
+      "min_ns": 42417500,
+      "repeats": 30,
+      "t_s": 823.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47807708,
+      "min_ns": 44047959,
+      "repeats": 30,
+      "t_s": 825.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47565541,
+      "min_ns": 42275917,
+      "repeats": 30,
+      "t_s": 827.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48803250,
+      "min_ns": 43962041,
+      "repeats": 30,
+      "t_s": 828.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47987729,
+      "min_ns": 41802292,
+      "repeats": 30,
+      "t_s": 830.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50056354,
+      "min_ns": 43766291,
+      "repeats": 30,
+      "t_s": 832.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48024187,
+      "min_ns": 42487792,
+      "repeats": 30,
+      "t_s": 834.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49516354,
+      "min_ns": 44184959,
+      "repeats": 30,
+      "t_s": 836.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49343271,
+      "min_ns": 42039667,
+      "repeats": 30,
+      "t_s": 837.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48701791,
+      "min_ns": 43363333,
+      "repeats": 30,
+      "t_s": 839.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48760562,
+      "min_ns": 41795667,
+      "repeats": 30,
+      "t_s": 841.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48453354,
+      "min_ns": 43205041,
+      "repeats": 30,
+      "t_s": 843.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47944583,
+      "min_ns": 44737292,
+      "repeats": 30,
+      "t_s": 845.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48869250,
+      "min_ns": 41687250,
+      "repeats": 30,
+      "t_s": 846.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48080958,
+      "min_ns": 42175125,
+      "repeats": 30,
+      "t_s": 848.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48690937,
+      "min_ns": 41606250,
+      "repeats": 30,
+      "t_s": 850.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47141854,
+      "min_ns": 41661958,
+      "repeats": 30,
+      "t_s": 852.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48815146,
+      "min_ns": 44163250,
+      "repeats": 30,
+      "t_s": 854.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48265312,
+      "min_ns": 42326792,
+      "repeats": 30,
+      "t_s": 855.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49166292,
+      "min_ns": 42171125,
+      "repeats": 30,
+      "t_s": 857.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47796687,
+      "min_ns": 42093708,
+      "repeats": 30,
+      "t_s": 859.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49165958,
+      "min_ns": 42315042,
+      "repeats": 30,
+      "t_s": 861.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48141938,
+      "min_ns": 44637541,
+      "repeats": 30,
+      "t_s": 862.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49011229,
+      "min_ns": 44342792,
+      "repeats": 30,
+      "t_s": 864.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48056520,
+      "min_ns": 40684208,
+      "repeats": 30,
+      "t_s": 866.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49904625,
+      "min_ns": 44041667,
+      "repeats": 30,
+      "t_s": 868.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48360104,
+      "min_ns": 44629500,
+      "repeats": 30,
+      "t_s": 870.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49457041,
+      "min_ns": 42154333,
+      "repeats": 30,
+      "t_s": 872.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48331479,
+      "min_ns": 42303584,
+      "repeats": 30,
+      "t_s": 873.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49859916,
+      "min_ns": 41821708,
+      "repeats": 30,
+      "t_s": 875.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49118812,
+      "min_ns": 42143042,
+      "repeats": 30,
+      "t_s": 877.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48248916,
+      "min_ns": 42597500,
+      "repeats": 30,
+      "t_s": 879.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47912479,
+      "min_ns": 42156750,
+      "repeats": 30,
+      "t_s": 881.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48223813,
+      "min_ns": 43963291,
+      "repeats": 30,
+      "t_s": 882.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47480041,
+      "min_ns": 42259083,
+      "repeats": 30,
+      "t_s": 884.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49000104,
+      "min_ns": 42210875,
+      "repeats": 30,
+      "t_s": 886.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48234187,
+      "min_ns": 44677417,
+      "repeats": 30,
+      "t_s": 888.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49271708,
+      "min_ns": 41630958,
+      "repeats": 30,
+      "t_s": 890.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48695916,
+      "min_ns": 42184959,
+      "repeats": 30,
+      "t_s": 891.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49363937,
+      "min_ns": 44104875,
+      "repeats": 30,
+      "t_s": 893.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48260271,
+      "min_ns": 44487333,
+      "repeats": 30,
+      "t_s": 895.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49245687,
+      "min_ns": 41490958,
+      "repeats": 30,
+      "t_s": 897.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48167916,
+      "min_ns": 42455333,
+      "repeats": 30,
+      "t_s": 899.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49502500,
+      "min_ns": 41841875,
+      "repeats": 30,
+      "t_s": 900.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 50536687,
+      "min_ns": 43490083,
+      "repeats": 30,
+      "t_s": 902.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47821208,
+      "min_ns": 42273167,
+      "repeats": 30,
+      "t_s": 904.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48317458,
+      "min_ns": 42307708,
+      "repeats": 30,
+      "t_s": 906.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49572791,
+      "min_ns": 44063542,
+      "repeats": 30,
+      "t_s": 908.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48248896,
+      "min_ns": 42131416,
+      "repeats": 30,
+      "t_s": 909.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48389479,
+      "min_ns": 41463667,
+      "repeats": 30,
+      "t_s": 911.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48410000,
+      "min_ns": 43161541,
+      "repeats": 30,
+      "t_s": 913.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49552208,
+      "min_ns": 43956000,
+      "repeats": 30,
+      "t_s": 915.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47973667,
+      "min_ns": 41696792,
+      "repeats": 30,
+      "t_s": 917.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47787249,
+      "min_ns": 44030625,
+      "repeats": 30,
+      "t_s": 918.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49018291,
+      "min_ns": 42140000,
+      "repeats": 30,
+      "t_s": 920.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48582041,
+      "min_ns": 42697708,
+      "repeats": 30,
+      "t_s": 922.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48150729,
+      "min_ns": 42122292,
+      "repeats": 30,
+      "t_s": 924.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49213917,
+      "min_ns": 42959250,
+      "repeats": 30,
+      "t_s": 926.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47964395,
+      "min_ns": 43090958,
+      "repeats": 30,
+      "t_s": 927.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49285812,
+      "min_ns": 44496875,
+      "repeats": 30,
+      "t_s": 929.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48563104,
+      "min_ns": 42330208,
+      "repeats": 30,
+      "t_s": 931.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49053312,
+      "min_ns": 44221125,
+      "repeats": 30,
+      "t_s": 933.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48123375,
+      "min_ns": 42138208,
+      "repeats": 30,
+      "t_s": 935.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47873645,
+      "min_ns": 41577625,
+      "repeats": 30,
+      "t_s": 936.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48028145,
+      "min_ns": 42023542,
+      "repeats": 30,
+      "t_s": 938.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48082208,
+      "min_ns": 41584791,
+      "repeats": 30,
+      "t_s": 940.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47970729,
+      "min_ns": 41620875,
+      "repeats": 30,
+      "t_s": 942.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48924437,
+      "min_ns": 44014208,
+      "repeats": 30,
+      "t_s": 944.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49286375,
+      "min_ns": 42139500,
+      "repeats": 30,
+      "t_s": 945.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49945312,
+      "min_ns": 41540917,
+      "repeats": 30,
+      "t_s": 947.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48569521,
+      "min_ns": 41981042,
+      "repeats": 30,
+      "t_s": 949.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49942250,
+      "min_ns": 44240042,
+      "repeats": 30,
+      "t_s": 951.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49325291,
+      "min_ns": 43316333,
+      "repeats": 30,
+      "t_s": 953.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49459479,
+      "min_ns": 43967292,
+      "repeats": 30,
+      "t_s": 954.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47597520,
+      "min_ns": 41093500,
+      "repeats": 30,
+      "t_s": 956.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48190416,
+      "min_ns": 41876333,
+      "repeats": 30,
+      "t_s": 958.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48223729,
+      "min_ns": 42206208,
+      "repeats": 30,
+      "t_s": 960.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50406375,
+      "min_ns": 44508167,
+      "repeats": 30,
+      "t_s": 962.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47883125,
+      "min_ns": 42037167,
+      "repeats": 30,
+      "t_s": 963.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49364979,
+      "min_ns": 43980416,
+      "repeats": 30,
+      "t_s": 965.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49180208,
+      "min_ns": 40781250,
+      "repeats": 30,
+      "t_s": 967.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48329854,
+      "min_ns": 41766500,
+      "repeats": 30,
+      "t_s": 969.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48550729,
+      "min_ns": 42188417,
+      "repeats": 30,
+      "t_s": 971.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47971146,
+      "min_ns": 41880333,
+      "repeats": 30,
+      "t_s": 972.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48237541,
+      "min_ns": 42066125,
+      "repeats": 30,
+      "t_s": 974.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49207708,
+      "min_ns": 42282084,
+      "repeats": 30,
+      "t_s": 976.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47099083,
+      "min_ns": 41999625,
+      "repeats": 30,
+      "t_s": 978.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50127437,
+      "min_ns": 41593250,
+      "repeats": 30,
+      "t_s": 980.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48280583,
+      "min_ns": 42323833,
+      "repeats": 30,
+      "t_s": 981.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48044166,
+      "min_ns": 43117916,
+      "repeats": 30,
+      "t_s": 983.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47893417,
+      "min_ns": 41327250,
+      "repeats": 30,
+      "t_s": 985.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48615188,
+      "min_ns": 43988334,
+      "repeats": 30,
+      "t_s": 987.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48032167,
+      "min_ns": 42235666,
+      "repeats": 30,
+      "t_s": 988.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47996395,
+      "min_ns": 44030625,
+      "repeats": 30,
+      "t_s": 990.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48502833,
+      "min_ns": 42152917,
+      "repeats": 30,
+      "t_s": 992.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49324854,
+      "min_ns": 42222708,
+      "repeats": 30,
+      "t_s": 994.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49037083,
+      "min_ns": 42384041,
+      "repeats": 30,
+      "t_s": 996.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49714000,
+      "min_ns": 41452459,
+      "repeats": 30,
+      "t_s": 998.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48152395,
+      "min_ns": 44661708,
+      "repeats": 30,
+      "t_s": 999.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47970687,
+      "min_ns": 41675917,
+      "repeats": 30,
+      "t_s": 1001.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48891666,
+      "min_ns": 42424166,
+      "repeats": 30,
+      "t_s": 1003.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48429896,
+      "min_ns": 41825750,
+      "repeats": 30,
+      "t_s": 1005.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48391229,
+      "min_ns": 42053125,
+      "repeats": 30,
+      "t_s": 1007.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49091729,
+      "min_ns": 44105375,
+      "repeats": 30,
+      "t_s": 1008.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48693271,
+      "min_ns": 42265875,
+      "repeats": 30,
+      "t_s": 1010.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48910625,
+      "min_ns": 42214333,
+      "repeats": 30,
+      "t_s": 1012.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47540750,
+      "min_ns": 42132958,
+      "repeats": 30,
+      "t_s": 1014.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49477562,
+      "min_ns": 41644334,
+      "repeats": 30,
+      "t_s": 1015.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48464521,
+      "min_ns": 44565583,
+      "repeats": 30,
+      "t_s": 1017.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49018083,
+      "min_ns": 41747875,
+      "repeats": 30,
+      "t_s": 1019.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49575854,
+      "min_ns": 45212916,
+      "repeats": 30,
+      "t_s": 1021.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49577708,
+      "min_ns": 43835458,
+      "repeats": 30,
+      "t_s": 1023.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48436958,
+      "min_ns": 42030167,
+      "repeats": 30,
+      "t_s": 1025.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48517541,
+      "min_ns": 43261000,
+      "repeats": 30,
+      "t_s": 1026.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48118083,
+      "min_ns": 42052250,
+      "repeats": 30,
+      "t_s": 1028.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48693833,
+      "min_ns": 44600917,
+      "repeats": 30,
+      "t_s": 1030.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48161021,
+      "min_ns": 42148541,
+      "repeats": 30,
+      "t_s": 1032.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49186667,
+      "min_ns": 43707041,
+      "repeats": 30,
+      "t_s": 1034.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48316459,
+      "min_ns": 42332834,
+      "repeats": 30,
+      "t_s": 1035.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48314354,
+      "min_ns": 44282750,
+      "repeats": 30,
+      "t_s": 1037.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49022874,
+      "min_ns": 42048333,
+      "repeats": 30,
+      "t_s": 1039.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49499250,
+      "min_ns": 41495416,
+      "repeats": 30,
+      "t_s": 1041.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47859833,
+      "min_ns": 44589083,
+      "repeats": 30,
+      "t_s": 1043.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47829145,
+      "min_ns": 41701416,
+      "repeats": 30,
+      "t_s": 1044.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48176979,
+      "min_ns": 42154584,
+      "repeats": 30,
+      "t_s": 1046.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47767666,
+      "min_ns": 42190041,
+      "repeats": 30,
+      "t_s": 1048.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48457750,
+      "min_ns": 42097583,
+      "repeats": 30,
+      "t_s": 1050.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49329667,
+      "min_ns": 42679167,
+      "repeats": 30,
+      "t_s": 1052.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47983625,
+      "min_ns": 41674833,
+      "repeats": 30,
+      "t_s": 1053.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48739062,
+      "min_ns": 41781125,
+      "repeats": 30,
+      "t_s": 1055.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48637624,
+      "min_ns": 42273667,
+      "repeats": 30,
+      "t_s": 1057.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49340083,
+      "min_ns": 41526417,
+      "repeats": 30,
+      "t_s": 1059.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 47320437,
+      "min_ns": 42213208,
+      "repeats": 30,
+      "t_s": 1061.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49574479,
+      "min_ns": 41649042,
+      "repeats": 30,
+      "t_s": 1062.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48580312,
+      "min_ns": 44524125,
+      "repeats": 30,
+      "t_s": 1064.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49817958,
+      "min_ns": 46179333,
+      "repeats": 30,
+      "t_s": 1066.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48348479,
+      "min_ns": 42369375,
+      "repeats": 30,
+      "t_s": 1068.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48258958,
+      "min_ns": 41971708,
+      "repeats": 30,
+      "t_s": 1070.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48085645,
+      "min_ns": 44519375,
+      "repeats": 30,
+      "t_s": 1071.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49053166,
+      "min_ns": 41729750,
+      "repeats": 30,
+      "t_s": 1073.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49482979,
+      "min_ns": 45273792,
+      "repeats": 30,
+      "t_s": 1075.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49365146,
+      "min_ns": 44622041,
+      "repeats": 30,
+      "t_s": 1077.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49019187,
+      "min_ns": 42686542,
+      "repeats": 30,
+      "t_s": 1079.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49573396,
+      "min_ns": 42225334,
+      "repeats": 30,
+      "t_s": 1080.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48518479,
+      "min_ns": 42757625,
+      "repeats": 30,
+      "t_s": 1082.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48106750,
+      "min_ns": 42015958,
+      "repeats": 30,
+      "t_s": 1084.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 50211208,
+      "min_ns": 44648333,
+      "repeats": 30,
+      "t_s": 1086.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49377187,
+      "min_ns": 41825459,
+      "repeats": 30,
+      "t_s": 1088.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48242875,
+      "min_ns": 42257250,
+      "repeats": 30,
+      "t_s": 1090.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49505833,
+      "min_ns": 42545583,
+      "repeats": 30,
+      "t_s": 1091.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48803438,
+      "min_ns": 42375292,
+      "repeats": 30,
+      "t_s": 1093.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49567958,
+      "min_ns": 41615292,
+      "repeats": 30,
+      "t_s": 1095.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49480625,
+      "min_ns": 44583416,
+      "repeats": 30,
+      "t_s": 1097.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49293729,
+      "min_ns": 42853583,
+      "repeats": 30,
+      "t_s": 1099.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49379166,
+      "min_ns": 44799250,
+      "repeats": 30,
+      "t_s": 1100.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49391979,
+      "min_ns": 41819625,
+      "repeats": 30,
+      "t_s": 1102.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48802708,
+      "min_ns": 44423458,
+      "repeats": 30,
+      "t_s": 1104.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48271375,
+      "min_ns": 44062417,
+      "repeats": 30,
+      "t_s": 1106.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48759500,
+      "min_ns": 42077875,
+      "repeats": 30,
+      "t_s": 1108.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49315875,
+      "min_ns": 44952791,
+      "repeats": 30,
+      "t_s": 1109.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49010709,
+      "min_ns": 45154250,
+      "repeats": 30,
+      "t_s": 1111.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49429396,
+      "min_ns": 44057792,
+      "repeats": 30,
+      "t_s": 1113.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48928583,
+      "min_ns": 44672709,
+      "repeats": 30,
+      "t_s": 1115.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49491000,
+      "min_ns": 44063750,
+      "repeats": 30,
+      "t_s": 1117.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48533854,
+      "min_ns": 44731167,
+      "repeats": 30,
+      "t_s": 1119.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49828375,
+      "min_ns": 41933333,
+      "repeats": 30,
+      "t_s": 1120.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48102917,
+      "min_ns": 42180334,
+      "repeats": 30,
+      "t_s": 1122.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49325854,
+      "min_ns": 42652792,
+      "repeats": 30,
+      "t_s": 1124.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49006062,
+      "min_ns": 44654416,
+      "repeats": 30,
+      "t_s": 1126.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50632145,
+      "min_ns": 43918833,
+      "repeats": 30,
+      "t_s": 1128.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49313979,
+      "min_ns": 42925458,
+      "repeats": 30,
+      "t_s": 1130.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48819917,
+      "min_ns": 42695792,
+      "repeats": 30,
+      "t_s": 1131.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49388729,
+      "min_ns": 42492708,
+      "repeats": 30,
+      "t_s": 1133.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49421500,
+      "min_ns": 44366667,
+      "repeats": 30,
+      "t_s": 1135.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49302229,
+      "min_ns": 42156542,
+      "repeats": 30,
+      "t_s": 1137.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49555792,
+      "min_ns": 45501291,
+      "repeats": 30,
+      "t_s": 1139.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49493708,
+      "min_ns": 42259750,
+      "repeats": 30,
+      "t_s": 1140.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49213792,
+      "min_ns": 43674583,
+      "repeats": 30,
+      "t_s": 1142.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49006854,
+      "min_ns": 42114458,
+      "repeats": 30,
+      "t_s": 1144.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49729229,
+      "min_ns": 45583125,
+      "repeats": 30,
+      "t_s": 1146.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48631374,
+      "min_ns": 42098917,
+      "repeats": 30,
+      "t_s": 1148.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47766938,
+      "min_ns": 44114917,
+      "repeats": 30,
+      "t_s": 1150.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48909000,
+      "min_ns": 44505125,
+      "repeats": 30,
+      "t_s": 1151.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49624854,
+      "min_ns": 44113333,
+      "repeats": 30,
+      "t_s": 1153.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49198375,
+      "min_ns": 42415750,
+      "repeats": 30,
+      "t_s": 1155.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49007437,
+      "min_ns": 41730500,
+      "repeats": 30,
+      "t_s": 1157.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48863563,
+      "min_ns": 42025458,
+      "repeats": 30,
+      "t_s": 1159.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49588542,
+      "min_ns": 44212208,
+      "repeats": 30,
+      "t_s": 1160.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49369792,
+      "min_ns": 42241500,
+      "repeats": 30,
+      "t_s": 1162.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49006271,
+      "min_ns": 41708875,
+      "repeats": 30,
+      "t_s": 1164.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49078479,
+      "min_ns": 42176542,
+      "repeats": 30,
+      "t_s": 1166.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49996562,
+      "min_ns": 44118167,
+      "repeats": 30,
+      "t_s": 1168.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48958666,
+      "min_ns": 42499250,
+      "repeats": 30,
+      "t_s": 1170.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49342541,
+      "min_ns": 44139167,
+      "repeats": 30,
+      "t_s": 1171.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48689646,
+      "min_ns": 45092250,
+      "repeats": 30,
+      "t_s": 1173.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50174104,
+      "min_ns": 43535875,
+      "repeats": 30,
+      "t_s": 1175.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49090875,
+      "min_ns": 42128708,
+      "repeats": 30,
+      "t_s": 1177.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49522562,
+      "min_ns": 42764334,
+      "repeats": 30,
+      "t_s": 1179.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48915479,
+      "min_ns": 44724166,
+      "repeats": 30,
+      "t_s": 1180.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49600874,
+      "min_ns": 47305708,
+      "repeats": 30,
+      "t_s": 1182.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48241125,
+      "min_ns": 42356167,
+      "repeats": 30,
+      "t_s": 1184.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48265187,
+      "min_ns": 42957792,
+      "repeats": 30,
+      "t_s": 1186.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49316625,
+      "min_ns": 42172458,
+      "repeats": 30,
+      "t_s": 1188.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49473187,
+      "min_ns": 43955667,
+      "repeats": 30,
+      "t_s": 1190.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49163895,
+      "min_ns": 42194250,
+      "repeats": 30,
+      "t_s": 1191.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49432417,
+      "min_ns": 46119417,
+      "repeats": 30,
+      "t_s": 1193.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49559708,
+      "min_ns": 44985666,
+      "repeats": 30,
+      "t_s": 1195.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49761167,
+      "min_ns": 41596833,
+      "repeats": 30,
+      "t_s": 1197.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48398250,
+      "min_ns": 42236625,
+      "repeats": 30,
+      "t_s": 1199.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50380062,
+      "min_ns": 43232667,
+      "repeats": 30,
+      "t_s": 1201.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49307313,
+      "min_ns": 42802667,
+      "repeats": 30,
+      "t_s": 1202.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50044478,
+      "min_ns": 41611417,
+      "repeats": 30,
+      "t_s": 1204.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 50560708,
+      "min_ns": 42237083,
+      "repeats": 30,
+      "t_s": 1206.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50120729,
+      "min_ns": 41598750,
+      "repeats": 30,
+      "t_s": 1208.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49345792,
+      "min_ns": 43529625,
+      "repeats": 30,
+      "t_s": 1210.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49220771,
+      "min_ns": 44041000,
+      "repeats": 30,
+      "t_s": 1212.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 50031354,
+      "min_ns": 43687541,
+      "repeats": 30,
+      "t_s": 1213.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49910687,
+      "min_ns": 41783084,
+      "repeats": 30,
+      "t_s": 1215.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49113854,
+      "min_ns": 44561833,
+      "repeats": 30,
+      "t_s": 1217.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48908208,
+      "min_ns": 43820416,
+      "repeats": 30,
+      "t_s": 1219.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49344104,
+      "min_ns": 45499417,
+      "repeats": 30,
+      "t_s": 1221.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49811375,
+      "min_ns": 42714625,
+      "repeats": 30,
+      "t_s": 1223.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49102396,
+      "min_ns": 42304541,
+      "repeats": 30,
+      "t_s": 1224.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49199083,
+      "min_ns": 47155209,
+      "repeats": 30,
+      "t_s": 1226.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49366959,
+      "min_ns": 44426334,
+      "repeats": 30,
+      "t_s": 1228.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49362292,
+      "min_ns": 44665500,
+      "repeats": 30,
+      "t_s": 1230.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48466437,
+      "min_ns": 42608584,
+      "repeats": 30,
+      "t_s": 1232.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47969750,
+      "min_ns": 41884250,
+      "repeats": 30,
+      "t_s": 1234.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49334646,
+      "min_ns": 44748334,
+      "repeats": 30,
+      "t_s": 1235.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49340687,
+      "min_ns": 44154125,
+      "repeats": 30,
+      "t_s": 1237.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49437437,
+      "min_ns": 44608209,
+      "repeats": 30,
+      "t_s": 1239.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48320333,
+      "min_ns": 44408542,
+      "repeats": 30,
+      "t_s": 1241.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48464958,
+      "min_ns": 42855250,
+      "repeats": 30,
+      "t_s": 1243.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49391625,
+      "min_ns": 44151250,
+      "repeats": 30,
+      "t_s": 1244.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48082812,
+      "min_ns": 42398708,
+      "repeats": 30,
+      "t_s": 1246.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49660646,
+      "min_ns": 44087041,
+      "repeats": 30,
+      "t_s": 1248.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48657813,
+      "min_ns": 42042542,
+      "repeats": 30,
+      "t_s": 1250.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49540458,
+      "min_ns": 44233500,
+      "repeats": 30,
+      "t_s": 1252.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49063229,
+      "min_ns": 42042709,
+      "repeats": 30,
+      "t_s": 1254.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49627125,
+      "min_ns": 44000834,
+      "repeats": 30,
+      "t_s": 1255.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48787875,
+      "min_ns": 42296292,
+      "repeats": 30,
+      "t_s": 1257.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49780563,
+      "min_ns": 41666958,
+      "repeats": 30,
+      "t_s": 1259.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49800541,
+      "min_ns": 45163750,
+      "repeats": 30,
+      "t_s": 1261.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49437937,
+      "min_ns": 45392333,
+      "repeats": 30,
+      "t_s": 1263.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48730437,
+      "min_ns": 42043875,
+      "repeats": 30,
+      "t_s": 1265.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49312188,
+      "min_ns": 41680042,
+      "repeats": 30,
+      "t_s": 1266.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49946458,
+      "min_ns": 42193958,
+      "repeats": 30,
+      "t_s": 1268.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49501895,
+      "min_ns": 44021125,
+      "repeats": 30,
+      "t_s": 1270.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49242041,
+      "min_ns": 44507792,
+      "repeats": 30,
+      "t_s": 1272.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49542770,
+      "min_ns": 42697125,
+      "repeats": 30,
+      "t_s": 1274.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49655562,
+      "min_ns": 44795125,
+      "repeats": 30,
+      "t_s": 1276.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49387500,
+      "min_ns": 42861083,
+      "repeats": 30,
+      "t_s": 1277.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49043750,
+      "min_ns": 42397875,
+      "repeats": 30,
+      "t_s": 1279.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49180083,
+      "min_ns": 42710875,
+      "repeats": 30,
+      "t_s": 1282.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49468437,
+      "min_ns": 42194250,
+      "repeats": 30,
+      "t_s": 1284.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49536375,
+      "min_ns": 44169666,
+      "repeats": 30,
+      "t_s": 1285.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49564583,
+      "min_ns": 42159542,
+      "repeats": 30,
+      "t_s": 1287.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49487270,
+      "min_ns": 44097875,
+      "repeats": 30,
+      "t_s": 1289.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49544291,
+      "min_ns": 44590000,
+      "repeats": 30,
+      "t_s": 1291.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49400208,
+      "min_ns": 41527375,
+      "repeats": 30,
+      "t_s": 1293.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49241437,
+      "min_ns": 43225583,
+      "repeats": 30,
+      "t_s": 1295.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48173562,
+      "min_ns": 42542750,
+      "repeats": 30,
+      "t_s": 1296.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48664520,
+      "min_ns": 42373125,
+      "repeats": 30,
+      "t_s": 1298.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48197520,
+      "min_ns": 44307208,
+      "repeats": 30,
+      "t_s": 1300.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49368729,
+      "min_ns": 43089833,
+      "repeats": 30,
+      "t_s": 1302.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49657666,
+      "min_ns": 44149042,
+      "repeats": 30,
+      "t_s": 1304.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49618104,
+      "min_ns": 44650542,
+      "repeats": 30,
+      "t_s": 1306.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50202188,
+      "min_ns": 43698625,
+      "repeats": 30,
+      "t_s": 1307.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48483604,
+      "min_ns": 44743958,
+      "repeats": 30,
+      "t_s": 1309.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49250562,
+      "min_ns": 44344541,
+      "repeats": 30,
+      "t_s": 1311.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49163750,
+      "min_ns": 42619833,
+      "repeats": 30,
+      "t_s": 1313.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49938854,
+      "min_ns": 42260166,
+      "repeats": 30,
+      "t_s": 1315.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48414000,
+      "min_ns": 44665417,
+      "repeats": 30,
+      "t_s": 1316.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49236333,
+      "min_ns": 44135500,
+      "repeats": 30,
+      "t_s": 1318.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48858458,
+      "min_ns": 44976167,
+      "repeats": 30,
+      "t_s": 1320.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50007833,
+      "min_ns": 45540709,
+      "repeats": 30,
+      "t_s": 1322.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48495479,
+      "min_ns": 45276583,
+      "repeats": 30,
+      "t_s": 1324.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49772166,
+      "min_ns": 41785500,
+      "repeats": 30,
+      "t_s": 1326.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49629250,
+      "min_ns": 42426792,
+      "repeats": 30,
+      "t_s": 1327.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49889041,
+      "min_ns": 42620292,
+      "repeats": 30,
+      "t_s": 1329.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49547375,
+      "min_ns": 42554208,
+      "repeats": 30,
+      "t_s": 1331.6
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49588562,
+      "min_ns": 44353084,
+      "repeats": 30,
+      "t_s": 1333.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48365375,
+      "min_ns": 42158083,
+      "repeats": 30,
+      "t_s": 1335.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49304937,
+      "min_ns": 41558125,
+      "repeats": 30,
+      "t_s": 1337.0
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48829000,
+      "min_ns": 44660792,
+      "repeats": 30,
+      "t_s": 1338.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 47985750,
+      "min_ns": 43994167,
+      "repeats": 30,
+      "t_s": 1340.7
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48476771,
+      "min_ns": 42872209,
+      "repeats": 30,
+      "t_s": 1342.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48237833,
+      "min_ns": 43936584,
+      "repeats": 30,
+      "t_s": 1344.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48252437,
+      "min_ns": 42156875,
+      "repeats": 30,
+      "t_s": 1346.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49406146,
+      "min_ns": 44228041,
+      "repeats": 30,
+      "t_s": 1347.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49860979,
+      "min_ns": 42443625,
+      "repeats": 30,
+      "t_s": 1349.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49162937,
+      "min_ns": 44250375,
+      "repeats": 30,
+      "t_s": 1351.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48148208,
+      "min_ns": 44690750,
+      "repeats": 30,
+      "t_s": 1353.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48705250,
+      "min_ns": 43992708,
+      "repeats": 30,
+      "t_s": 1355.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48821271,
+      "min_ns": 42426500,
+      "repeats": 30,
+      "t_s": 1357.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 51007499,
+      "min_ns": 41570292,
+      "repeats": 30,
+      "t_s": 1358.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49992375,
+      "min_ns": 42219042,
+      "repeats": 30,
+      "t_s": 1360.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50916750,
+      "min_ns": 44180500,
+      "repeats": 30,
+      "t_s": 1362.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 50791750,
+      "min_ns": 44866250,
+      "repeats": 30,
+      "t_s": 1364.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49732521,
+      "min_ns": 42728208,
+      "repeats": 30,
+      "t_s": 1366.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49035374,
+      "min_ns": 44090000,
+      "repeats": 30,
+      "t_s": 1368.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49758208,
+      "min_ns": 46435292,
+      "repeats": 30,
+      "t_s": 1369.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49978896,
+      "min_ns": 45072416,
+      "repeats": 30,
+      "t_s": 1371.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49972958,
+      "min_ns": 43978875,
+      "repeats": 30,
+      "t_s": 1373.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49966437,
+      "min_ns": 43275500,
+      "repeats": 30,
+      "t_s": 1375.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49139916,
+      "min_ns": 45962125,
+      "repeats": 30,
+      "t_s": 1377.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49664708,
+      "min_ns": 43519583,
+      "repeats": 30,
+      "t_s": 1379.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49548520,
+      "min_ns": 41736000,
+      "repeats": 30,
+      "t_s": 1380.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48917937,
+      "min_ns": 43273792,
+      "repeats": 30,
+      "t_s": 1382.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49336333,
+      "min_ns": 44091875,
+      "repeats": 30,
+      "t_s": 1384.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 50197583,
+      "min_ns": 44629334,
+      "repeats": 30,
+      "t_s": 1386.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49638104,
+      "min_ns": 42763709,
+      "repeats": 30,
+      "t_s": 1388.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48243125,
+      "min_ns": 42125792,
+      "repeats": 30,
+      "t_s": 1390.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 48948083,
+      "min_ns": 42444958,
+      "repeats": 30,
+      "t_s": 1391.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49834416,
+      "min_ns": 42362250,
+      "repeats": 30,
+      "t_s": 1393.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49809583,
+      "min_ns": 44359375,
+      "repeats": 30,
+      "t_s": 1395.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48313645,
+      "min_ns": 42337666,
+      "repeats": 30,
+      "t_s": 1397.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49855229,
+      "min_ns": 43891042,
+      "repeats": 30,
+      "t_s": 1399.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 50014520,
+      "min_ns": 42674083,
+      "repeats": 30,
+      "t_s": 1401.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49508020,
+      "min_ns": 43158375,
+      "repeats": 30,
+      "t_s": 1402.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49048270,
+      "min_ns": 42344041,
+      "repeats": 30,
+      "t_s": 1404.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49399583,
+      "min_ns": 43309750,
+      "repeats": 30,
+      "t_s": 1406.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 56580145,
+      "min_ns": 45356417,
+      "repeats": 30,
+      "t_s": 1408.5
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50262625,
+      "min_ns": 44779125,
+      "repeats": 30,
+      "t_s": 1410.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49706437,
+      "min_ns": 42519791,
+      "repeats": 30,
+      "t_s": 1412.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50059854,
+      "min_ns": 46296458,
+      "repeats": 30,
+      "t_s": 1414.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49148541,
+      "min_ns": 44989208,
+      "repeats": 30,
+      "t_s": 1416.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49466042,
+      "min_ns": 41733417,
+      "repeats": 30,
+      "t_s": 1417.8
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49860166,
+      "min_ns": 44838875,
+      "repeats": 30,
+      "t_s": 1419.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49070729,
+      "min_ns": 44094167,
+      "repeats": 30,
+      "t_s": 1421.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49709083,
+      "min_ns": 44573917,
+      "repeats": 30,
+      "t_s": 1423.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49646062,
+      "min_ns": 44348375,
+      "repeats": 30,
+      "t_s": 1425.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49617333,
+      "min_ns": 42226291,
+      "repeats": 30,
+      "t_s": 1427.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50157416,
+      "min_ns": 46197041,
+      "repeats": 30,
+      "t_s": 1428.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49069771,
+      "min_ns": 44519291,
+      "repeats": 30,
+      "t_s": 1430.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50723896,
+      "min_ns": 44159459,
+      "repeats": 30,
+      "t_s": 1432.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49302521,
+      "min_ns": 44797708,
+      "repeats": 30,
+      "t_s": 1434.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 51241729,
+      "min_ns": 43032833,
+      "repeats": 30,
+      "t_s": 1436.4
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49466916,
+      "min_ns": 44836375,
+      "repeats": 30,
+      "t_s": 1438.3
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49274374,
+      "min_ns": 44428375,
+      "repeats": 30,
+      "t_s": 1440.1
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 50009354,
+      "min_ns": 46218208,
+      "repeats": 30,
+      "t_s": 1442.0
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49596708,
+      "min_ns": 44453750,
+      "repeats": 30,
+      "t_s": 1443.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49991291,
+      "min_ns": 42159292,
+      "repeats": 30,
+      "t_s": 1445.7
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49563833,
+      "min_ns": 42312791,
+      "repeats": 30,
+      "t_s": 1447.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49490166,
+      "min_ns": 42727500,
+      "repeats": 30,
+      "t_s": 1449.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49674292,
+      "min_ns": 44236333,
+      "repeats": 30,
+      "t_s": 1451.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48595875,
+      "min_ns": 45317417,
+      "repeats": 30,
+      "t_s": 1453.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49689270,
+      "min_ns": 43975333,
+      "repeats": 30,
+      "t_s": 1454.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49947333,
+      "min_ns": 44826125,
+      "repeats": 30,
+      "t_s": 1456.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49504875,
+      "min_ns": 43959042,
+      "repeats": 30,
+      "t_s": 1458.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48455270,
+      "min_ns": 42485583,
+      "repeats": 30,
+      "t_s": 1460.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49346062,
+      "min_ns": 41539250,
+      "repeats": 30,
+      "t_s": 1462.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49556604,
+      "min_ns": 43360125,
+      "repeats": 30,
+      "t_s": 1464.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50056229,
+      "min_ns": 45020584,
+      "repeats": 30,
+      "t_s": 1465.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49653333,
+      "min_ns": 42409708,
+      "repeats": 30,
+      "t_s": 1467.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49251188,
+      "min_ns": 41871917,
+      "repeats": 30,
+      "t_s": 1469.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49660250,
+      "min_ns": 42052708,
+      "repeats": 30,
+      "t_s": 1471.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49710104,
+      "min_ns": 42294917,
+      "repeats": 30,
+      "t_s": 1473.2
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 50532688,
+      "min_ns": 42122917,
+      "repeats": 30,
+      "t_s": 1475.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49412542,
+      "min_ns": 42007125,
+      "repeats": 30,
+      "t_s": 1476.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 50143646,
+      "min_ns": 42138292,
+      "repeats": 30,
+      "t_s": 1478.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49428854,
+      "min_ns": 42622750,
+      "repeats": 30,
+      "t_s": 1480.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 50479771,
+      "min_ns": 44819833,
+      "repeats": 30,
+      "t_s": 1482.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49383750,
+      "min_ns": 42205875,
+      "repeats": 30,
+      "t_s": 1484.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49583354,
+      "min_ns": 44223375,
+      "repeats": 30,
+      "t_s": 1486.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49261187,
+      "min_ns": 41808625,
+      "repeats": 30,
+      "t_s": 1487.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 48751479,
+      "min_ns": 44667916,
+      "repeats": 30,
+      "t_s": 1489.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49777833,
+      "min_ns": 42997708,
+      "repeats": 30,
+      "t_s": 1491.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 49455625,
+      "min_ns": 43439334,
+      "repeats": 30,
+      "t_s": 1493.4
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49692124,
+      "min_ns": 43660708,
+      "repeats": 30,
+      "t_s": 1495.3
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 50076854,
+      "min_ns": 42066792,
+      "repeats": 30,
+      "t_s": 1497.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 49542000,
+      "min_ns": 42858083,
+      "repeats": 30,
+      "t_s": 1498.9
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 50560187,
+      "min_ns": 42086667,
+      "repeats": 30,
+      "t_s": 1500.8
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 50886541,
+      "min_ns": 46324750,
+      "repeats": 30,
+      "t_s": 1502.7
+    }
+  ],
+  "machine": {
+    "cache_bytes": {
+      "l1d": 131072,
+      "l2": 16777216,
+      "line": 128
+    },
+    "chip": "Apple M2",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
+    "low_power_mode": false,
+    "on_ac_power": true,
+    "os_version": "macOS 27.2.1",
+    "perflevel_cores": {
+      "efficiency": 4,
+      "logical": 8,
+      "performance": 4
+    },
+    "thermal": "nominal"
+  },
+  "plan": "results/headline/plan.json",
+  "problem": "gemm-2048x2048x2048-none",
+  "rested": [
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 37440562,
+      "min_ns": 36397416,
+      "repeats": 30,
+      "t_s": 1804.2
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 37654146,
+      "min_ns": 35933000,
+      "repeats": 30,
+      "t_s": 1805.6
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 39041542,
+      "min_ns": 36316250,
+      "repeats": 30,
+      "t_s": 1807.1
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 36586083,
+      "min_ns": 35902959,
+      "repeats": 30,
+      "t_s": 1808.5
+    },
+    {
+      "entry": "gemm-7a66d0e243c4",
+      "median_ns": 36818333,
+      "min_ns": 36374875,
+      "repeats": 30,
+      "t_s": 1809.9
+    },
+    {
+      "entry": "gemm-e0ac2b47be16",
+      "median_ns": 38017520,
+      "min_ns": 36001459,
+      "repeats": 30,
+      "t_s": 1811.3
+    }
+  ],
+  "schedule_hash": [
+    "7a66d0e243c492d45ca4c5704446093762aa6e5b3751690e97f43cd96eb30c8e",
+    "e0ac2b47be16e15ca26e88b31a386f036bc722c5a627ebfa73dc636f1676cae7"
+  ],
+  "settings": {
+    "hot_s": 1500.0,
+    "rest_s": 300.0,
+    "rested_runs": 3,
+    "tail_s": 300.0
+  },
+  "summary": {
+    "entries": {
+      "gemm-7a66d0e243c4": {
+        "first_median_ns": 38567271,
+        "hot_slowdown": 1.2809587434900436,
+        "hot_tail_median_ns": 49403083,
+        "hot_tail_timings": 82,
+        "rested_median_ns": 37440562,
+        "rested_slowdown": 0.9707858769680644
+      },
+      "gemm-e0ac2b47be16": {
+        "first_median_ns": 37085104,
+        "hot_slowdown": 1.335803615381529,
+        "hot_tail_median_ns": 49538416,
+        "hot_tail_timings": 82,
+        "rested_median_ns": 37654146,
+        "rested_slowdown": 1.0153442201483378
+      }
+    },
+    "pairs": {
+      "first": "gemm-7a66d0e243c4",
+      "hot_ratio_median": 0.9947277154535437,
+      "hot_ratio_q1": 0.9802822040861937,
+      "hot_ratio_q3": 1.0056371228279433,
+      "n": 432,
+      "second": "gemm-e0ac2b47be16"
+    }
+  },
+  "thermal": {
+    "after_hot": "nominal",
+    "end": "nominal",
+    "start": "nominal"
+  },
+  "timing": {
+    "max_repeats": 200,
+    "min_repeats": 30,
+    "min_seconds": 0.5
+  }
+}
