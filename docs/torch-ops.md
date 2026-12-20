@@ -103,10 +103,10 @@ uv run kf window close
   run has restored PyTorch's previous thread count, so its `at::get_num_threads()` line shows that
   count, not the timed one; the timed count is `torch_intra_op_threads`.
 
-The committed `block.json` was measured in window `648715963baa` (2026-12-20T08:06Z), after the
-best kernels were re-exported from the settled headline values (`results/headline/settled.json`), on
-a quiet load (`other_cpu_cores` 0.11 and 0.12 in the snapshots of the dense and the MoE block), with
-no Docker container running and the Mac idle. The block measured on 2026-12-15 ran the kernels
+The committed `block.json` was measured on 2026-12-20 (`written_at` 08:06:42Z), inside a
+measurement window, after the best kernels were re-exported from the settled headline values
+(`results/headline/settled.json`), on a quiet load (`other_cpu_cores` 0.11 and 0.12 in the snapshots
+of the dense and the MoE block). The block measured on 2026-12-15 ran the kernels
 exported before the headline windows; it is in the history of this file.
 
 ### Known differences between the variants

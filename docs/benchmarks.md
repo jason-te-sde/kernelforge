@@ -36,8 +36,10 @@ and 44.8% with it.
 
 # Measurement protocol
 
-This section is committed before any headline run. It states how every figure in the README and in
-`docs/` is taken, and it states no number that is not already measured and committed.
+This section was committed before any headline run. It states how every figure in the README and in
+`docs/` is taken, and it states no number that is not already measured and committed. The results
+of the headline windows were added after the runs: the paragraph after "Reproducibility across
+windows", and the subsections "Window 2", "Settled values" and "Search conditions".
 
 ## The machine record
 
@@ -165,7 +167,8 @@ differ by a median of 2.9% (at most 7.6%; computed from the three window files).
 ### Window 2
 
 The Mac was in interactive use during window 2: a web browser was open, and it was playing video
-with sound for most of the window (macOS power assertions read right after the window closed). The
+with sound for about the second half of the window (macOS process and power-assertion listings read
+right after the window closed; they are in no results file). The
 other CPU load the window file records had a median of 1.09 cores over the 129 round timings,
 against 0.17 in window 1 and 0.18 in window 3; every timing still passed the quiet gate, whose
 calibrated limit is 2.21 cores (`results/hardware/quiet.json`, ADR 0004). The protocol counts a
@@ -190,7 +193,7 @@ problem, the PyTorch baselines (the median of their three window medians), the s
 search verdict under both readings `docs/search.md` defines. `kf export-best`, `kf report` and the
 README take their numbers from it. The re-measure changed the best-known kernel of three problems:
 
-| Problem | Planned best (search) | Settled best | Settled value (ms) |
+| Problem | Planned best (its settled value) | Settled best | Settled value (ms) |
 | --- | --- | --- | --- |
 | GEMM | `e0ac2b47be16` | `e0ac2b47be16` (agent) | 39.92 |
 | GEMM + bias + GELU | `75b4199cd26f` (fused, 17.74 ms) | `0f089d8bc971` (unfused) | 15.02 |
@@ -268,8 +271,10 @@ Over the 432 back-to-back pairs of the load, the first schedule's time over the 
 median of 0.995 (quartiles 0.980 and 1.006). `pmset` recorded no thermal warning at any point.
 
 So the two schedules are equally fast, and sustained load alone slows them by 28 and 34% after 25
-minutes. That accounts for most of the gap between the search values of random search
-(timed under hours of load) and of the agents (timed on a cooler machine). The pre-registered
+minutes. That accounts for a large part of the gap between the search values of random search
+(timed under hours of load) and of the agents (timed on a cooler machine), not all of it: the search
+value of `7a66d0e243c4`, 55.70 ms, is 1.49 times its rested value in this check, against 1.28 after
+25 minutes of load here. The rest is not explained. The pre-registered
 verdict counts trials and stands as `docs/agent.md` reports it; what the trial counts measure is
 how soon each method crossed the 5% line under the measurements the search took, not which method
 finds faster kernels.

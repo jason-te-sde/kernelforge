@@ -22,8 +22,12 @@ a cost model, and LLM agents.
   measured time ranges from
   <!-- results:search/gemm-2048x2048x2048-none/summary.json#runs.random-gemm-s3.spearman_frozen round=2 -->0.70<!-- /results -->
   to
-  <!-- results:search/gemm-2048x2048x2048-none/summary.json#runs.random-gemm-s8.spearman_frozen round=2 -->0.90<!-- /results -->
-  (`docs/cost-model.md`).
+  <!-- results:search/gemm-2048x2048x2048-none/summary.json#runs.random-gemm-s8.spearman_frozen round=2 -->0.90<!-- /results -->;
+  on the cost-model runs, whose schedules the model itself picked as fastest, from
+  <!-- results:search/gemm-2048x2048x2048-none/summary.json#runs.cost-gemm-s3.spearman_frozen round=2 -->0.08<!-- /results -->
+  to
+  <!-- results:search/gemm-2048x2048x2048-none/summary.json#runs.cost-gemm-s6.spearman_frozen round=2 -->0.34<!-- /results -->
+  (`results/search/gemm-2048x2048x2048-none/summary.json`, `docs/cost-model.md`).
 - **A pre-registered search comparison.** Random search, cost-model search and three LLM agents
   propose schedules in the same space; the question, the metric and the verdict rule were committed
   before the first run (`docs/search.md`).
@@ -45,14 +49,15 @@ times every kernel in three interleaved rounds of at least 30 calls. 8 threads, 
 | Attention, 8 heads, L 2048, d 64 | <!-- results:headline/settled.json#entries.attention-738846ec72c7.value_ns round=2 scale=1e-6 -->27.38<!-- /results --> | <!-- results:headline/settled.json#baselines.attention-h8-l2048-d64-noncausal-t8.variants.sdpa.value_ns round=2 scale=1e-6 -->14.68<!-- /results --> | `scaled_dot_product_attention` |
 | MoE, 1024 tokens, 8 experts, top 2 | <!-- results:headline/settled.json#entries.moe-abd43fb1b14e.value_ns round=2 scale=1e-6 -->51.04<!-- /results --> | <!-- results:headline/settled.json#baselines.moe-t1024-d1024-f2048-e8-k2-none-t8.variants.moe_forward.value_ns round=2 scale=1e-6 -->34.70<!-- /results --> | our PyTorch loop over experts |
 
-PyTorch is faster on every problem, and we say so:
+PyTorch is faster on every problem (for MoE, our own PyTorch loop over the experts), and we say
+so:
 
 - **GEMM.** The best kernel reaches
   <!-- results:headline/settled.json#entries.gemm-e0ac2b47be16.gflops round=0 -->430<!-- /results -->
   GFLOP/s against a measured NEON peak of
   <!-- results:hardware/m2.json#peak_gflops.8 round=0 -->550<!-- /results -->
-  GFLOP/s. `torch.mm` uses Accelerate, whose sgemm runs on Apple's matrix coprocessor (AMX), which
-  NEON code cannot reach: it takes
+  GFLOP/s. `torch.mm` calls Accelerate, whose sgemm can use Apple's matrix coprocessor (AMX), which
+  NEON code cannot reach; that was not measured here, but `torch.mm` takes
   <!-- results:headline/settled.json#baselines.gemm-2048x2048x2048-none-t1.variants.mm.value_ns round=2 scale=1e-6 -->17.85<!-- /results -->
   ms on one thread, about the same as on eight.
 - **Attention.** Fusion pays here: the fused kernel takes
@@ -72,7 +77,8 @@ PyTorch is faster on every problem, and we say so:
   <!-- results:e2e/block.json#blocks.dense.speedup round=2 -->0.52<!-- /results -->x
   and a MoE block at
   <!-- results:e2e/block.json#blocks.moe.speedup round=2 -->0.57<!-- /results -->x
-  the speed of the same blocks in plain PyTorch (`results/e2e/block.json`).
+  the speed of the same blocks in plain PyTorch (`results/e2e/block.json`; the comparison carries
+  the harness differences listed in `docs/torch-ops.md`).
 
 ![roofline](docs/img/roofline.svg)
 

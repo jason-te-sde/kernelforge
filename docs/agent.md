@@ -158,8 +158,9 @@ trial index 61; schedule hash `e0ac2b47be16...`). It is a single quiet measureme
 headline windows" below. Because it is taken over all methods, the agent
 runs moved it from 55.70 ms, the best of the 20 random and cost-model runs, and with it the ttw
 values of those runs. The 5% line is 37.924 ms. Every random and cost-model run therefore has ttw
-101 (not reached within 100 trials): their best 100-trial values are 55.70 ms and above
-(`summary.json`, `runs.<id>.tiers`).
+101 (not reached within 100 trials) under the search values: their best 100-trial values are
+55.70 ms and above (`summary.json`, `runs.<id>.tiers`). With the re-measured values, random seed 8
+reaches the line at trial 6 ("After the headline windows").
 
 Trials to within 5% (ttw; 101 means not reached within 100 trials, rule R12), per run, and the best
 time after 25, 50 and 100 trials (ms):
@@ -189,8 +190,8 @@ each model's runs) are `by_method["agent:<model>"].curve_median`, `curve_q1` and
 
 ### Verdict
 
-The rule in `docs/search.md`, applied by `kf analyze` to the ttw values above (random and cost
-medians are both 101):
+The rule in `docs/search.md`, applied by `kf analyze` to the ttw values above (search values;
+random and cost medians are both 101):
 
 | Model | ttw per run | Median | Runs below the random median | Helped? |
 | --- | --- | --- | --- | --- |
@@ -199,17 +200,18 @@ medians are both 101):
 | qwen3.8-max | 101, 101, 21 | 101 | 1 | no |
 
 The summary is complete (no noisy record within 2x of the best is unresolved), so these verdicts are
-not marked provisional. They stand until the headline re-measure of the best-known value (a later
-task) settles that value; the spread of the best kernel itself can be wider than the 5% line.
+not marked provisional. The headline re-measure has since settled the best-known value (39.92 ms),
+and the verdict is the same under it ("After the headline windows").
 
 How to read this, without claiming more than three runs allow. The rule was met for two of the three
 models. Both reached the best-known region within 59 trials in every run, where no random or
 cost-model run got within 5% of it in 100 (their best 100-trial value is 55.70 ms, 54% above it,
 as the search measured it; the headline windows re-measured that schedule at 40.47 ms, 1.4% above
-the re-measured best, so this gap is mostly a measurement artefact: see "After the headline
-windows"). The pre-registered comparison counts trials, and that is what the verdict reports; it
-says nothing about why. The agent is told the machine's peaks and sees the time and roofline
-position of its 5 best and 15 most recent trials, which random search does not use at all. A large
+the re-measured best, so the gap mostly disappears when the schedules are re-measured side by
+side: see "After the headline windows"). The pre-registered comparison counts trials, and that is
+what the verdict reports; it says nothing about why. The agent is told the machine's peaks and sees
+the time and roofline position of its 5 best and 15 most recent trials, which random search does
+not use at all. A large
 share of the agents' trials are duplicates (90, 76 and 208 of 300 for the three models). Qwen
 reached the region in one run of three, and its median ttw ties the other methods' at the
 sentinel, which the rule counts as not helping.
