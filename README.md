@@ -99,8 +99,8 @@ at its search value, against a line that re-measuring the best kernel raised.
 
 **What it does not show is that the agents find faster kernels.** The random and cost-model runs
 measured their trials back to back for hours, on a machine that slows down under sustained load;
-the agent runs waited for the model between trials, under a lower load average. Re-measured side by side in the three
-headline windows, the best schedule random search found takes
+the agent runs waited for the model between trials, under a lower load average. Re-measured side
+by side in the three headline windows, the best schedule random search found takes
 <!-- results:headline/settled.json#entries.gemm-7a66d0e243c4.value_ns round=2 scale=1e-6 -->40.47<!-- /results -->
 ms against
 <!-- results:headline/settled.json#entries.gemm-e0ac2b47be16.value_ns round=2 scale=1e-6 -->39.92<!-- /results -->
