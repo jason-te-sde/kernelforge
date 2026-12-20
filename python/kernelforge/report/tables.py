@@ -189,10 +189,18 @@ def rank_table(summary: Mapping[str, Any]) -> str:
     return "".join(lines)
 
 
-def verdict_section(summary: Mapping[str, Any], spend: Mapping[str, float] | None = None) -> str:
-    """The agent runs and the verdict. A verdict from an incomplete summary is provisional."""
+def verdict_section(
+    summary: Mapping[str, Any],
+    spend: Mapping[str, float] | None = None,
+    *,
+    budget_gated: bool = False,
+) -> str:
+    """The agent runs and the verdict. A verdict from an incomplete summary is provisional.
+    `budget_gated` marks a problem whose agent runs were never run for budget."""
     agent_runs = [r for r in summary["runs"].values() if r["method"] == "agent"]
     if not agent_runs:
+        if budget_gated:
+            return "not run: budget (docs/agent.md)\n"
         return "No agent runs are recorded for this problem.\n"
     rows = []
     for run_id in sorted(summary["runs"]):

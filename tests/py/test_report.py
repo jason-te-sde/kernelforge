@@ -116,3 +116,14 @@ def test_report_shows_settled_and_all_windows(tmp_path):
     assert "not exported" in text
     for model in settled["verdict"]["gemm"]["remeasured"]["verdict"]:
         assert model in text
+
+
+def test_budget_gated_agent_rows_say_not_run(tmp_path):
+    build.build_report(REAL, tmp_path / "out")
+    text = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
+    for key in ("attention", "moe"):
+        pid = problem_id(PRIMARY[key])
+        section = text.split(f"### {key} ({pid})", 1)[1].split("\n### ", 1)[0]
+        section = section.split("\n## ", 1)[0]
+        assert "not run: budget (docs/agent.md)" in section
+        assert "No agent runs are recorded" not in section

@@ -723,8 +723,8 @@ def _reproduce_command(args: argparse.Namespace) -> int:
             if args.full:
                 status, lines = reproduce.full(root, evaluator)
             else:
-                _, lines = reproduce.replay(root, evaluator)
-                status = 0
+                counts, lines = reproduce.replay(root, evaluator)
+                status = 0 if counts["ok"] == counts["proposals"] else 1
             print("\n".join(lines))
             return status
         except PausedOutsideWindow as error:

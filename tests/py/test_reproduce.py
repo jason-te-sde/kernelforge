@@ -26,6 +26,28 @@ def test_reproduce_quick_fails_when_a_kernel_is_incorrect(monkeypatch, capsys):
     assert "FAILED" in out and "boom" in out
 
 
+def test_reproduce_quick_fails_when_generated_holds_no_kernel(tmp_path, monkeypatch):
+    monkeypatch.setattr(reproduce, "validate_source", lambda *a, **k: (True, "ok"))
+    monkeypatch.setattr(reproduce, "quick_schedules", lambda samples=2: [])
+    status, lines = reproduce.quick(tmp_path, object(), tmp_path)
+    assert status == 1
+    assert any("no exported kernel" in line for line in lines)
+
+
+def test_reproduce_replay_exits_non_zero_when_a_proposal_fails(monkeypatch, capsys):
+    class Sampler:
+        def stop(self):
+            pass
+
+    monkeypatch.setattr(cli, "_make_evaluator", lambda *a, **k: (object(), Sampler()))
+    monkeypatch.setattr(
+        reproduce,
+        "replay",
+        lambda root, evaluator: ({"proposals": 2, "ok": 1}, ["re-measured recorded proposals: 2"]),
+    )
+    assert cli.main(["reproduce", "--replay"]) == 1
+
+
 def test_the_quick_schedules_are_fixed_and_valid():
     first = reproduce.quick_schedules(samples=2)
     assert first == reproduce.quick_schedules(samples=2)

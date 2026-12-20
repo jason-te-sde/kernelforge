@@ -27,6 +27,8 @@ from kernelforge.search.best import all_problems
 
 HARDWARE_JSON = Path("results") / "hardware" / "m2.json"
 SPEND_JSON = Path("results") / "agent" / "spend.jsonl"
+# The agent runs on these problems were budget-gated and never run (docs/agent.md).
+BUDGET_GATED = frozenset({"attention", "moe"})
 
 
 def window_files(root: Path) -> list[Path]:
@@ -159,7 +161,10 @@ def build_report(
         sections.append(f"\n### {key} ({pid}){flag}\n\n")
         sections.append(tables.method_table(summary, logs))
         sections.append("\n#### Cost-model rank agreement\n\n" + tables.rank_table(summary))
-        sections.append("\n#### Agent\n\n" + tables.verdict_section(summary, spend))
+        sections.append(
+            "\n#### Agent\n\n"
+            + tables.verdict_section(summary, spend, budget_gated=key in BUDGET_GATED)
+        )
         figure = out_dir / f"search-{key}.svg"
         plots.search_curves(key, figure, root)
         written.append(figure)

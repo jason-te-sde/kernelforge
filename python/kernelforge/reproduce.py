@@ -137,10 +137,14 @@ def quick(
         vs = validate_schedule(raw, problem)
         label = kind if kind == "attention_unfused" else key
         check(label, generate(vs), problem, vs.schedule.threads)
-    for path in sorted((root / "generated").glob("*.cc")):
+    exported = sorted((root / "generated").glob("*.cc"))
+    for path in exported:
         kernel = read_exported(path)
         small = validation_shapes(kernel.problem)[-1]
         check(f"generated/{path.name}", kernel.source, small, int(kernel.raw["threads"]))
+    if not exported:
+        failures += 1
+        lines.append("generated/: FAILED (no exported kernel to validate)")
     lines.append(
         "reproduce --quick: " + ("ok" if failures == 0 else f"{failures} kernel(s) FAILED")
     )

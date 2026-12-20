@@ -62,12 +62,18 @@ used: the baseline is armv8-a NEON (ADR 0002).
 
 - One timing is the monotonic clock around one call of the kernel (`std::chrono::steady_clock` in
   `kf-bench`, `time.perf_counter_ns` for PyTorch).
-- Three warm-up calls, then at least 10 timed calls and at least 0.5 s of timed work, at most 200
-  calls. The record holds the median, the quartiles, the minimum, the coefficient of variation
-  (sample standard deviation over the mean) and every sample.
-- Search measurements use the evaluator's lighter default: at least 10 calls and 0.2 s. A search
-  timing is cut short when the median of its first three calls is more than twice the best quiet
-  time of that problem (`truncated=true`). Headline measurements never truncate.
+- Three warm-up calls precede every timing. The record holds the median, the quartiles, the
+  minimum, the coefficient of variation (sample standard deviation over the mean) and every
+  sample. The settings differ by purpose:
+  - **Search** (the evaluator's `DEFAULT_TIMING`): at least 10 timed calls and 0.2 s of timed
+    work, at most 200 calls. A search timing is cut short when the median of its first three calls
+    is more than twice the best quiet time of that problem (`truncated=true`).
+  - **Headline** (`kernelforge.headline.HEADLINE_TIMING`): at least 30 timed calls and 0.5 s of
+    timed work, at most 200 calls. Headline measurements never truncate.
+  - **Baselines** (`kernelforge.baseline.torch_bench`): at least 10 timed calls and 0.5 s of timed
+    work, at most 200 calls, on PyTorch's own clock.
+  - `kf-bench` run by hand uses its own defaults (10 calls, 0.5 s, at most 200); they are not the
+    protocol of any of the three.
 - Inputs stay resident, so the cache is warm. The inputs of the 2048x2048x2048 GEMM are larger than
   the L2, which is stated wherever its figures are quoted.
 - Threads: a single-threaded kernel runs on one thread at user-interactive QoS; a multi-threaded kernel uses the thread
