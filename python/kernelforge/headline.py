@@ -29,11 +29,11 @@ from kernelforge import paths
 from kernelforge.codegen import generate
 from kernelforge.codegen.compile import compiler_id, stored_flags
 from kernelforge.evaluator.bench import BenchCrash, BenchResult, run_bench
-from kernelforge.evaluator.evaluator import TOLERANCES_FILE, tree_state
+from kernelforge.evaluator.evaluator import TOLERANCES_FILE, require_clean_tree, tree_state
 from kernelforge.evaluator.load import classify
 from kernelforge.evaluator.lock import MachineLock
 from kernelforge.evaluator.machine import machine_record
-from kernelforge.evaluator.store import DirtyTreeError, MeasurementStore
+from kernelforge.evaluator.store import MeasurementStore
 from kernelforge.evaluator.window import current_window
 from kernelforge.problems import PRIMARY, SUPPLEMENTARY, Problem, problem_id
 from kernelforge.schedule.validate import validate_schedule
@@ -328,8 +328,7 @@ def run_headline(
             "a headline run needs an open measurement window: run `kf window open`"
         )
     root = Path(root) if root is not None else paths.repo_root()
-    if tree_state(root)[1]:
-        raise DirtyTreeError("a headline measurement needs a clean working tree: commit first")
+    require_clean_tree(root)
     out = root / RESULT_DIR / f"window-{window_index}.json"
     if out.exists():
         raise ValueError(f"{out.name} already exists: a headline result is never overwritten")

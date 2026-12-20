@@ -303,6 +303,18 @@ def test_evaluator_headline_refuses_a_dirty_tree_before_measuring(tmp_path, monk
     assert ev.evaluate(vs, headline=True).status == "ok"
 
 
+def test_evaluator_headline_without_git_says_a_clean_tree_cannot_be_shown(
+    tmp_path, monkeypatch, vs
+):
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    bench = FakeBench()
+    ev, _, _ = make(tmp_path, monkeypatch, bench, repo=bare)
+    with pytest.raises(DirtyTreeError, match="no git repository: a clean tree cannot be shown"):
+        ev.evaluate(vs, headline=True)
+    assert bench.calls == []
+
+
 def test_evaluator_headline_counts_protocol_files_as_dirty(tmp_path, monkeypatch, vs):
     repo = clean_repo(tmp_path / "repo")
     (repo / "results" / "hardware").mkdir(parents=True)

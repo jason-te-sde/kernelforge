@@ -119,6 +119,16 @@ def tree_state(repo_root: Path) -> tuple[str, bool]:
     )
 
 
+def require_clean_tree(repo_root: Path) -> None:
+    """Raises DirtyTreeError unless the tree is provably clean (see `tree_state`)."""
+    commit, dirty = tree_state(repo_root)
+    if not dirty:
+        return
+    if commit == "unknown":
+        raise DirtyTreeError("no git repository: a clean tree cannot be shown")
+    raise DirtyTreeError("a headline measurement needs a clean working tree: commit first")
+
+
 class Evaluator:
     """`evaluate` is the only way kernels get timed.
 
@@ -184,8 +194,8 @@ class Evaluator:
         merely not blocked. Raises PausedOutsideWindow when the load is blocked and no window is
         open.
         """
-        if headline and self._tree_state()[1]:
-            raise DirtyTreeError("a headline measurement needs a clean working tree: commit first")
+        if headline:
+            require_clean_tree(self.repo_root)
         source = generate(vs)
         key = self._key(vs, source)
         if not force_remeasure:
