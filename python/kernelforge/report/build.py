@@ -231,22 +231,12 @@ def build_report(
         else:
             plan = {e.id: e for e in load_plan(root)[0]}
             config = next((b["torch_config"] for b in latest["baselines"]), "")
-            note = tables.SETTLED_NOTE + "\n"
+            sections.append("\n" + tables.SETTLED_NOTE + "\n")
+            sections.append("\n### Best kernels\n\n" + tables.settled_best_table(settled, plan, hw))
             sections.append(
-                "\n### Best kernels\n\n"
-                + note
-                + "\n"
-                + tables.settled_best_table(settled, plan, hw)
+                "\n### Against PyTorch\n\n" + tables.settled_baseline_table(settled, plan, config)
             )
-            sections.append(
-                "\n### Against PyTorch\n\n"
-                + note
-                + "\n"
-                + tables.settled_baseline_table(settled, plan, config)
-            )
-            sections.append(
-                "\n### Fusion\n\n" + note + "\n" + tables.settled_fusion_table(settled, plan, hw)
-            )
+            sections.append("\n### Fusion\n\n" + tables.settled_fusion_table(settled, plan, hw))
             points = roofline_points_from_settled(settled, list(plan.values()), hw, expert_counts)
         sections.append(
             "\n### Reproducibility\n\n" + tables.reproducibility_table(reproducibility(windows))

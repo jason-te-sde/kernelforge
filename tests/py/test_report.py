@@ -142,7 +142,8 @@ def test_report_tables_use_settled_values(tmp_path):
     build.build_report(REAL, tmp_path / "out")
     text = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
     best = _section(text, "### Best kernels")
-    assert "median of the three window medians" in text
+    assert text.count("median of the three window medians") == 1
+    assert text.index("median of the three window medians") < text.index("### Best kernels")
     assert "gemm_mlp-0f089d8bc971" in best and "attention-738846ec72c7" in best
     assert "gemm_mlp-75b4199cd26f" not in best
     assert "parent's planned best" in best

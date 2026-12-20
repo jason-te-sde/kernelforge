@@ -291,3 +291,19 @@ def test_the_unfused_run_is_a_baseline_row_apart_from_the_fused_random_row():
     assert "| 2 | 10, >100 |" in fused  # the baseline's 30 is not in the fused list
     assert "attention_unfused" in baseline and "| 1 | 30 |" in baseline
     assert "baseline" in tables.rank_table(data) or "attention_unfused" in tables.rank_table(data)
+
+
+def test_settled_fusion_takes_the_attention_unfused_entry_not_the_first_by_id():
+    from kernelforge.headline import load_plan
+
+    root = paths.repo_root()
+    settled = json.loads((root / "results" / "headline" / "settled.json").read_text())
+    plan = {e.id: e for e in load_plan(root)[0]}
+    # an unfused_best entry of another problem that sorts before every attention entry
+    donor = "gemm_mlp-cc46925bbcba"
+    assert "unfused_best" in settled["entries"][donor]["roles"]
+    settled["entries"] = {**settled["entries"], "a-other": settled["entries"][donor]}
+    plan["a-other"] = plan[donor]
+    text = tables.settled_fusion_table(settled, plan, HW)
+    assert "attention-593d326accc5" in text
+    assert "a-other" not in text

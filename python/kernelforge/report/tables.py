@@ -545,7 +545,14 @@ def settled_fusion_table(settled: Mapping[str, Any], plan: Mapping[str, Any], hw
     pairs: dict[str, tuple[str, str]] = {
         key: (pair["fused"], pair["unfused"]) for key, pair in settled["fusion"].items()
     }
-    unfused = next((e for e, v in sorted(entries.items()) if "unfused_best" in v["roles"]), None)
+    unfused = next(
+        (
+            e
+            for e, v in sorted(entries.items())
+            if v["problem_key"] == "attention" and "unfused_best" in v["roles"]
+        ),
+        None,
+    )
     if "attention" in settled["best"] and unfused is not None:
         pairs.setdefault("attention", (settled["best"]["attention"], unfused))
     rows = []
