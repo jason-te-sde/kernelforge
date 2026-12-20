@@ -1,15 +1,15 @@
 // kernelforge best-known kernel
 // problem: moe (moe-t1024-d1024-f2048-e8-k2-none)
-// schedule_hash: b028218a18d09384e2c6a26d2c2cf9397b45d3af76ab811eb64145807090ee7c
-// schedule: {"fuse_combine":true,"fuse_gating":true,"fuse_gelu":true,"k_unroll":1,"kc":256,"kind":"moe","mc":192,"mr":8,"nc":1024,"nr":12,"partition":"by_expert","threads":8}
+// schedule_hash: abd43fb1b14e5b627afba00089f24c75839e18f113e8d56a4e0556555c95bd75
+// schedule: {"fuse_combine":false,"fuse_gating":true,"fuse_gelu":true,"k_unroll":1,"kc":64,"kind":"moe","mc":256,"mr":4,"nc":512,"nr":16,"partition":"by_expert","threads":8}
 
 // Emitted by kernelforge for the MoE schedule
-// b028218a18d09384e2c6a26d2c2cf9397b45d3af76ab811eb64145807090ee7c.
+// abd43fb1b14e5b627afba00089f24c75839e18f113e8d56a4e0556555c95bd75.
 //
 // Schedule:
-//   mr=8 nr=12 k_unroll=1 kc=256 mc=192 nc=1020
+//   mr=4 nr=16 k_unroll=1 kc=64 mc=256 nc=512
 //   threads=8 partition=by_expert
-//   fuse_gating=true fuse_gelu=true fuse_combine=true
+//   fuse_gating=true fuse_gelu=true fuse_combine=false
 
 #include <algorithm>
 #include <cstdint>
@@ -28,12 +28,12 @@ namespace {
 
 namespace k = kf::k;
 
-constexpr int kMr = 8;
-constexpr int kNr = 12;
+constexpr int kMr = 4;
+constexpr int kNr = 16;
 constexpr int kKu = 1;
-constexpr int64_t kKc = 256;
-constexpr int64_t kMc = 192;
-constexpr int64_t kNc = 1020;
+constexpr int64_t kKc = 64;
+constexpr int64_t kMc = 256;
+constexpr int64_t kNc = 512;
 constexpr int64_t kThreads = 8;
 
 constexpr int64_t kAlign = 128;
@@ -48,13 +48,12 @@ constexpr int64_t round_up(int64_t x, int64_t y) { return ceil_div(x, y) * y; }
 // the combine fused, the block of C it is accumulating.
 constexpr int64_t kABytes = round_up(round_up(kMc, kMr) * kKc * kFloat, kAlign);
 constexpr int64_t kBBytes = round_up(kKc * round_up(kNc, kNr) * kFloat, kAlign);
-constexpr int64_t kCBytes = round_up(kMc * kNc * kFloat, kAlign);
-constexpr int64_t kTaskBytes = kABytes + kBBytes + kCBytes;
+constexpr int64_t kTaskBytes = kABytes + kBBytes;
 
 const kf_kernel_info kInfo = {
     KF_ABI_VERSION,
     KF_OP_MOE,
-    "b028218a18d09384e2c6a26d2c2cf9397b45d3af76ab811eb64145807090ee7c",
+    "abd43fb1b14e5b627afba00089f24c75839e18f113e8d56a4e0556555c95bd75",
     "1",
 };
 
@@ -63,6 +62,7 @@ struct Layout {
   int32_t* perm;     // [tokens * top_k]: the entry token * top_k + slot of each row
   float* xg;         // [tokens * top_k][d_model]: the rows of x grouped by expert
   float* h;          // [tokens * top_k][d_ff]: H = GELU(X W1)
+  float* yb;         // [tokens * top_k][d_model]: Y = H W2, grouped
   float* slot;       // [tokens * top_k][d_model]: row token * top_k + slot
   float* scratch;    // kThreads slices of kTaskBytes
   int64_t bytes;     // the workspace the layout needs, alignment slack included
@@ -87,6 +87,7 @@ Layout layout(const kf_moe_args& m, uintptr_t base) noexcept {
   l.perm = take<int32_t>(at, entries * kInt32);
   l.xg = take<float>(at, entries * m.d_model * kFloat);
   l.h = take<float>(at, entries * m.d_ff * kFloat);
+  l.yb = take<float>(at, entries * m.d_model * kFloat);
   l.slot = take<float>(at, entries * m.d_model * kFloat);
   l.scratch = take<float>(at, kThreads * kTaskBytes);
   l.bytes = static_cast<int64_t>(at - start) + kAlign;
@@ -174,16 +175,14 @@ struct Product {
   float* c;  // [rows][n]
   // Whether to apply GELU to each finished tile.
   bool gelu;
-  // Whether to write w * row to the slot buffer instead of C.
-  bool scatter;
 };
 
 void run_item(const Product& p, const Item& it, float* scratch) noexcept {
   float* a_blk = scratch;
   float* b_blk = scratch + kABytes / kFloat;
   const float* b = p.b + it.e * p.b_stride;
-  float* c = p.scatter ? b_blk + kBBytes / kFloat : p.c + it.row0 * p.n + it.col0;
-  const int64_t ldc = p.scatter ? kNc : p.n;
+  float* c = p.c + it.row0 * p.n + it.col0;
+  const int64_t ldc = p.n;
   for (int64_t pc = 0; pc < p.kdim; pc += kKc) {
     const int64_t kc = std::min(kKc, p.kdim - pc);
     const bool first = pc == 0;
@@ -207,14 +206,6 @@ void run_item(const Product& p, const Item& it, float* scratch) noexcept {
         if (p.gelu && last) {
           k::gelu_rows(tile, ldc, m, n);
         }
-        if (p.scatter && last) {
-          const Layout& l = p.job->l;
-          for (int64_t i = 0; i < m; ++i) {
-            const int64_t entry = l.perm[it.row0 + ir + i];
-            k::scale_row(l.slot + entry * p.n + it.col0 + jr, tile + i * ldc,
-                         p.job->m->topk_w[entry], n);
-          }
-        }
       }
     }
   }
@@ -226,6 +217,18 @@ void product_task(void* ctx, int64_t t) noexcept {
   float* scratch = l.scratch + t * (kTaskBytes / kFloat);
   for_each_item(l.offsets, p.job->m->experts, p.n, t,
                 [&](const Item& item) { run_item(p, item, scratch); });
+}
+
+// Phase 4b, unfused: scale each row of Y and write it to its slot row.
+void scatter_task(void* ctx, int64_t t) noexcept {
+  const Job& job = *static_cast<const Job*>(ctx);
+  const kf_moe_args& m = *job.m;
+  const Range rows = chunk_of(job.l.offsets[m.experts], t);
+  for (int64_t r = rows.first; r < rows.last; ++r) {
+    const int64_t entry = job.l.perm[r];
+    k::scale_row(job.l.slot + entry * m.d_model, job.l.yb + r * m.d_model, m.topk_w[entry],
+                 m.d_model);
+  }
 }
 
 // Phase 5: y[t] is the sum of the token's slot rows, in slot order.
@@ -274,10 +277,11 @@ extern "C" int kf_kernel_v1(const kf_args* args, kf_pool* pool, const kf_pool_ap
   api->parallel_for(pool, kThreads, select, &job);
   api->parallel_for(pool, 1, route_task, &job);
   api->parallel_for(pool, kThreads, gather_task, &job);
-  Product first{&job, job.l.xg, m.d_model, m.w1, m.d_model * m.d_ff, m.d_ff, job.l.h, true, false};
+  Product first{&job, job.l.xg, m.d_model, m.w1, m.d_model * m.d_ff, m.d_ff, job.l.h, true};
   api->parallel_for(pool, kThreads, product_task, &first);
-  Product second{&job, job.l.h, m.d_ff, m.w2, m.d_ff * m.d_model, m.d_model, nullptr, false, true};
+  Product second{&job, job.l.h, m.d_ff, m.w2, m.d_ff * m.d_model, m.d_model, job.l.yb, false};
   api->parallel_for(pool, kThreads, product_task, &second);
+  api->parallel_for(pool, kThreads, scatter_task, &job);
   api->parallel_for(pool, kThreads, combine_task, &job);
   return 0;
 }

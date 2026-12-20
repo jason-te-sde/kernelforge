@@ -1,13 +1,13 @@
 // kernelforge best-known kernel
 // problem: attention (attention-h8-l2048-d64-noncausal)
-// schedule_hash: 220fde5e5ec8257baf7304a38b631159bd8975573760c06b2bcd189bc8a49e73
-// schedule: {"bc":128,"br":128,"exp_impl":"neon_poly","k_unroll":2,"kind":"attention","kv_prefetch":false,"mr":4,"nr":16,"partition":"heads_x_q_blocks","threads":8}
+// schedule_hash: 738846ec72c77e29325feb1a880f3db63307784febc5efe33035e8570afce6a5
+// schedule: {"bc":256,"br":128,"exp_impl":"neon_poly","k_unroll":2,"kind":"attention","kv_prefetch":false,"mr":4,"nr":16,"partition":"heads_x_q_blocks","threads":8}
 
 // Emitted by kernelforge for the attention schedule
-// 220fde5e5ec8257baf7304a38b631159bd8975573760c06b2bcd189bc8a49e73.
+// 738846ec72c77e29325feb1a880f3db63307784febc5efe33035e8570afce6a5.
 //
 // Schedule:
-//   br=128 bc=128 mr=4 nr=16 k_unroll=2
+//   br=128 bc=256 mr=4 nr=16 k_unroll=2
 //   exp_impl=neon_poly kv_prefetch=false threads=8 partition=heads_x_q_blocks
 
 #include <algorithm>
@@ -28,14 +28,14 @@ constexpr int kMr = 4;
 constexpr int kNr = 16;
 constexpr int kKu = 2;
 constexpr int64_t kBr = 128;
-constexpr int64_t kBc = 128;
+constexpr int64_t kBc = 256;
 constexpr int64_t kThreads = 8;
 constexpr bool kPoly = true;
 
 const kf_kernel_info kInfo = {
     KF_ABI_VERSION,
     KF_OP_ATTENTION,
-    "220fde5e5ec8257baf7304a38b631159bd8975573760c06b2bcd189bc8a49e73",
+    "738846ec72c77e29325feb1a880f3db63307784febc5efe33035e8570afce6a5",
     "1",
 };
 

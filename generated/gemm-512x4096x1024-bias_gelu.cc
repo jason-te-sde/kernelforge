@@ -1,15 +1,15 @@
 // kernelforge best-known kernel
 // problem: gemm_mlp (gemm-512x4096x1024-bias_gelu)
-// schedule_hash: 75b4199cd26f3fb4a8498f78d45d6ee4394c83ea90d1e1c4926fd5f4a20ae437
-// schedule: {"fuse_epilogue":true,"inner_order":"ir_jr","k_unroll":2,"kc":256,"kind":"gemm","mc":256,"mr":8,"nc":4096,"nr":8,"outer_order":"jc_ic_pc","pack_a":true,"pack_b":false,"partition":"cols","prefetch":"ab","prefetch_distance":1,"threads":8}
+// schedule_hash: 0f089d8bc971028ec3163f34654438ec8f9ebd8cf26a1baa127d7927690118f3
+// schedule: {"fuse_epilogue":false,"inner_order":"jr_ir","k_unroll":1,"kc":128,"kind":"gemm","mc":256,"mr":8,"nc":2048,"nr":8,"outer_order":"jc_ic_pc","pack_a":true,"pack_b":true,"partition":"rows","prefetch":"ab","prefetch_distance":4,"threads":8}
 
 // Emitted by kernelforge for the GEMM schedule
-// 75b4199cd26f3fb4a8498f78d45d6ee4394c83ea90d1e1c4926fd5f4a20ae437.
+// 0f089d8bc971028ec3163f34654438ec8f9ebd8cf26a1baa127d7927690118f3.
 //
 // Schedule:
-//   mr=8 nr=8 k_unroll=2 prefetch=ab distance=1
-//   kc=256 mc=256 nc=4096 outer=jc_ic_pc inner=ir_jr
-//   pack_a=true pack_b=false threads=8 partition=cols fuse_epilogue=true
+//   mr=8 nr=8 k_unroll=1 prefetch=ab distance=4
+//   kc=128 mc=256 nc=2048 outer=jc_ic_pc inner=jr_ir
+//   pack_a=true pack_b=true threads=8 partition=rows fuse_epilogue=false
 
 #include <algorithm>
 #include <cstdint>
@@ -27,17 +27,17 @@ namespace {
 
 constexpr int kMr = 8;
 constexpr int kNr = 8;
-constexpr int kKu = 2;
+constexpr int kKu = 1;
 constexpr int kPf = 3;
-constexpr int64_t kPfDistance = 1;
-constexpr int64_t kKc = 256;
+constexpr int64_t kPfDistance = 4;
+constexpr int64_t kKc = 128;
 constexpr int64_t kMc = 256;
-constexpr int64_t kNc = 4096;
+constexpr int64_t kNc = 2048;
 constexpr int64_t kThreads = 8;
-constexpr int64_t kGridRows = 1;
-constexpr int64_t kGridCols = 8;
+constexpr int64_t kGridRows = 8;
+constexpr int64_t kGridCols = 1;
 constexpr bool kPackA = true;
-constexpr bool kPackB = false;
+constexpr bool kPackB = true;
 
 constexpr int64_t kFloat = sizeof(float);
 constexpr int64_t kAlign = 128;
@@ -47,14 +47,14 @@ constexpr int64_t round_up(int64_t x, int64_t y) { return ceil_div(x, y) * y; }
 
 // Each task packs into its own slice of the workspace: its A block, then its B block.
 constexpr int64_t kABytes = round_up(round_up(kMc, kMr) * kKc * kFloat, kAlign);
-constexpr int64_t kBBytes = 0;
+constexpr int64_t kBBytes = round_up(kKc * round_up(kNc, kNr) * kFloat, kAlign);
 constexpr int64_t kTaskBytes = kABytes + kBBytes;
 constexpr int64_t kWorkspaceBytes = kTaskBytes == 0 ? 0 : kThreads * kTaskBytes + kAlign;
 
 const kf_kernel_info kInfo = {
     KF_ABI_VERSION,
     KF_OP_GEMM,
-    "75b4199cd26f3fb4a8498f78d45d6ee4394c83ea90d1e1c4926fd5f4a20ae437",
+    "0f089d8bc971028ec3163f34654438ec8f9ebd8cf26a1baa127d7927690118f3",
     "1",
 };
 
@@ -108,6 +108,12 @@ inline void micro(const kf_gemm_args& g, int64_t kc, const float* a, const float
                                                       kPfDistance);
 }
 
+inline void micro_partial(const kf_gemm_args& g, int64_t m, int64_t n, int64_t kc, const float* a,
+                          const float* b, float* c, bool accumulate) noexcept {
+  k::micro_kernel_partial<kMr, kNr, kKu, true, true, kPf>(m, n, kc, a, g.k, b, g.n, c, g.n,
+                                                          accumulate, kPfDistance);
+}
+
 // One mr x nr tile of C, or a partial tile at the edge of the block.
 void tile(const kf_gemm_args& g, const CacheBlock& blk, int64_t ir, int64_t jr) noexcept {
   const int64_t m = std::min<int64_t>(kMr, blk.mc - ir);
@@ -117,22 +123,17 @@ void tile(const kf_gemm_args& g, const CacheBlock& blk, int64_t ir, int64_t jr) 
   float* c = g.c + row * g.n + col;
   const bool accumulate = !blk.first;
   const float* a = blk.a + (ir / kMr) * kMr * blk.kc;
-  const float* b = blk.b + jr;
+  const float* b = blk.b + (jr / kNr) * kNr * blk.kc;
   if (m == kMr && n == kNr) {
     micro(g, blk.kc, a, b, c, accumulate);
   } else {
-    const float* a_raw = g.a + row * g.k + blk.pc;
-    const float* b_raw = g.b + blk.pc * g.n + col;
-    k::edge_tile(m, n, blk.kc, a_raw, g.k, b_raw, g.n, c, g.n, accumulate);
-  }
-  if (blk.last) {
-    apply_epilogue(g, c, col, m, n);
+    micro_partial(g, m, n, blk.kc, a, b, c, accumulate);
   }
 }
 
 void macro_kernel(const kf_gemm_args& g, const CacheBlock& blk) noexcept {
-  for (int64_t ir = 0; ir < blk.mc; ir += kMr) {
-    for (int64_t jr = 0; jr < blk.nc; jr += kNr) {
+  for (int64_t jr = 0; jr < blk.nc; jr += kNr) {
+    for (int64_t ir = 0; ir < blk.mc; ir += kMr) {
       tile(g, blk, ir, jr);
     }
   }
@@ -140,6 +141,7 @@ void macro_kernel(const kf_gemm_args& g, const CacheBlock& blk) noexcept {
 
 void run_block(const kf_gemm_args& g, const Block& blk, float* workspace) noexcept {
   float* a_blk = workspace;
+  float* b_blk = workspace + kABytes / kFloat;
   for (int64_t jc = blk.col0; jc < blk.col1; jc += kNc) {
     const int64_t nc = std::min(kNc, blk.col1 - jc);
     for (int64_t ic = blk.row0; ic < blk.row1; ic += kMc) {
@@ -148,8 +150,8 @@ void run_block(const kf_gemm_args& g, const Block& blk, float* workspace) noexce
         const int64_t kc = std::min(kKc, g.k - pc);
         const bool first = pc == 0;
         const bool last = pc + kc == g.k;
+        k::pack_b<kNr>(kc, nc, g.b + pc * g.n + jc, g.n, b_blk);
         k::pack_a<kMr>(mc, kc, g.a + ic * g.k + pc, g.k, a_blk);
-        const float* b_blk = g.b + pc * g.n + jc;
         macro_kernel(g, {ic, jc, pc, mc, nc, kc, a_blk, b_blk, first, last});
       }
     }
@@ -171,6 +173,16 @@ void run_task(void* ctx, int64_t t) noexcept {
   run_block(g, blk, job.workspace + t * kTaskBytes / kFloat);
 }
 
+// The epilogue as a separate pass over rows, on the same number of tasks.
+void run_epilogue_task(void* ctx, int64_t t) noexcept {
+  const kf_gemm_args& g = *static_cast<const Job*>(ctx)->g;
+  const int64_t chunk = ceil_div(g.m, kThreads);
+  const int64_t row1 = std::min(g.m, (t + 1) * chunk);
+  for (int64_t row = std::min(g.m, t * chunk); row < row1; ++row) {
+    apply_epilogue(g, g.c + row * g.n, 0, 1, g.n);
+  }
+}
+
 float* aligned(void* workspace) noexcept {
   const uintptr_t mask = static_cast<uintptr_t>(kAlign) - 1;
   return reinterpret_cast<float*>((reinterpret_cast<uintptr_t>(workspace) + mask) & ~mask);
@@ -187,6 +199,9 @@ extern "C" int kf_kernel_v1(const kf_args* args, kf_pool* pool, const kf_pool_ap
   }
   Job job{&args->u.gemm, aligned(args->workspace)};
   api->parallel_for(pool, kThreads, run_task, &job);
+  if (args->u.gemm.epilogue != KF_EPI_NONE) {
+    api->parallel_for(pool, kThreads, run_epilogue_task, &job);
+  }
   return 0;
 }
 
