@@ -56,7 +56,8 @@ them back; Python never regenerates inputs.
 
 - A correct kernel is never rejected for its summation order: the bound covers every order.
 - The bound grows with K, so it is loosest for the longest reductions. The validation shapes
-  include K larger than every candidate `kc`, so a kc-blocking bug is still visible.
+  reach K = 300, below the largest candidate `kc` (512), so they do not exercise every kc block;
+  the target shape (K = 2048 or 1024) in `kf-bench` is what catches a kc-blocking bug.
 - The MoE tolerance is below.
 
 # Attention
