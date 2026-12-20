@@ -332,3 +332,13 @@ def test_load_settled_returns_the_document(tmp_path):
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps(doc), encoding="utf-8")
     assert settled.load_settled(tmp_path) == doc
+
+
+def test_committed_settled_json_is_reproducible(tmp_path):
+    needed = [REPO / "results" / "headline" / f"window-{i}.json" for i in (1, 2, 3)]
+    if not all(p.is_file() for p in needed):
+        pytest.skip("the headline windows are not committed")
+    shutil.copytree(REPO / "results", tmp_path / "results")
+    written = settled.write_settled(tmp_path)
+    committed = REPO / "results" / "headline" / "settled.json"
+    assert written.read_bytes() == committed.read_bytes()
