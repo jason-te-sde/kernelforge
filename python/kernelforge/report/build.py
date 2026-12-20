@@ -144,13 +144,15 @@ def _settled_section(root: Path) -> str:
     for key, verdict in settled["verdict"].items():
         remeasured = verdict["remeasured"]
         out.append(
-            f"\n**{key}**: best {remeasured['best_ns']} ns, 5% line {remeasured['line_ns']} ns.\n\n"
+            f"\n**{key}**: best {remeasured['best_ns'] / 1e6:.2f} ms, "
+            f"5% line {remeasured['line_ns'] / 1e6:.2f} ms.\n\n"
         )
-        rows = [
-            [model, v["helped"], "; ".join(v["reasons"])]
-            for model, v in remeasured["verdict"].items()
-        ]
-        out.append("Re-measured:\n\n" + tables.markdown(["model", "helped", "reasons"], rows))
+        if remeasured["verdict"]:
+            rows = [
+                [model, v["helped"], "; ".join(v["reasons"])]
+                for model, v in remeasured["verdict"].items()
+            ]
+            out.append("Re-measured:\n\n" + tables.markdown(["model", "helped", "reasons"], rows))
         out.append(
             "\nTrials to within 5%, re-measured: "
             + json.dumps(remeasured["runs"], sort_keys=True)

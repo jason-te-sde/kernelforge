@@ -173,3 +173,28 @@ def test_roofline_points_from_settled():
     assert len(points) == len(expected) + sum(
         1 for e in supplementary if e["problem_key"] != "moe_skew"
     )
+
+
+def test_settled_verdict_heading_is_in_ms_and_only_gemm_has_a_table(tmp_path):
+    root = tmp_path / "repo"
+    shutil.copytree(REAL / "results" / "hardware", root / "results" / "hardware")
+    headline = root / "results" / "headline"
+    headline.mkdir(parents=True)
+    for n in (1, 2, 3):
+        (headline / f"window-{n}.json").write_text(
+            json.dumps({"window_id": f"w{n}", "entries": [], "baselines": []}), encoding="utf-8"
+        )
+    for name in ("settled.json", "plan.json"):
+        shutil.copy(REAL / "results" / "headline" / name, headline / name)
+    build.build_report(root, tmp_path / "out")
+    text = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
+    verdict = text.split("#### Verdict", 1)[1].split("\n### ", 1)[0]
+    headings = [line for line in verdict.splitlines() if line.startswith("**")]
+    assert len(headings) == 4
+    assert all("e+" not in line and ".000000" not in line for line in headings)
+    assert all(" ns" not in line for line in headings)
+    gemm = next(line for line in headings if line.startswith("**gemm**"))
+    assert "41.92 ms" in gemm
+    assert verdict.count("Re-measured:") == 1
+    assert verdict.index("Re-measured:") > verdict.index("**gemm**")
+    assert verdict.index("Re-measured:") < verdict.index("**gemm_mlp**")
