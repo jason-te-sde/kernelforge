@@ -168,7 +168,7 @@ def run_plan(
     cache: KernelCache,
     reference_cache: Path,
     tolerances: Path,
-    report: Callable[[str], None] = print,
+    report: Callable[[str], None],
 ) -> list[Run]:
     """Compiles every schedule of `plan` (with `flaw`, or without) and validates it on every problem
     of the plan.
@@ -269,7 +269,7 @@ def tsan_reports_a_race(
     return raced
 
 
-def topk_flaw_fails_its_test(root: Path, report: Callable[[str], None] = print) -> bool:
+def topk_flaw_fails_its_test(root: Path, report: Callable[[str], None]) -> bool:
     """Whether `TopkTest.TiesGoToLowerIndex` fails in a build with -DKF_FLAW=topk_unstable_tie."""
     build = root / "build" / f"flaw-{TOPK_FLAW}"
     for command in (
@@ -295,7 +295,7 @@ def check_flaw(
     *,
     control: bool = False,
     tsan_bench: Path | None = None,
-    report: Callable[[str], None] = print,
+    report: Callable[[str], None],
 ) -> bool:
     """Runs the check of one flaw and prints the verdict line; returns whether it passed.
 

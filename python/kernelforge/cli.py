@@ -288,7 +288,10 @@ def _check_flaw_command(args: argparse.Namespace) -> int:
         return 2
     try:
         passed = flaws.check_flaw(
-            args.flaw, control=args.control, tsan_bench=flaws.tsan_bench_from(args.tsan_bench)
+            args.flaw,
+            control=args.control,
+            tsan_bench=flaws.tsan_bench_from(args.tsan_bench),
+            report=print,
         )
     except ValueError as error:
         print(f"kf check-flaw: {error}", file=sys.stderr)

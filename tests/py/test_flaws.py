@@ -113,3 +113,22 @@ def test_a_broken_harness_is_an_assertion_error(tmp_path):
             tolerances=tmp_path / "t.json",
             report=lambda _: None,
         )
+
+
+def test_the_flaw_runners_have_no_default_report(tmp_path):
+    from kernelforge.codegen.compile import KernelCache
+
+    plan = flaws.PLANS["gemm_drop_k_tail"]
+    with pytest.raises(TypeError, match="report"):
+        flaws.run_plan(
+            plan,
+            None,
+            exe=Path("/usr/bin/false"),
+            cache=KernelCache(tmp_path / "kernels"),
+            reference_cache=tmp_path / "ref",
+            tolerances=tmp_path / "t.json",
+        )
+    with pytest.raises(TypeError, match="report"):
+        flaws.check_flaw("gemm_drop_k_tail")
+    with pytest.raises(TypeError, match="report"):
+        flaws.topk_flaw_fails_its_test(tmp_path)
