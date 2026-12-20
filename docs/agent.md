@@ -153,8 +153,9 @@ its active time is 9,364 s (58,990 less the 49,626 s gap).
 
 Best known value over every run of every method on this problem: 36.118 ms (qwen3.8-max run 3,
 trial index 61; schedule hash `e0ac2b47be16...`). It is a single quiet measurement inside a window
-(`window_id` `993415cad223`, 2026-12-13T11:06:04Z) and has not been repeated; the headline re-measure
-(a later task) repeats it. Because it is taken over all methods, the agent
+(`window_id` `993415cad223`, 2026-12-13T11:06:04Z). The three headline windows re-measured it at
+39.92 ms (the median of its window medians, `results/headline/settled.json`); see "After the
+headline windows" below. Because it is taken over all methods, the agent
 runs moved it from 55.70 ms, the best of the 20 random and cost-model runs, and with it the ttw
 values of those runs. The 5% line is 37.924 ms. Every random and cost-model run therefore has ttw
 101 (not reached within 100 trials): their best 100-trial values are 55.70 ms and above
@@ -203,13 +204,62 @@ task) settles that value; the spread of the best kernel itself can be wider than
 
 How to read this, without claiming more than three runs allow. The rule was met for two of the three
 models. Both reached the best-known region within 59 trials in every run, where no random or
-cost-model run got within 5% of it in 100 (their best 100-trial value is 55.70 ms, 54% above it).
-The pre-registered comparison counts trials, and that is what the verdict reports; it says nothing
-about why. The agent is told the machine's peaks and sees the time and roofline position of its 5
-best and 15 most recent trials, which random search does not use at all. A large share of the
-agents' trials are duplicates (90, 76 and 208 of 300 for the three models). Qwen reached the region
-in one run of three, and its median ttw ties the other methods' at the sentinel, which the rule
-counts as not helping.
+cost-model run got within 5% of it in 100 (their best 100-trial value is 55.70 ms, 54% above it,
+as the search measured it; the headline windows re-measured that schedule at 40.47 ms, 1.4% above
+the re-measured best, so this gap is mostly a measurement artefact: see "After the headline
+windows"). The pre-registered comparison counts trials, and that is what the verdict reports; it
+says nothing about why. The agent is told the machine's peaks and sees the time and roofline
+position of its 5 best and 15 most recent trials, which random search does not use at all. A large
+share of the agents' trials are duplicates (90, 76 and 208 of 300 for the three models). Qwen
+reached the region in one run of three, and its median ttw ties the other methods' at the
+sentinel, which the rule counts as not helping.
+
+### After the headline windows (2026-12-20)
+
+The pre-registered rule says the verdict uses the re-measured values (`docs/search.md`, "After the
+headline windows", defines them). `results/headline/settled.json` holds the ttw values and the
+verdict under both readings. Against the re-measured best, 39.92 ms (the 5% line is 41.92 ms):
+
+| Run | ttw, search values | ttw, re-measured values |
+| --- | --- | --- |
+| kimi-k3.1-pro r1, r2, r3 | 14, 4, 25 | 5, 3, 9 |
+| deepseek-v4-pro-0813 r1, r2, r3 | 48, 46, 59 | 11, 46, 59 |
+| qwen3.8-max r1, r2, r3 | 101, 101, 21 | 101, 101, 5 |
+| random, 10 runs | 101 in all | 101 in nine; 6 in seed 8 |
+| cost, 10 runs | 101 in all | 101 in all |
+
+The verdict is the same under both readings: Kimi and DeepSeek helped, Qwen did not.
+
+What the re-measure also shows is that the search measured the methods under different conditions.
+The same kernel code, flags and compiler built every kernel on every date, but the random and
+cost-model runs of 2026-12-08 timed their trials back to back for hours, while the agent runs of
+2026-12-12 and 12-13 waited for the model between trials. The headline windows timed the top
+schedules of every method side by side:
+
+| Schedule | Found by | Search value (ms) | Re-measured value (ms) |
+| --- | --- | --- | --- |
+| `e0ac2b47be16` | agent (best known) | 36.12 | 39.92 |
+| `7cb0b15c37f7` | agent | 36.16 | 40.26 |
+| `3040614c9438` | agent | 36.17 | 40.37 |
+| `2394300165fa` | agent | 36.19 | 40.63 |
+| `bb02f19b5a89` | agent | 36.23 | 40.36 |
+| `7a66d0e243c4` | random | 55.70 | 40.47 |
+| `a3e31c42a9b7` | random | 70.58 | 42.03 |
+| `81605a9b311b` | random | 64.46 | 45.58 |
+| `bde4c1850783` | random | 67.71 | 46.14 |
+| `bed69f049a2d` | random | 64.20 | 48.35 |
+| `1ffeef3a77d6` | cost | 59.99 | 42.77 |
+| `767cd163c5f0` | cost | 58.59 | 43.71 |
+| `4fa0611181fa` | cost | 59.74 | 54.99 |
+| `145135b8470e` | cost | 58.87 | 55.45 |
+| `43c4c4d3bf49` | cost | 60.54 | 58.12 |
+
+The agents' schedules re-measure 10 to 12% slower than the search measured them, and every random
+and cost-model schedule faster, by 4 to 40%. The likeliest cause is heat: the measurement machine
+slows down under sustained load (`docs/benchmarks.md`, "Heat" and "Search conditions"). So the trial
+counts above say that, under the measurements the search took, the agents' proposals crossed the 5%
+line sooner. They do not show that the agents find faster kernels: re-measured side by side, the
+best schedule random search found is within 1.4% of the best one overall.
 
 ### Outside-window records (ruling P45)
 
