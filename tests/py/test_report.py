@@ -93,3 +93,26 @@ def test_roofline_points_use_modeled_intensity():
     assert len(points) == 1
     assert points[0].threads == 8 and points[0].achieved_gflops == 300.0
     assert points[0].ai > 1.0
+
+
+def test_report_shows_settled_and_all_windows(tmp_path):
+    root = tmp_path / "repo"
+    shutil.copytree(REAL / "results" / "hardware", root / "results" / "hardware")
+    headline = root / "results" / "headline"
+    headline.mkdir(parents=True)
+    for n in (1, 2, 3):
+        (headline / f"window-{n}.json").write_text(
+            json.dumps({"window_id": f"w{n}", "entries": [], "baselines": []}), encoding="utf-8"
+        )
+    shutil.copy(REAL / "results" / "headline" / "settled.json", headline / "settled.json")
+    settled = json.loads((headline / "settled.json").read_text(encoding="utf-8"))
+    build.build_report(root, tmp_path / "out")
+    text = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
+    for n in (1, 2, 3):
+        assert f"window-{n}.json" in text
+    for entry_id in settled["best"].values():
+        assert entry_id in text
+    assert "### Settled values" in text
+    assert "not exported" in text
+    for model in settled["verdict"]["gemm"]["remeasured"]["verdict"]:
+        assert model in text

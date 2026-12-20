@@ -120,3 +120,52 @@ def test_exported_sources_validate(bench_exe, kernel_cache, tmp_path):
             reference_cache=tmp_path / "reference",
         )
         assert ok, f"{path.name}: {detail}"
+
+
+def _write_settled_fixture(root, raw, entry_id="gemm-aaaaaaaaaaaa"):
+    problem = PRIMARY["gemm"]
+    schedule_hash = validate_schedule(raw, problem).hash
+    headline = root / "results" / "headline"
+    headline.mkdir(parents=True, exist_ok=True)
+    plan_entry = {
+        "id": entry_id,
+        "problem_key": "gemm",
+        "kind": "gemm",
+        "schedule_hash": schedule_hash,
+        "schedule": raw,
+        "roles": ["best"],
+    }
+    (headline / "plan.json").write_text(
+        json.dumps({"entries": [plan_entry], "skipped": {}}), encoding="utf-8"
+    )
+    (headline / "settled.json").write_text(
+        json.dumps({"best": {"gemm": entry_id}, "entries": {entry_id: {}}}), encoding="utf-8"
+    )
+    return schedule_hash
+
+
+def test_export_uses_settled_best(store, tmp_path):
+    found, _ = best.find_best(store, store.root)
+    other = next(
+        json.loads(line)["raw"]
+        for line in (
+            next((tmp_path / "results" / "search").rglob("random-gemm-s0.jsonl"))
+            .read_text()
+            .splitlines()[1:]
+        )
+        if validate_schedule(json.loads(line)["raw"], PRIMARY["gemm"]).hash
+        != found["gemm"].schedule_hash
+    )
+    expected = _write_settled_fixture(tmp_path, other)
+    report = export.export_best(store, store.root, tmp_path / "generated")
+    pid = problem_id(PRIMARY["gemm"])
+    assert report["source"] == "settled"
+    assert report["exported"] == [f"{pid}.cc"]
+    assert set(report["skipped"]) == {"gemm_mlp", "attention", "moe"}
+    kernel = export.read_exported(tmp_path / "generated" / f"{pid}.cc")
+    assert kernel.schedule_hash == expected != found["gemm"].schedule_hash
+
+
+def test_export_without_settled_falls_back(store, tmp_path):
+    report = export.export_best(store, store.root, tmp_path / "generated")
+    assert report["source"] == "search"

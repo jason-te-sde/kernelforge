@@ -20,6 +20,7 @@ from kernelforge.model.traffic_gemm import gemm_traffic
 from kernelforge.model.traffic_moe import traffic_moe
 from kernelforge.problems import PRIMARY, problem_id
 from kernelforge.report import plots, tables
+from kernelforge.report.settled import SETTLED_FILE
 from kernelforge.schedule.validate import validate_schedule
 from kernelforge.search.analysis import load_logs
 from kernelforge.search.best import all_problems
@@ -67,6 +68,59 @@ def roofline_points(
             )
         )
     return points
+
+
+def _settled_section(root: Path) -> str:
+    path = root / SETTLED_FILE
+    if not path.is_file():
+        return ""
+    settled = json.loads(path.read_text(encoding="utf-8"))
+    entries = settled["entries"]
+    rows = []
+    for key, entry_id in settled["best"].items():
+        entry = entries[entry_id]
+        medians = ", ".join(f"{m / 1e6:.2f}" for m in entry["window_medians_ns"])
+        rows.append([key, entry_id, f"{entry['value_ns'] / 1e6:.2f}", medians])
+    out = [
+        "\n### Settled values\n\n",
+        "A kernel's value is the median of its window medians; the best of a problem is the "
+        "lowest listed value. Supplementary problems are not exported: they were timed only "
+        "with the planned parent best.\n\n",
+        tables.markdown(["problem", "best kernel", "value (ms)", "window medians (ms)"], rows),
+    ]
+    fusion = settled["fusion"]
+    if fusion:
+        rows = []
+        for key, pair in fusion.items():
+            fused, unfused = (entries[pair[k]]["value_ns"] for k in ("fused", "unfused"))
+            rows.append(
+                [key, pair["fused"], pair["unfused"], f"{fused / 1e6:.2f}", f"{unfused / 1e6:.2f}"]
+            )
+        out.append("\n#### Fusion pair\n\n")
+        out.append(
+            tables.markdown(["problem", "fused", "unfused", "fused (ms)", "unfused (ms)"], rows)
+        )
+    out.append("\n#### Spread of the listed kernels\n\n")
+    out.append(tables.reproducibility_table(settled["spread"]))
+    out.append("\n#### Verdict\n")
+    for key, verdict in settled["verdict"].items():
+        remeasured = verdict["remeasured"]
+        out.append(
+            f"\n**{key}**: best {remeasured['best_ns']} ns, 5% line {remeasured['line_ns']} ns.\n\n"
+        )
+        rows = [
+            [model, v["helped"], "; ".join(v["reasons"])]
+            for model, v in remeasured["verdict"].items()
+        ]
+        out.append("Re-measured:\n\n" + tables.markdown(["model", "helped", "reasons"], rows))
+        out.append(
+            "\nTrials to within 5%, re-measured: "
+            + json.dumps(remeasured["runs"], sort_keys=True)
+            + "; search values only: "
+            + json.dumps(verdict["search_only"], sort_keys=True)
+            + ".\n"
+        )
+    return "".join(out)
 
 
 def _spend_by_model(root: Path) -> dict[str, float]:
@@ -122,7 +176,11 @@ def build_report(
     else:
         hw = load_hardware(hardware_path)
         latest = json.loads(windows[-1].read_text(encoding="utf-8"))
-        sections.append(f"\nLatest window: {windows[-1].name}, {len(windows)} committed.\n")
+        names = ", ".join(w.name for w in windows)
+        sections.append(
+            f"\nLatest window: {windows[-1].name}, {len(windows)} committed ({names}).\n"
+        )
+        sections.append(_settled_section(root))
         sections.append("\n### Best kernels\n\n" + tables.best_table(latest, hw))
         sections.append("\n### Against PyTorch\n\n" + tables.baseline_table(latest))
         sections.append("\n### Fusion\n\n" + tables.fusion_table(latest, hw))
