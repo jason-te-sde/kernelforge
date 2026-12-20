@@ -162,6 +162,15 @@ def test_agent_search_needs_models_and_rounds(root, monkeypatch):
         cli.main([*AGENT_ARGV, "--models", "gpt-x"])
 
 
+@pytest.mark.parametrize(
+    "extra, flag", [(["--seed", "3"], "--seed"), (["--fix", "mc=64"], "--fix")]
+)
+def test_agent_search_refuses_flags_it_would_ignore(root, monkeypatch, extra, flag):
+    use_evaluator(monkeypatch, FakeEvaluator)
+    with pytest.raises(SystemExit, match=flag):
+        cli.main([*AGENT_ARGV, "--models", "qwen3.8-max", *extra])
+
+
 def test_agent_search_without_the_key_fails_before_any_trial(root, monkeypatch):
     monkeypatch.delenv("DO_MODEL_ACCESS_KEY", raising=False)
     use_evaluator(monkeypatch, FakeEvaluator)

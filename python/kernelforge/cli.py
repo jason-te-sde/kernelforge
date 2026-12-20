@@ -393,6 +393,10 @@ def _agent_search_command(args: argparse.Namespace) -> int:
     from kernelforge.problems import PRIMARY, problem_id
     from kernelforge.search.agent_search import completed_rounds, run_agent_rounds
 
+    if args.seed is not None:
+        raise SystemExit("kf search: --seed does not apply to --method agent")
+    if args.fix:
+        raise SystemExit("kf search: --fix does not apply to --method agent")
     if not args.models:
         raise SystemExit("kf search: --method agent needs --models (comma-separated model ids)")
     if args.smoke and args.rounds not in (None, 1):
