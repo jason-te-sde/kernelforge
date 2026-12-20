@@ -471,9 +471,9 @@ def test_every_window_times_the_planned_list_after_the_ranking_moves(prepared):
             return result
 
     _, first, _ = run_fake(root, store, window=1, evaluator=SlowBest(store))
-    # Ranked again from the store, the list would change: the slow best drops out of first place.
+    # Ranked again from the store, the list no longer moves: the ranking ignores headline records.
     replanned, _ = headline.plan_entries(store, root)
-    assert [e.id for e in replanned] != [e.id for e in planned]
+    assert [e.id for e in replanned] == [e.id for e in planned]
     _, second, _ = run_fake(root, store, window=2)
     _, third, _ = run_fake(root, store, window=3)
     assert [h for h, _ in second.calls] == [h for h, _ in first.calls]
