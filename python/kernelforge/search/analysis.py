@@ -70,7 +70,7 @@ def effective_ns(store: MeasurementStore, pid: str, schedule_hash: str) -> int |
     """
     times = [
         rec.median_ns
-        for rec in store.effective_records(pid)
+        for rec in store.search_records(pid)
         if rec.key.schedule_hash == schedule_hash
         and rec.status == "ok"
         and rec.quiet is True
@@ -85,7 +85,7 @@ def effective_record(
     """The record `effective_ns` takes its value from: the fastest effective quiet `ok` one."""
     found = [
         rec
-        for rec in store.effective_records(pid)
+        for rec in store.search_records(pid)
         if rec.key.schedule_hash == schedule_hash
         and rec.status == "ok"
         and rec.quiet is True
@@ -114,7 +114,7 @@ def best_known(store: MeasurementStore, pid: str, logs: Sequence[RunLog]) -> tup
 def _store_best_quiet(store: MeasurementStore, pid: str) -> int | None:
     times = [
         rec.median_ns
-        for rec in store.effective_records(pid)
+        for rec in store.search_records(pid)
         if rec.quiet is True and rec.status == "ok" and rec.median_ns is not None
     ]
     return min(times) if times else None
@@ -136,7 +136,7 @@ def trial_value(
         return None
     noisy = [
         rec.median_ns
-        for rec in store.effective_records(pid)
+        for rec in store.search_records(pid)
         if rec.key.schedule_hash == schedule_hash
         and rec.status == "ok"
         and rec.quiet is False
@@ -468,7 +468,7 @@ def remeasure(
         queue = store.remeasure_queue(pid, best_ns)
         if not queue or (passes > 0 and not keep_going()):
             break
-        by_key = {rec.key: rec for rec in store.effective_records(pid)}
+        by_key = {rec.key: rec for rec in store.search_records(pid)}
         for key in queue:
             measure(validate_schedule(by_key[key].schedule, problem))
         measured += len(queue)

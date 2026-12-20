@@ -575,3 +575,43 @@ def test_the_summary_counts_trials_whose_effective_record_has_no_window(store):
     summary = analysis.summarize(store, "gemm", HW, efficiency())
     random_run = summary["runs"]["random-gemm-s0"]
     assert random_run["null_window_trials"] == 4  # five ok trials, one now has a window
+
+
+def headline_record(schedule_hash, median_ns, quiet=True):
+    import dataclasses
+
+    base = record(PID, schedule_hash, median_ns, quiet)
+    return dataclasses.replace(base, record_id=f"hl-{base.record_id}", headline=True)
+
+
+def test_headline_records_do_not_move_the_search_analysis(tmp_path, store):
+    times = [300, 200, 100]
+    fill(store, times)
+    log = make_log(tmp_path, times)
+    before = (
+        analysis.effective_ns(store, PID, "h0"),
+        analysis.effective_record(store, PID, "h0"),
+        analysis.best_known(store, PID, [log]),
+        analysis.curve(log, store),
+        analysis.trials_to_within(log, store, best_ns=100),
+        analysis.trial_value(store, PID, "h0", 100),
+    )
+    store.append(headline_record("h0", 40))  # faster than every search record
+    store.append(headline_record("h1", 50))
+    store.append(headline_record("h2", 60, quiet=False))
+    after = (
+        analysis.effective_ns(store, PID, "h0"),
+        analysis.effective_record(store, PID, "h0"),
+        analysis.best_known(store, PID, [log]),
+        analysis.curve(log, store),
+        analysis.trials_to_within(log, store, best_ns=100),
+        analysis.trial_value(store, PID, "h0", 100),
+    )
+    assert after == before
+    assert after[2] == ("h2", 100)
+
+
+def test_headline_records_do_not_move_the_remeasure_queue(store):
+    store.append(record(PID, "h0", 150, quiet=False))
+    store.append(headline_record("h0", 40))
+    assert [k.schedule_hash for k in store.remeasure_queue(PID, 100)] == ["h0"]

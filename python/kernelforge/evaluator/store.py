@@ -102,6 +102,8 @@ class MeasurementStore:
         self.root = Path(root)
         # problem_id -> key -> [latest record, latest quiet record or None]
         self._index: dict[str, dict[MeasurementKey, list[MeasurementRecord | None]]] = {}
+        # the same, over the records that are not headline records (the search record)
+        self._search: dict[str, dict[MeasurementKey, list[MeasurementRecord | None]]] = {}
         # problem_id -> bytes of its file already read
         self._offsets: dict[str, int] = {}
 
@@ -111,6 +113,7 @@ class MeasurementStore:
     def _load(self, problem_id: str) -> dict[MeasurementKey, list[MeasurementRecord | None]]:
         if problem_id not in self._index:
             self._index[problem_id] = {}
+            self._search[problem_id] = {}
             self._offsets[problem_id] = 0
             self.refresh(problem_id)
         return self._index[problem_id]
@@ -135,6 +138,11 @@ class MeasurementStore:
         slot[0] = rec
         if rec.quiet is True:
             slot[1] = rec
+        if not rec.headline:
+            found = self._search[rec.key.problem_id].setdefault(rec.key, [None, None])
+            found[0] = rec
+            if rec.quiet is True:
+                found[1] = rec
 
     def lookup(self, key: MeasurementKey) -> MeasurementRecord | None:
         """The effective record of `key`, or None."""
@@ -147,6 +155,18 @@ class MeasurementStore:
         """The effective record of every key of a problem."""
         found = []
         for slot in self._load(problem_id).values():
+            effective = slot[1] if slot[1] is not None else slot[0]
+            if effective is not None:
+                found.append(effective)
+        return found
+
+    def search_records(self, problem_id: str) -> list[MeasurementRecord]:
+        """The effective record of every key of a problem, as it stood before the headline
+        windows: records written by a headline window (`headline=true`) are left out, so the
+        search analysis keeps reproducing the committed search summaries."""
+        self._load(problem_id)
+        found = []
+        for slot in self._search[problem_id].values():
             effective = slot[1] if slot[1] is not None else slot[0]
             if effective is not None:
                 found.append(effective)
@@ -193,7 +213,7 @@ class MeasurementStore:
         by (`remeasure_all_noisy` in results/hardware/quiet.json)."""
         everything = self.remeasure_all_noisy()
         queue = []
-        for rec in self.effective_records(problem_id):
+        for rec in self.search_records(problem_id):
             if rec.quiet is not False or rec.status != "ok" or rec.median_ns is None:
                 continue
             if everything or rec.median_ns <= REMEASURE_FACTOR * best_known_ns:
