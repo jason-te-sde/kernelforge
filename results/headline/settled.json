@@ -1,12 +1,9 @@
 {
   "best": {
     "attention": "attention-738846ec72c7",
-    "attention_causal": "attention_causal-220fde5e5ec8",
-    "attention_long": "attention_long-220fde5e5ec8",
     "gemm": "gemm-e0ac2b47be16",
     "gemm_mlp": "gemm_mlp-0f089d8bc971",
-    "moe": "moe-abd43fb1b14e",
-    "moe_skew": "moe_skew-b028218a18d0"
+    "moe": "moe-abd43fb1b14e"
   },
   "entries": {
     "attention-0ccb7a8ffb7b": {

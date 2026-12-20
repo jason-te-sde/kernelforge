@@ -201,3 +201,15 @@ def test_write_settled_matches_committed_windows(tmp_path):
     assert verdict["deepseek-v4-pro-0813"]["helped"] is True
     assert verdict["qwen3.8-max"]["helped"] is False
     assert data["verdict"]["gemm"]["search_only"]
+
+
+def test_same_hash_in_another_problem_does_not_change_the_value(tmp_path):
+    root, store = make_root(tmp_path)
+    other = {**entry("gemm_x-a", h("b"), 100), "problem_key": "gemm_x", "problem_id": "gemm-other"}
+    per_window = [[entry("gemm-a", h("a"), 1000), entry("gemm-b", h("b"), 1200), other]] * 3
+    values, _ = settled.headline_values(write_windows(tmp_path, per_window))
+    write_log(root, "random-gemm-s0", "random", [h("b")])
+    out = settled.remeasured_ttw(store, root, values, "gemm")
+    # b is 1200 ns here, outside 1.05 x 1000; the other problem's 100 ns must not leak in
+    assert out["runs"] == {"random-gemm-s0": 101}
+    assert out["best_ns"] == 1000

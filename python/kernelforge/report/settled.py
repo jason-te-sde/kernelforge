@@ -133,12 +133,12 @@ def remeasured_ttw(
         )
     best_ns = values[best_id]["value_ns"]
     table = _search_values(store, pid)
-    # A listed schedule takes its headline value, even where its search value is lower.
-    for item in values.values():
-        if item["problem_id"] == pid:
-            digest = item["schedule_hash"]
-            listed = [v["value_ns"] for v in values.values() if v["schedule_hash"] == digest]
-            table[digest] = min(listed)
+    # A listed schedule takes its headline value, even where its search value is lower. Only the
+    # entries of this problem count: a supplementary problem can list the same schedule hash.
+    own = [v for v in values.values() if v["problem_id"] == pid]
+    for item in own:
+        digest = item["schedule_hash"]
+        table[digest] = min(v["value_ns"] for v in own if v["schedule_hash"] == digest)
     default_kind = kind_of(problem_for_id(pid))
     runs: dict[str, int] = {}
     groups: dict[str, list[int]] = defaultdict(list)
@@ -219,7 +219,7 @@ def write_settled(root: Path) -> Path:
         "windows": [json.loads(w.read_text(encoding="utf-8"))["window_id"] for w in windows],
         "entries": values,
         "left_out": left_out,
-        "best": settled_best(values),
+        "best": {k: v for k, v in settled_best(values).items() if k in PRIMARY},
         "fusion": _fusion(values, root),
         "spread": reproducibility(windows),
         "verdict": verdict,
