@@ -183,7 +183,7 @@ run largely in Accelerate. That explanation was not tested.
 
 For window 3 the window script waited, inside the booked slot, until the Mac had had no input for
 10 minutes and nothing held an audio or video wake lock; it had been idle for 39 minutes at 07:00
-UTC (the window script's log). The protocol (gate, plan, timing) was unchanged.
+UTC (read from the window script's log, which is not in this repository). The protocol (gate, plan, timing) was unchanged.
 
 ### Settled values
 
@@ -267,8 +267,7 @@ the same kernel code, compiler flags and compiler (one key in the measurement st
 - the agent runs (2026-12-12 and 12-13) waited for the model's reply between trials. The load
   average the GEMM store records carry has a median of 5.2 for the records of 12-08 and of 1.7 and
   1.8 for those of 12-12 and 12-13 (`results/measurements/gemm-2048x2048x2048-none.jsonl`,
-  `load.load1`). How long the machine rested between timings varied by model and was not
-  measured.
+  `load.load1`). How long the machine rested between timings was not measured.
 
 The headline windows re-measured the top five schedules of each method side by side. Every random
 and cost-model schedule came out faster than the search had measured it, and every agent schedule
