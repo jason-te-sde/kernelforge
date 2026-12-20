@@ -1,6 +1,6 @@
 [project]
 name = "kernelforge"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "A NEON kernel generator and autotuner for Apple M2, with Python tooling"
 readme = "README.md"
 license = { text = "MIT" }

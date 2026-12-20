@@ -7,7 +7,7 @@ and versions follow [Semantic Versioning](https://semver.org/). The numbers of a
 
 ## [Unreleased]
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-20
 
 The first release. Scope and its boundaries are in `docs/design/0008-scope.md`.
 
