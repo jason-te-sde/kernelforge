@@ -137,6 +137,26 @@ ttw values of the random runs and the cost-model runs. The rule is the code in
 If the rule is not met, the write-up says the agent did not help. There is no second chance, no
 different tolerance and no other metric that substitutes for it.
 
+### After the headline windows (2026-12-20)
+
+This note defines what "the verdict uses the re-measured values" means once the three headline
+windows exist. It adds to the rule above and changes none of it.
+
+- The value of a kernel in the plan is the median of its three window medians. A kernel that was
+  not timed quietly in every window has no value and is left out.
+- The best known kernel of a problem is the listed kernel with the lowest value; ties go to the
+  lower schedule hash. Its value is the best known time.
+- A trial counts at the value of its schedule when the schedule is listed, and at its pre-headline
+  search value otherwise: the latest quiet `ok` record of each key that is not a headline record,
+  the lowest over the keys.
+- Trials-to-within-5% (ttw) is then read against that best known time, with the same 101 sentinel,
+  and `agent_helped` gives the verdict unchanged.
+
+Two readings of the ttw values therefore exist: the search-only reading of the committed
+`summary.json` files (every value from the search, best known among the tried schedules) and the
+re-measured reading above. The verdict is reported under both, side by side, and a difference
+between them is stated in the write-up. `results/headline/settled.json` holds both.
+
 ## Noisy timings and the re-measure rule
 
 Search measurements are taken with the quiet gate on and inside measurement windows. A window can

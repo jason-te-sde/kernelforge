@@ -161,6 +161,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="fix the list all three windows time; run once before window 1 and commit it",
     )
+    headline_mode.add_argument(
+        "--settle",
+        action="store_true",
+        help="read the windows into results/headline/settled.json (times nothing)",
+    )
 
     baseline = commands.add_parser("baseline", help="time the PyTorch baselines")
     baseline.add_argument("--problem", action="append", default=None, help="a problem key")
@@ -598,6 +603,17 @@ def _headline_command(args: argparse.Namespace) -> int:
     from kernelforge.evaluator.evaluator import PausedOutsideWindow
     from kernelforge.evaluator.store import DirtyTreeError
 
+    if args.settle:
+        from kernelforge import paths
+        from kernelforge.report.settled import write_settled
+
+        try:
+            written = write_settled(paths.repo_root())
+        except ValueError as error:
+            print(f"kf headline: {error}", file=sys.stderr)
+            return 1
+        print(json.dumps({"wrote": _shown(written)}))
+        return 0
     try:
         out = headline.write_plan() if args.plan else headline.run_headline(args.window)
     except (headline.WindowRequired, DirtyTreeError, PausedOutsideWindow, ValueError) as error:
