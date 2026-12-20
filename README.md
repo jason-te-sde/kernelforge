@@ -90,14 +90,16 @@ each. The pre-registered metric is the number of trials a run needs to get withi
 kernel known, and the rule says an agent helped if its median beats both other methods' medians and
 at least two of its runs beat the random median (`docs/search.md`).
 
-**By that rule, Kimi and DeepSeek helped and Qwen did not**, both with the search-time values and
-with the re-measured ones (`docs/agent.md` lists every run). Every Kimi and DeepSeek run reached
-the line within a hundred trials. With the re-measured values nine of the ten random runs and all
-ten cost-model runs did not; with the search values none of those twenty did.
+**By that rule, Kimi and DeepSeek helped and Qwen did not** (`docs/agent.md` lists every run).
+Every Kimi and DeepSeek run reached the line within a hundred trials; none of the twenty random and
+cost-model runs did. Applying the rule with the re-measured values gives the same verdict, but that
+is not an independent check: only the top five schedules of each method were re-measured, and every
+agent run that reaches the line under that reading does so on a schedule that was not re-measured,
+at its search value, against a line that re-measuring the best kernel raised.
 
 **What it does not show is that the agents find faster kernels.** The random and cost-model runs
-measured their trials back to back, on a machine that heats up under sustained load; the agent runs
-waited for the model between trials, on a cooler machine. Re-measured side by side in the three
+measured their trials back to back for hours, on a machine that slows down under sustained load;
+the agent runs waited for the model between trials, under a lower load average. Re-measured side by side in the three
 headline windows, the best schedule random search found takes
 <!-- results:headline/settled.json#entries.gemm-7a66d0e243c4.value_ns round=2 scale=1e-6 -->40.47<!-- /results -->
 ms against

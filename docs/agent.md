@@ -230,7 +230,13 @@ verdict under both readings. Against the re-measured best, 39.92 ms (the 5% line
 | random, 10 runs | 101 in all | 101 in nine; 6 in seed 8 |
 | cost, 10 runs | 101 in all | 101 in all |
 
-The verdict is the same under both readings: Kimi and DeepSeek helped, Qwen did not.
+The verdict is the same under both readings: Kimi and DeepSeek helped, Qwen did not. That
+agreement is not an independent confirmation. The re-measured reading re-measures only the 15
+listed schedules, and every agent run that reaches the line under it does so on a schedule that was
+not re-measured, at its search value, while re-measuring the best-known kernel raised the line from
+37.92 to 41.92 ms. That is also why the agents' ttw values fall under this reading (Kimi r1 from 14
+to 5, Qwen r3 from 21 to 5). The only random run that reaches the line, seed 8, does so on a
+re-measured schedule.
 
 What the re-measure also shows is that the search measured the methods under different conditions.
 The same kernel code, flags and compiler built every kernel on every date, but the random and

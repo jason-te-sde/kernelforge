@@ -3,7 +3,7 @@
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/). The numbers of a release live in
 `README.md`, whose every measured number CI checks against the committed result files, and in
-`docs/benchmarks.md`, which names the result file of each number. They are not repeated here.
+`docs/benchmarks.md`, which names the source of each number. They are not repeated here.
 
 ## [Unreleased]
 

@@ -39,7 +39,8 @@ and 44.8% with it.
 This section was committed before any headline run. It states how every figure in the README and in
 `docs/` is taken, and it states no number that is not already measured and committed. The results
 of the headline windows were added after the runs: the paragraph after "Reproducibility across
-windows", and the subsections "Window 2", "Settled values" and "Search conditions".
+windows", the subsections "Window 2", "Settled values", "Heat" and "Search conditions", and the
+separate statement of the search, headline and baseline settings in "Timing".
 
 ## The machine record
 
@@ -182,7 +183,7 @@ run largely in Accelerate. That explanation was not tested.
 
 For window 3 the window script waited, inside the booked slot, until the Mac had had no input for
 10 minutes and nothing held an audio or video wake lock; it had been idle for 39 minutes at 07:00
-UTC. The protocol (gate, plan, timing) was unchanged.
+UTC (the window script's log). The protocol (gate, plan, timing) was unchanged.
 
 ### Settled values
 
@@ -203,6 +204,25 @@ README take their numbers from it. The re-measure changed the best-known kernel 
 The attention pair differs by less than the spread between windows; the rule picks the lower value
 all the same. Fusing the GEMM epilogue shows no measurable gain: the best fused kernel,
 `721749e8feb9`, settles at 15.27 ms.
+
+Against PyTorch, every value the median of three window medians (`settled.json`, `entries` and
+`baselines`); our kernels run on 8 threads, the supplementary problems with the planned best of
+their parent:
+
+| Problem | Our kernel (ms) | PyTorch op | PyTorch, 1 thread (ms) | PyTorch, 8 threads (ms) |
+| --- | --- | --- | --- | --- |
+| GEMM | 39.92 | `torch.mm` | 17.85 | 17.78 |
+| GEMM + bias + GELU | 15.02 | `torch.addmm` + GELU | 13.50 | 6.95 |
+| Attention | 27.38 | `scaled_dot_product_attention` / naive | 45.14 / 65.51 | 14.68 / 32.19 |
+| Causal attention | 14.98 | `scaled_dot_product_attention` / naive | 29.58 / 82.66 | 9.06 / 40.23 |
+| Long attention (L 4096) | 112.48 | `scaled_dot_product_attention` / naive | 181.15 / 278.40 | 56.48 / 143.42 |
+| MoE | 51.04 | our PyTorch loop over experts | 43.23 | 34.70 |
+| Skewed MoE | 69.98 | our PyTorch loop over experts | 43.09 | 34.41 |
+
+PyTorch on 8 threads is faster on every problem. On one thread it is still faster than our
+8-thread kernels for GEMM, GEMM + bias + GELU and both MoE problems; our attention kernels are
+faster than one-thread `scaled_dot_product_attention` and than the naive PyTorch attention on
+either thread count.
 
 ### Heat
 
@@ -244,8 +264,11 @@ the same kernel code, compiler flags and compiler (one key in the measurement st
 
 - the random and cost-model runs on GEMM (2026-12-08) timed their trials back to back for hours:
   compile, validate, time, next trial;
-- the agent runs (2026-12-12 and 12-13) waited for the model's reply between trials, so the
-  machine cooled between timings.
+- the agent runs (2026-12-12 and 12-13) waited for the model's reply between trials. The load
+  average the GEMM store records carry has a median of 5.2 for the records of 12-08 and of 1.7 and
+  1.8 for those of 12-12 and 12-13 (`results/measurements/gemm-2048x2048x2048-none.jsonl`,
+  `load.load1`). How long the machine rested between timings varied by model and was not
+  measured.
 
 The headline windows re-measured the top five schedules of each method side by side. Every random
 and cost-model schedule came out faster than the search had measured it, and every agent schedule
@@ -272,7 +295,7 @@ median of 0.995 (quartiles 0.980 and 1.006). `pmset` recorded no thermal warning
 
 So the two schedules are equally fast, and sustained load alone slows them by 28 and 34% after 25
 minutes. That accounts for a large part of the gap between the search values of random search
-(timed under hours of load) and of the agents (timed on a cooler machine), not all of it: the search
+(timed under hours of load) and of the agents (timed under a lower load), not all of it: the search
 value of `7a66d0e243c4`, 55.70 ms, is 1.49 times its rested value in this check, against 1.28 after
 25 minutes of load here. The rest is not explained. The pre-registered
 verdict counts trials and stands as `docs/agent.md` reports it; what the trial counts measure is
