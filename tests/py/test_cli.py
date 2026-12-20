@@ -9,8 +9,29 @@ from kernelforge.cli import main
 
 def test_version():
     result = subprocess.run(["kf", "--version"], capture_output=True, text=True, check=True)
-    assert result.stdout.strip() == "kernelforge 0.1.0.dev0"
-    assert __version__ == "0.1.0.dev0"
+    assert result.stdout.strip() == f"kernelforge {__version__}"
+
+
+def test_version_matches_pyproject():
+    import tomllib
+
+    pyproject = tomllib.loads((paths.repo_root() / "pyproject.toml").read_text())
+    assert __version__ == pyproject["project"]["version"]
+
+
+def test_version_comes_from_package_metadata(monkeypatch):
+    import importlib
+    import importlib.metadata
+
+    import kernelforge
+
+    monkeypatch.setattr(importlib.metadata, "version", lambda name: "9.9.9")
+    try:
+        importlib.reload(kernelforge)
+        assert kernelforge.__version__ == "9.9.9"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(kernelforge)
 
 
 def test_version_flag_exits_zero_in_process(capsys):
