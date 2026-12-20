@@ -4,9 +4,11 @@ import json
 import shutil
 
 from kernelforge import cli, paths
+from kernelforge.headline import load_plan
 from kernelforge.model.hardware import Hardware
 from kernelforge.problems import PRIMARY, problem_id
 from kernelforge.report import build
+from kernelforge.report.settled import load_settled
 
 REAL = paths.repo_root()
 
@@ -105,6 +107,7 @@ def test_report_shows_settled_and_all_windows(tmp_path):
             json.dumps({"window_id": f"w{n}", "entries": [], "baselines": []}), encoding="utf-8"
         )
     shutil.copy(REAL / "results" / "headline" / "settled.json", headline / "settled.json")
+    shutil.copy(REAL / "results" / "headline" / "plan.json", headline / "plan.json")
     settled = json.loads((headline / "settled.json").read_text(encoding="utf-8"))
     build.build_report(root, tmp_path / "out")
     text = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
@@ -127,3 +130,45 @@ def test_budget_gated_agent_rows_say_not_run(tmp_path):
         section = section.split("\n## ", 1)[0]
         assert "not run: budget (docs/agent.md)" in section
         assert "No agent runs are recorded" not in section
+
+
+def _section(text, heading):
+    start = text.index(heading)
+    end = text.find("\n### ", start + len(heading))
+    return text[start : end if end != -1 else len(text)]
+
+
+def test_report_tables_use_settled_values(tmp_path):
+    build.build_report(REAL, tmp_path / "out")
+    text = (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
+    best = _section(text, "### Best kernels")
+    assert "median of the three window medians" in text
+    assert "gemm_mlp-0f089d8bc971" in best and "attention-738846ec72c7" in best
+    assert "gemm_mlp-75b4199cd26f" not in best
+    assert "parent's planned best" in best
+    against = _section(text, "### Against PyTorch")
+    assert "gemm_mlp-75b4199cd26f" not in against
+    fusion = _section(text, "### Fusion")
+    assert "gemm_mlp-721749e8feb9" in fusion and "attention-593d326accc5" in fusion
+
+
+def test_roofline_points_from_settled():
+    hw = Hardware(peak_gflops={1: 100.0, 8: 550.0}, bw_gbps={"dram": {1: 59.0, 8: 64.0}})
+    settled = load_settled(REAL)
+    entries, _ = load_plan(REAL)
+    points = build.roofline_points_from_settled(settled, entries, hw)
+    best = settled["best"]
+    expected = {
+        f"{settled['entries'][eid]['problem_key']}": settled["entries"][eid]["gflops"]
+        for eid in best.values()
+        if settled["entries"][eid]["problem_key"] != "moe"
+    }
+    supplementary = [
+        e for e in settled["entries"].values() if "parent_best" in e["roles"] and e["gflops"]
+    ]
+    by_name = {p.name.split(" (")[0]: p.achieved_gflops for p in points}
+    for key, rate in expected.items():
+        assert by_name[key] == rate
+    assert len(points) == len(expected) + sum(
+        1 for e in supplementary if e["problem_key"] != "moe_skew"
+    )

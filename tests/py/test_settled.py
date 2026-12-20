@@ -203,6 +203,7 @@ def test_write_settled_matches_committed_windows(tmp_path):
     assert data["verdict"]["gemm"]["search_only"]
     assert abs(data["entries"]["gemm-7a66d0e243c4"]["search_ns"] - 55.70e6) < 0.01e6
     assert abs(data["entries"]["gemm-e0ac2b47be16"]["search_ns"] - 36.118e6) < 0.01e6
+    assert abs(data["entries"]["gemm-e0ac2b47be16"]["gflops"] - 17179869184 / 39922354) < 0.5
     variants = data["baselines"]["gemm-2048x2048x2048-none-t8"]["variants"]
     assert [v["label"] for v in variants.values()] == ["torch.mm"]
 
@@ -293,6 +294,24 @@ def test_entries_carry_search_ns(tmp_path):
     settled.add_search_values(store, values)
     assert values["gemm-a"]["search_ns"] == 1500
     assert values["gemm-b"]["search_ns"] is None
+
+
+def test_entries_carry_flops_and_gflops(tmp_path):
+    def with_flops(item: dict, flops: float | None) -> dict:
+        rounds = [] if flops is None else [{"round": r, "flops": flops} for r in (1, 2, 3)]
+        return {**item, "rounds": rounds}
+
+    per_window = [
+        [
+            with_flops(entry("gemm-a", h("a"), 1000), 4000.0),
+            with_flops(entry("gemm-b", h("b"), 2000), None),
+        ]
+    ] * 3
+    values, _ = settled.headline_values(write_windows(tmp_path, per_window))
+    assert values["gemm-a"]["flops"] == 4000.0
+    assert values["gemm-a"]["gflops"] == 4000.0 / 1000
+    assert values["gemm-b"]["flops"] is None
+    assert values["gemm-b"]["gflops"] is None
 
 
 def test_load_settled_absent_is_none(tmp_path):

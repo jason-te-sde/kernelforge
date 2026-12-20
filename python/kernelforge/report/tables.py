@@ -443,3 +443,144 @@ def reproducibility_table(result: Mapping[str, Mapping[str, Any]]) -> str:
         ],
         rows,
     )
+
+
+SETTLED_NOTE = (
+    "These tables use the settled values: a kernel's value is the median of the three window "
+    "medians (`results/headline/settled.json`)."
+)
+
+
+def settled_rows(
+    settled: Mapping[str, Any], plan: Mapping[str, Any]
+) -> list[tuple[str, str, str, Mapping[str, Any]]]:
+    """(problem key, entry id, note, entry) of the settled best of every primary problem, then of
+    every supplementary problem: its single listed entry, the parent's planned best.
+
+    `plan` maps an entry id to its planned entry (anything with `.raw`).
+    """
+    entries = settled["entries"]
+    rows = [(key, eid, "settled best", entries[eid]) for key, eid in settled["best"].items()]
+    for eid, item in sorted(entries.items()):
+        if "parent_best" in item["roles"]:
+            rows.append((item["problem_key"], eid, "parent's planned best", item))
+    return [row for row in rows if row[1] in plan]
+
+
+def _threads(plan: Mapping[str, Any], eid: str) -> int:
+    return int(plan[eid].raw["threads"])
+
+
+def settled_best_table(settled: Mapping[str, Any], plan: Mapping[str, Any], hw: Hardware) -> str:
+    """The settled best of every problem: value, rate and the share of the measured NEON peak."""
+    rows = []
+    for key, eid, note, item in settled_rows(settled, plan):
+        threads = _threads(plan, eid)
+        gflops = item.get("gflops")
+        rows.append(
+            [
+                key,
+                eid,
+                ms(item["value_ns"]),
+                "-" if gflops is None else f"{gflops:.1f}",
+                threads,
+                "-" if gflops is None else f"{100 * gflops / hw.peak_at(threads):.1f}%",
+                note,
+            ]
+        )
+    return markdown(
+        ["problem", "kernel", "value (ms)", "GFLOP/s", "threads", "of NEON peak", "note"], rows
+    )
+
+
+def settled_baseline_table(
+    settled: Mapping[str, Any], plan: Mapping[str, Any], torch_config: str = ""
+) -> str:
+    """The settled PyTorch baselines next to the settled kernel of the same problem."""
+    rows = []
+    backend = _blas_backend(torch_config)
+    for key, eid, _, item in settled_rows(settled, plan):
+        ours = item["value_ns"]
+        for base_key in sorted(settled["baselines"]):
+            base = settled["baselines"][base_key]
+            if base["problem_id"] != item["problem_id"]:
+                continue
+            for variant in base["variants"].values():
+                rows.append(
+                    [
+                        key,
+                        f"{ours / 1e6:.2f} ({_threads(plan, eid)} threads)",
+                        f"{variant['label']}, {base['threads']} threads",
+                        ms(variant["value_ns"]),
+                        f"{variant['value_ns'] / ours:.2f}",
+                    ]
+                )
+    text = markdown(
+        ["problem", "kernelforge (ms)", "PyTorch variant", "PyTorch (ms)", "PyTorch time / ours"],
+        rows,
+    )
+    if backend == "accelerate":
+        text += (
+            "\nPyTorch's BLAS backend here is Accelerate. Its sgemm can use Apple's matrix "
+            "coprocessor (AMX, undocumented), which NEON kernels cannot reach, so the roofline "
+            "uses the measured NEON peak and a PyTorch GEMM may run well above it.\n"
+        )
+    text += (
+        "\nThe MoE baseline is a hand-written PyTorch layer, not an optimised library "
+        "operator: PyTorch CPU has no fused MoE operator.\n"
+    )
+    return text
+
+
+def settled_fusion_table(settled: Mapping[str, Any], plan: Mapping[str, Any], hw: Hardware) -> str:
+    """Fused against unfused at the settled values, with the traffic model's DRAM bytes.
+
+    gemm_mlp: the settled fusion pair. attention: the settled best against the best entry of
+    role `unfused_best`.
+    """
+    from kernelforge.model.traffic_attention import traffic_attention
+    from kernelforge.model.traffic_gemm import gemm_traffic
+
+    entries = settled["entries"]
+    pairs: dict[str, tuple[str, str]] = {
+        key: (pair["fused"], pair["unfused"]) for key, pair in settled["fusion"].items()
+    }
+    unfused = next((e for e, v in sorted(entries.items()) if "unfused_best" in v["roles"]), None)
+    if "attention" in settled["best"] and unfused is not None:
+        pairs.setdefault("attention", (settled["best"]["attention"], unfused))
+    rows = []
+    for key, (fused_id, unfused_id) in pairs.items():
+        for variant, eid in (("fused", fused_id), ("unfused", unfused_id)):
+            if eid not in plan:
+                continue
+            problem = all_problems()[key]
+            schedule = validate_schedule(plan[eid].raw, problem).schedule
+            traffic = (
+                gemm_traffic(schedule, problem, hw)
+                if key.startswith("gemm")
+                else traffic_attention(schedule, problem, hw)
+            )
+            rows.append(
+                [
+                    key,
+                    variant,
+                    eid,
+                    ms(entries[eid]["value_ns"]),
+                    f"{traffic.dram_bytes:.4g}",
+                    f"{traffic.compulsory_bytes:.4g}",
+                ]
+            )
+    return (
+        markdown(
+            [
+                "problem",
+                "variant",
+                "kernel",
+                "value (ms)",
+                "modeled DRAM bytes",
+                "compulsory DRAM bytes",
+            ],
+            rows,
+        )
+        + "\nValues are settled; DRAM bytes are the traffic model's, not a counter reading.\n"
+    )

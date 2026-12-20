@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from kernelforge.evaluator.machine import load_hardware
-from kernelforge.headline import reproducibility
+from kernelforge.headline import load_plan, reproducibility
 from kernelforge.model.hardware import Hardware
 from kernelforge.model.roofline import RooflinePoint
 from kernelforge.model.traffic_attention import traffic_attention
@@ -67,6 +67,43 @@ def roofline_points(
                 traffic.flops / traffic.dram_bytes,
                 entry["gflops"],
                 entry["schedule"]["threads"],
+            )
+        )
+    return points
+
+
+def roofline_points_from_settled(
+    settled: Mapping[str, Any],
+    plan: Sequence[Any],
+    hw: Hardware,
+    expert_counts: Sequence[int] | None = None,
+) -> list[RooflinePoint]:
+    """The settled best of every primary problem, and the supplementary entries, as roofline
+    points: modeled arithmetic intensity against the settled rate (`gflops` of settled.json).
+    A MoE point needs `expert_counts`."""
+    by_id = {e.id: e for e in plan}
+    points = []
+    for _, eid, _, item in tables.settled_rows(settled, by_id):
+        key = item["problem_key"]
+        if item.get("gflops") is None:
+            continue
+        problem = all_problems()[key]
+        schedule = validate_schedule(by_id[eid].raw, problem).schedule
+        if key.startswith("gemm"):
+            traffic = gemm_traffic(schedule, problem, hw)
+        elif key.startswith("attention"):
+            traffic = traffic_attention(schedule, problem, hw)
+        elif expert_counts is not None:
+            traffic = traffic_moe(schedule, problem, hw, expert_counts)
+        else:
+            continue
+        threads = int(by_id[eid].raw["threads"])
+        points.append(
+            RooflinePoint(
+                f"{key} ({threads} threads)",
+                traffic.flops / traffic.dram_bytes,
+                item["gflops"],
+                threads,
             )
         )
     return points
@@ -185,13 +222,35 @@ def build_report(
             f"\nLatest window: {windows[-1].name}, {len(windows)} committed ({names}).\n"
         )
         sections.append(_settled_section(root))
-        sections.append("\n### Best kernels\n\n" + tables.best_table(latest, hw))
-        sections.append("\n### Against PyTorch\n\n" + tables.baseline_table(latest))
-        sections.append("\n### Fusion\n\n" + tables.fusion_table(latest, hw))
+        settled = load_settled(root)
+        if settled is None:
+            sections.append("\n### Best kernels\n\n" + tables.best_table(latest, hw))
+            sections.append("\n### Against PyTorch\n\n" + tables.baseline_table(latest))
+            sections.append("\n### Fusion\n\n" + tables.fusion_table(latest, hw))
+            points = roofline_points(latest, hw, expert_counts)
+        else:
+            plan = {e.id: e for e in load_plan(root)[0]}
+            config = next((b["torch_config"] for b in latest["baselines"]), "")
+            note = tables.SETTLED_NOTE + "\n"
+            sections.append(
+                "\n### Best kernels\n\n"
+                + note
+                + "\n"
+                + tables.settled_best_table(settled, plan, hw)
+            )
+            sections.append(
+                "\n### Against PyTorch\n\n"
+                + note
+                + "\n"
+                + tables.settled_baseline_table(settled, plan, config)
+            )
+            sections.append(
+                "\n### Fusion\n\n" + note + "\n" + tables.settled_fusion_table(settled, plan, hw)
+            )
+            points = roofline_points_from_settled(settled, list(plan.values()), hw, expert_counts)
         sections.append(
             "\n### Reproducibility\n\n" + tables.reproducibility_table(reproducibility(windows))
         )
-        points = roofline_points(latest, hw, expert_counts)
         if points:
             figure = out_dir / "roofline.svg"
             plots.roofline_svg(points, hw, figure)

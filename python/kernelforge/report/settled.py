@@ -34,6 +34,14 @@ from kernelforge.search.verdict import agent_helped
 SETTLED_FILE = RESULT_DIR / "settled.json"
 
 
+def _flops(item: dict[str, Any]) -> float | None:
+    """The FLOP count of the entry's problem, read from its rounds; None when they carry none."""
+    for round_ in item.get("rounds") or []:
+        if round_.get("flops") is not None:
+            return float(round_["flops"])
+    return None
+
+
 def headline_values(windows: Sequence[Path]) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
     """The settled value of every kernel timed quietly in every window, and why the rest are out.
 
@@ -56,13 +64,17 @@ def headline_values(windows: Sequence[Path]) -> tuple[dict[str, dict[str, Any]],
     for eid, item in meta.items():
         if len(medians[eid]) == len(loaded):
             per_window = [medians[eid][position] for position in range(len(loaded))]
+            flops = _flops(item)
+            value_ns = int(statistics.median(per_window))
             values[eid] = {
                 "problem_key": item["problem_key"],
                 "problem_id": item["problem_id"],
                 "schedule_hash": item["schedule_hash"],
                 "roles": list(item["roles"]),
                 "window_medians_ns": per_window,
-                "value_ns": int(statistics.median(per_window)),
+                "value_ns": value_ns,
+                "flops": flops,
+                "gflops": None if flops is None else flops / value_ns,
             }
             continue
         missing = [labels[p] for p in range(len(loaded)) if p not in medians[eid]]

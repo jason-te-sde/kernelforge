@@ -273,6 +273,8 @@
   },
   "entries": {
     "attention-0ccb7a8ffb7b": {
+      "flops": 8589934592.0,
+      "gflops": 272.6177271487082,
       "problem_id": "attention-h8-l2048-d64-noncausal",
       "problem_key": "attention",
       "roles": [
@@ -288,6 +290,8 @@
       ]
     },
     "attention-220fde5e5ec8": {
+      "flops": 8589934592.0,
+      "gflops": 312.3813752514753,
       "problem_id": "attention-h8-l2048-d64-noncausal",
       "problem_key": "attention",
       "roles": [
@@ -305,6 +309,8 @@
       ]
     },
     "attention-4b09d7d19be4": {
+      "flops": 8589934591.999999,
+      "gflops": 253.7974876221077,
       "problem_id": "attention-h8-l2048-d64-noncausal",
       "problem_key": "attention",
       "roles": [
@@ -320,6 +326,8 @@
       ]
     },
     "attention-4c9cfce25bd7": {
+      "flops": 8589934592.0,
+      "gflops": 298.7941976855552,
       "problem_id": "attention-h8-l2048-d64-noncausal",
       "problem_key": "attention",
       "roles": [
@@ -335,6 +343,8 @@
       ]
     },
     "attention-593d326accc5": {
+      "flops": 8589934592.0,
+      "gflops": 176.6003856866662,
       "problem_id": "attention-h8-l2048-d64-noncausal",
       "problem_key": "attention",
       "roles": [
@@ -350,6 +360,8 @@
       ]
     },
     "attention-5d1ee48b5781": {
+      "flops": 8589934592.0,
+      "gflops": 277.82432953023755,
       "problem_id": "attention-h8-l2048-d64-noncausal",
       "problem_key": "attention",
       "roles": [
@@ -366,6 +378,8 @@
       ]
     },
     "attention-738846ec72c7": {
+      "flops": 8589934592.0,
+      "gflops": 313.74196210895957,
       "problem_id": "attention-h8-l2048-d64-noncausal",
       "problem_key": "attention",
       "roles": [
@@ -381,6 +395,8 @@
       ]
     },
     "attention-9100d36ca7b1": {
+      "flops": 8589934592.0,
+      "gflops": 275.6539721109222,
       "problem_id": "attention-h8-l2048-d64-noncausal",
       "problem_key": "attention",
       "roles": [
@@ -396,6 +412,8 @@
       ]
     },
     "attention-add56a8a7e21": {
+      "flops": 8589934592.0,
+      "gflops": 284.393918572137,
       "problem_id": "attention-h8-l2048-d64-noncausal",
       "problem_key": "attention",
       "roles": [
@@ -411,6 +429,8 @@
       ]
     },
     "attention-c867922e08bf": {
+      "flops": 8589934592.0,
+      "gflops": 280.2680215341447,
       "problem_id": "attention-h8-l2048-d64-noncausal",
       "problem_key": "attention",
       "roles": [
@@ -426,6 +446,8 @@
       ]
     },
     "attention_causal-220fde5e5ec8": {
+      "flops": 4294967295.9999995,
+      "gflops": 286.802790695873,
       "problem_id": "attention-h8-l2048-d64-causal",
       "problem_key": "attention_causal",
       "roles": [
@@ -441,6 +463,8 @@
       ]
     },
     "attention_long-220fde5e5ec8": {
+      "flops": 34359738368.0,
+      "gflops": 305.4697356888762,
       "problem_id": "attention-h8-l4096-d64-noncausal",
       "problem_key": "attention_long",
       "roles": [
@@ -456,6 +480,8 @@
       ]
     },
     "gemm-145135b8470e": {
+      "flops": 17179869183.999998,
+      "gflops": 309.81898469778315,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -471,6 +497,8 @@
       ]
     },
     "gemm-1ffeef3a77d6": {
+      "flops": 17179869184.0,
+      "gflops": 401.6611969487264,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -486,6 +514,8 @@
       ]
     },
     "gemm-2394300165fa": {
+      "flops": 17179869184.0,
+      "gflops": 422.84182299770504,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -501,6 +531,8 @@
       ]
     },
     "gemm-3040614c9438": {
+      "flops": 17179869184.0,
+      "gflops": 425.55239087705826,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -516,6 +548,8 @@
       ]
     },
     "gemm-43c4c4d3bf49": {
+      "flops": 17179869183.999998,
+      "gflops": 295.5954036870318,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -531,6 +565,8 @@
       ]
     },
     "gemm-4fa0611181fa": {
+      "flops": 17179869184.0,
+      "gflops": 312.408590632468,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -546,6 +582,8 @@
       ]
     },
     "gemm-767cd163c5f0": {
+      "flops": 17179869184.0,
+      "gflops": 393.07654647455126,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -561,6 +599,8 @@
       ]
     },
     "gemm-7a66d0e243c4": {
+      "flops": 17179869184.0,
+      "gflops": 424.5124650707347,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -576,6 +616,8 @@
       ]
     },
     "gemm-7cb0b15c37f7": {
+      "flops": 17179869184.0,
+      "gflops": 426.740699472082,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -591,6 +633,8 @@
       ]
     },
     "gemm-81605a9b311b": {
+      "flops": 17179869184.0,
+      "gflops": 376.87893698621747,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -606,6 +650,8 @@
       ]
     },
     "gemm-a3e31c42a9b7": {
+      "flops": 17179869184.0,
+      "gflops": 408.7185027180701,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -621,6 +667,8 @@
       ]
     },
     "gemm-bb02f19b5a89": {
+      "flops": 17179869184.0,
+      "gflops": 425.67057895926024,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -636,6 +684,8 @@
       ]
     },
     "gemm-bde4c1850783": {
+      "flops": 17179869184.0,
+      "gflops": 372.3501021835726,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -651,6 +701,8 @@
       ]
     },
     "gemm-bed69f049a2d": {
+      "flops": 17179869184.0,
+      "gflops": 355.31753248915476,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -666,6 +718,8 @@
       ]
     },
     "gemm-e0ac2b47be16": {
+      "flops": 17179869184.0,
+      "gflops": 430.3320686951476,
       "problem_id": "gemm-2048x2048x2048-none",
       "problem_key": "gemm",
       "roles": [
@@ -682,6 +736,8 @@
       ]
     },
     "gemm_mlp-0f089d8bc971": {
+      "flops": 4294967295.9999995,
+      "gflops": 286.03480194286703,
       "problem_id": "gemm-512x4096x1024-bias_gelu",
       "problem_key": "gemm_mlp",
       "roles": [
@@ -697,6 +753,8 @@
       ]
     },
     "gemm_mlp-1b972bf6dd74": {
+      "flops": 4294967296.0,
+      "gflops": 257.2529900871492,
       "problem_id": "gemm-512x4096x1024-bias_gelu",
       "problem_key": "gemm_mlp",
       "roles": [
@@ -712,6 +770,8 @@
       ]
     },
     "gemm_mlp-721749e8feb9": {
+      "flops": 4294967295.9999995,
+      "gflops": 281.1985116203305,
       "problem_id": "gemm-512x4096x1024-bias_gelu",
       "problem_key": "gemm_mlp",
       "roles": [
@@ -727,6 +787,8 @@
       ]
     },
     "gemm_mlp-75b4199cd26f": {
+      "flops": 4294967295.9999995,
+      "gflops": 242.0955917918203,
       "problem_id": "gemm-512x4096x1024-bias_gelu",
       "problem_key": "gemm_mlp",
       "roles": [
@@ -744,6 +806,8 @@
       ]
     },
     "gemm_mlp-cc46925bbcba": {
+      "flops": 4294967296.0,
+      "gflops": 266.7433031705121,
       "problem_id": "gemm-512x4096x1024-bias_gelu",
       "problem_key": "gemm_mlp",
       "roles": [
@@ -760,6 +824,8 @@
       ]
     },
     "moe-69a3a77d691b": {
+      "flops": 17196646400.0,
+      "gflops": 319.13075583137294,
       "problem_id": "moe-t1024-d1024-f2048-e8-k2-none",
       "problem_key": "moe",
       "roles": [
@@ -775,6 +841,8 @@
       ]
     },
     "moe-9134369d23e6": {
+      "flops": 17196646400.0,
+      "gflops": 323.7413179695902,
       "problem_id": "moe-t1024-d1024-f2048-e8-k2-none",
       "problem_key": "moe",
       "roles": [
@@ -790,6 +858,8 @@
       ]
     },
     "moe-924bd77d9a2d": {
+      "flops": 17196646400.0,
+      "gflops": 313.24782283095146,
       "problem_id": "moe-t1024-d1024-f2048-e8-k2-none",
       "problem_key": "moe",
       "roles": [
@@ -805,6 +875,8 @@
       ]
     },
     "moe-a48699b6681e": {
+      "flops": 17196646400.0,
+      "gflops": 311.5275742716519,
       "problem_id": "moe-t1024-d1024-f2048-e8-k2-none",
       "problem_key": "moe",
       "roles": [
@@ -820,6 +892,8 @@
       ]
     },
     "moe-abd43fb1b14e": {
+      "flops": 17196646400.0,
+      "gflops": 336.92640856336146,
       "problem_id": "moe-t1024-d1024-f2048-e8-k2-none",
       "problem_key": "moe",
       "roles": [
@@ -835,6 +909,8 @@
       ]
     },
     "moe-b028218a18d0": {
+      "flops": 17196646400.0,
+      "gflops": 315.14941196862276,
       "problem_id": "moe-t1024-d1024-f2048-e8-k2-none",
       "problem_key": "moe",
       "roles": [
@@ -851,6 +927,8 @@
       ]
     },
     "moe-c209c62bd836": {
+      "flops": 17196646400.0,
+      "gflops": 318.5463746706246,
       "problem_id": "moe-t1024-d1024-f2048-e8-k2-none",
       "problem_key": "moe",
       "roles": [
@@ -866,6 +944,8 @@
       ]
     },
     "moe-ce3c0627dbc4": {
+      "flops": 17196646400.0,
+      "gflops": 308.9993856181753,
       "problem_id": "moe-t1024-d1024-f2048-e8-k2-none",
       "problem_key": "moe",
       "roles": [
@@ -881,6 +961,8 @@
       ]
     },
     "moe-dbc7e72fa148": {
+      "flops": 17196646400.0,
+      "gflops": 304.1453940029296,
       "problem_id": "moe-t1024-d1024-f2048-e8-k2-none",
       "problem_key": "moe",
       "roles": [
@@ -896,6 +978,8 @@
       ]
     },
     "moe-f9f570c4e59b": {
+      "flops": 17196646400.0,
+      "gflops": 320.35680102113895,
       "problem_id": "moe-t1024-d1024-f2048-e8-k2-none",
       "problem_key": "moe",
       "roles": [
@@ -911,6 +995,8 @@
       ]
     },
     "moe_skew-b028218a18d0": {
+      "flops": 17196646400.0,
+      "gflops": 245.72597973442728,
       "problem_id": "moe-t1024-d1024-f2048-e8-k2-half_to_one",
       "problem_key": "moe_skew",
       "roles": [
