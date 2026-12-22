@@ -81,6 +81,13 @@ def test_the_committed_readme_matches_the_committed_results():
     assert readme_numbers.check(root / "README.md", root / "results") == []
 
 
+def test_the_committed_results_doc_matches_the_committed_results():
+    from kernelforge import paths
+
+    root = paths.repo_root()
+    assert readme_numbers.check(root / "docs" / "results.md", root / "results", True) == []
+
+
 def test_a_number_with_a_unit_outside_a_span_is_a_mismatch(tmp_path: Path):
     root = results(tmp_path)
     for text in (

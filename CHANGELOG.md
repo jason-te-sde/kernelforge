@@ -2,10 +2,15 @@
 
 All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/). The numbers of a release live in
-`README.md`, whose every measured number CI checks against the committed result files, and in
-`docs/benchmarks.md`, which names the source of each number. They are not repeated here.
+`README.md` and `docs/results.md`, whose every measured number CI checks against the committed result
+files, and in `docs/benchmarks.md`, which names the source of each number. They are not repeated here.
 
 ## [Unreleased]
+
+### Changed
+
+- The README is shorter. Its detailed findings, with their checked numbers, moved to
+  `docs/results.md`, and `scripts/check-readme-numbers.sh` checks both files.
 
 ## [0.1.0] - 2026-12-20
 
