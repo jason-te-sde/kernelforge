@@ -139,7 +139,10 @@ def test_deadline_is_checked_before_every_retry(monkeypatch):
 
 def test_missing_key_is_reported_by_name_only(monkeypatch):
     monkeypatch.delenv("DO_MODEL_ACCESS_KEY", raising=False)
-    live = LiveBackend(transport=httpx.MockTransport(lambda r: httpx.Response(200)))
+    # A fixed clock before the deadline: on the wall clock the deadline check would fire first.
+    live = LiveBackend(
+        transport=httpx.MockTransport(lambda r: httpx.Response(200)), clock=lambda: BEFORE
+    )
     with pytest.raises(MissingApiKey, match="DO_MODEL_ACCESS_KEY"):
         live.require_key()
     with pytest.raises(MissingApiKey, match="DO_MODEL_ACCESS_KEY"):
