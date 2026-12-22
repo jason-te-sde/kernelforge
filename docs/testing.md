@@ -13,7 +13,7 @@ the first: a reader should know where the evidence stops.
 | Generated kernels | `tests/py/test_bench.py`, `tests/py/test_tsan_generated.py` | Randomly sampled schedules of every kind are generated, compiled and validated against the fp64 reference, and under ThreadSanitizer for the multi-threaded ones. The seed is printed. |
 | Injected flaws | `scripts/run-flaws.sh`, `docs/validation.md` | Each of nine deliberate flaws must be caught by validation, and the same schedules without the flaw must pass. |
 | Sanitizers | the `asan` and `tsan` presets in `CMakePresets.json` | AddressSanitizer and UBSan on the C++ tests; ThreadSanitizer on the thread pool and on generated multi-threaded kernels. |
-| Repository checks | `scripts/check-*.sh` | No CJK, no authorship credit and no absolute home path in any tracked file or commit message; include and output-stream boundaries; no vendor library in any built binary; every number in the README matches a committed result. |
+| Repository checks | `scripts/check-*.sh` | No CJK, no authorship credit and no absolute home path in any tracked file or commit message; include and output-stream boundaries; no vendor library in any built binary; every number in the README and in `docs/results.md` matches a committed result. |
 
 Two properties are enforced by code and not only by convention (ADR 0001, ADR 0003):
 

@@ -15,7 +15,7 @@
 #   tsan            the tsan preset: the thread pool under ThreadSanitizer
 #   objects         no vendor library in the built binaries (scripts/check-objects.sh)
 #   pytest          the Python tests, without the ones marked live
-#   readme-numbers  every number in the README sits in a span and matches the results
+#   readme-numbers  every number in the README and docs/results.md sits in a span and matches the results
 #   flaws           every injected flaw is caught, and the same schedules without it pass
 #                   (scripts/check-flaws.sh: both passes always run; topk_unstable_tie is a unit
 #                   test and has no control run, see run-flaws.sh)
